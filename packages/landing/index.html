@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Agent Factory · Open-source AI agent builder for the enterprise</title>
+    <meta name="description" content="Self-hosted, open-source AI agent builder. Business experts describe the agent they need; an assistant builds it with the tools your company validated, the factory checks it and publishes it to your chat.">
+    <meta name="keywords" content="AI agent builder, AI agent factory, no-code AI agents, enterprise AI agents, sovereign AI, self-hosted AI agents, Docker Agent, AG-UI, MCP, agentregistry, open source">
+    <meta name="theme-color" content="#2d3c4b">
+    <link rel="canonical" href="https://la-fabrique.github.io/agent-factory/">
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Agent Factory">
+    <meta property="og:title" content="Agent Factory · Agents made to order, built to your rules.">
+    <meta property="og:description" content="Open-source AI agent builder. Describe the agent you need; it is built with the tools your company validated, checked, and published to your chat.">
+    <meta property="og:url" content="https://la-fabrique.github.io/agent-factory/">
+    <meta property="og:image" content="https://la-fabrique.github.io/agent-factory/assets/social-preview.png">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta property="og:image:alt" content="Agent Factory: agents made to order, built to your rules">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Agent Factory · Agents made to order, built to your rules.">
+    <meta name="twitter:description" content="Open-source AI agent builder: describe the agent, it is built, checked and published to your chat.">
+    <meta name="twitter:image" content="https://la-fabrique.github.io/agent-factory/assets/social-preview.png">
+
+    <link rel="preload" href="assets/fonts/rajdhani-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="styles.css">
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Agent Factory",
+        "alternateName": "Agents made to order, built to your rules",
+        "description": "Open-source, self-hosted AI agent builder for the enterprise. A business expert describes the agent they need to an assistant, which builds it with the MCP servers the company validated; the factory checks the definition, keeps it as a draft until a person declares it ready, then publishes it in its own hardened container, where the company's chat reaches it over AG-UI. Agent Factory builds agents only: the chat, the LLM and the tools come from what the company already runs.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Linux, macOS, Windows (Docker)",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+        "url": "https://la-fabrique.github.io/agent-factory/",
+        "sameAs": "https://github.com/la-fabrique/agent-factory",
+        "softwareRequirements": "Docker with the Compose plugin",
+        "featureList": "Agents built by chatting with an assistant; only MCP servers validated in the agent registry; definitions checked by Docker Agent; draft, ready and published states; one hardened container per published agent; one LLM key per published agent; factory console; English and French",
+        "image": "https://la-fabrique.github.io/agent-factory/assets/social-preview.png",
+        "keywords": "AI agent builder, AI agent factory, enterprise AI agents, self-hosted, open source, Docker Agent, AG-UI, MCP, agentregistry",
+        "author": { "@type": "Organization", "name": "La Fabrique", "url": "https://github.com/la-fabrique" }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            { "@type": "Question", "name": "What is Agent Factory?", "acceptedAnswer": { "@type": "Answer", "text": "An open-source, self-hosted builder of AI agents. A business expert describes the agent they need to an assistant; the factory checks it against the company's rules and publishes it, where the company's chat reaches it. Agent Factory builds agents, nothing else: it is not a chat, does not host an LLM and does not decide which tools are allowed." } },
+            { "@type": "Question", "name": "Can I use it today?", "acceptedAnswer": { "@type": "Answer", "text": "To try it, yes: describing an agent and keeping it until it is declared ready work end to end, and publishing works on the local stack. It is not production-ready: APIs, formats and screens will change." } },
+            { "@type": "Question", "name": "Where do people talk with the agents?", "acceptedAnswer": { "@type": "Answer", "text": "In the chat your company already runs. Every agent, the assistant included, serves the AG-UI protocol and is declared in the agent registry: Agent Chat, our open-source sister project, lists it and talks to it with no code written for it, and so can any AG-UI client." } },
+            { "@type": "Question", "name": "Which tools can an agent use?", "acceptedAnswer": { "@type": "Answer", "text": "The MCP servers your company declared as validated in the agent registry, and nothing else: a definition that names another MCP server is refused. Docker Agent's built-in tools, such as the shell, run only inside the agent's own container." } },
+            { "@type": "Question", "name": "Which LLMs does it support?", "acceptedAnswer": { "@type": "Answer", "text": "Any LLM reachable through an API compatible with the Anthropic Messages API or the OpenAI Chat Completions API: a cloud provider, your LLM gateway or a model you host. Today it is tested with Anthropic's API." } },
+            { "@type": "Question", "name": "Is every agent a Docker Agent agent?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The assistant and every agent it builds are plain Docker Agent YAML definitions, checked and served by Docker Agent, Docker's open-source agent runtime. The definition stays portable. Agent Factory is an independent project, not affiliated with Docker, Inc." } },
+            { "@type": "Question", "name": "Can I run it on-premises?", "acceptedAnswer": { "@type": "Answer", "text": "It is built for it: a set of containers with no SaaS dependency, next to your identity provider, your agent registry and your LLM endpoint. Production packaging is not there yet: the stack builds from source." } },
+            { "@type": "Question", "name": "Does it control what published agents do?", "acceptedAnswer": { "@type": "Answer", "text": "No. Agent Factory checks an agent before it is published. Its identity, its usage limits and the audit of its actions belong to the platform you already run." } }
+        ]
+    }
+    </script>
+</head>
+<body>
+    <header class="nav">
+        <div class="container nav__inner">
+            <a class="brand" href="#top" aria-label="Agent Factory, home">
+                <img src="assets/favicon.svg" alt="" width="28" height="28">
+                <span>Agent Factory</span>
+            </a>
+            <nav class="nav__links" aria-label="Main">
+                <a href="#how-it-works">How it works</a>
+                <a href="#why-agent-factory">Why</a>
+                <a href="#your-rules">Your rules</a>
+                <a href="#architecture">Architecture</a>
+                <a href="#quickstart">Quickstart</a>
+                <a href="#contribute">Contribute</a>
+                <a href="#faq">FAQ</a>
+            </nav>
+            <a class="button button--ghost button--small" href="https://github.com/la-fabrique/agent-factory">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+                GitHub
+            </a>
+        </div>
+    </header>
+
+    <main id="top">
+        <section class="hero">
+            <div class="container hero__inner">
+                <div class="hero__text">
+                    <p class="pill">the open-source agent factory</p>
+                    <h1>Agents made to order.<br><span class="gradient">Built to your rules.</span></h1>
+                    <p class="hero__tagline">Your experts describe the agent they need. The factory builds it, checks it and ships it to your chat.</p>
+                    <p class="hero__scope"><b>No canvas, no lock-in.</b> Every agent is a plain Docker Agent YAML file: read it, diff it, take it elsewhere.</p>
+                    <div class="hero__actions">
+                        <a class="button" href="#quickstart">Run it locally</a>
+                        <a class="button button--ghost" href="https://github.com/la-fabrique/agent-factory">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+                            View the code
+                        </a>
+                    </div>
+                    <p class="hero__meta">Apache-2.0 · self-hosted · your LLM, your tools, your chat</p>
+                </div>
+                <div class="hero__visual" aria-hidden="true">
+                    <div class="order">
+                        <p class="order__head"><span>Order · leave</span><span>Paul, HR</span></p>
+                        <p class="order__brief">“An agent that answers employees about leave, from the HR policy.”</p>
+                        <ol class="stations">
+                            <li class="station"><b>Described</b><span>by chatting, no code, no YAML</span></li>
+                            <li class="station"><b>Tools</b><span><span class="ok">✓ HR documents</span> · <span class="no">✕ payroll: refused, not validated</span></span></li>
+                            <li class="station"><b>Checked</b><span>a valid Docker Agent definition</span></li>
+                            <li class="station"><b>Ready</b><span>declared by Paul, not by the assistant</span></li>
+                            <li class="station station--current"><b>Published</b><span>own container, own LLM key, in your chat</span></li>
+                        </ol>
+                        <p class="order__foot">draft → ready → published</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="built-on" aria-label="Built on">
+            <div class="container built-on__inner">
+                <span class="built-on__label">Built on</span>
+                <a href="https://docs.docker.com/ai/docker-agent/">
+                    <picture>
+                        <source srcset="assets/docker-agent/docker-agent-logo-white.svg" media="(prefers-color-scheme: dark)">
+                        <img src="assets/docker-agent/docker-agent-logo-black.svg" alt="Docker Agent" width="160" height="19">
+                    </picture>
+                </a>
+                <a href="https://docs.ag-ui.com/"><img src="assets/ag-ui-wordmark.svg" alt="AG-UI" width="94" height="26"></a>
+                <a class="built-on__wordmark" href="https://github.com/agentregistry-dev/agentregistry">agentregistry</a>
+            </div>
+        </section>
+
+        <section class="section section--tight" id="why">
+            <div class="container narrow">
+                <p class="eyebrow">The problem</p>
+                <h2>Experts know the agent they need.<br><span class="muted">Few can build it.</span></h2>
+                <div class="grid grid--3">
+                    <article class="card">
+                        <h3>It takes a developer</h3>
+                        <p>An HR, finance or support expert knows the work step by step, but cannot build the agent and share it with colleagues alone.</p>
+                    </article>
+                    <article class="card">
+                        <h3>Every agent is a security review</h3>
+                        <p>Each hand-made agent uses its own tools and runs its own way. Security checks them one by one.</p>
+                    </article>
+                    <article class="card">
+                        <h3>Nobody knows if a change helps</h3>
+                        <p>Once an agent is out, a new prompt or a new tool may make it better or worse. Nobody can tell.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="how-it-works">
+            <div class="container">
+                <p class="eyebrow center">How it works</p>
+                <h2 class="center">From a sentence to a published agent</h2>
+                <ol class="steps steps--3">
+                    <li><span>1</span><h3>Paul describes it</h3><p>In the company's chat, Paul from HR tells the assistant what his agent should do. It asks two questions and offers the “HR documents” tool. No code, no YAML.</p></li>
+                    <li><span>2</span><h3>The factory checks it</h3><p>Paul also asks for payroll data: refused, because the company has not validated that tool, and the assistant says so. The valid definition is kept as a draft until Paul declares it ready.</p></li>
+                    <li><span>3</span><h3>Marie uses it</h3><p>Paul asks the assistant to publish it. The agent starts in its own container and shows up in the chat, where Marie asks her question.</p></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="section" id="why-agent-factory">
+            <div class="container">
+                <p class="eyebrow center">Why Agent Factory</p>
+                <h2 class="center">Not another workflow builder.</h2>
+                <p class="center lead lead--narrow">Agent studios hand people a canvas and leave IT to catch up.
+                The factory starts from your rules, and gives you back a file.</p>
+                <div class="grid grid--3">
+                    <article class="card feature"><div class="icon">💬</div><h3>A conversation, not a canvas</h3><p>The expert describes the agent in plain words. The assistant asks the questions and writes the definition: no nodes to wire, nothing to learn.</p></article>
+                    <article class="card feature"><div class="icon">🛡️</div><h3>Refused, with the reason</h3><p>Only the MCP servers your company validated are offered. A definition that names another one is refused, and Paul sees why.</p></article>
+                    <article class="card feature"><div class="icon">📄</div><h3>A file, not a lock-in</h3><p>Every agent is a plain Docker Agent YAML file, checked by Docker Agent itself. Read it, diff it, run it without us.</p></article>
+                </div>
+                <p class="note"><b>One job: building agents.</b> The chat (<a href="https://la-fabrique.github.io/agent-chat/">Agent Chat</a> or any AG-UI client),
+                the LLM, the list of allowed tools, and the identity, limits and audit of running agents stay in what you already run.</p>
+            </div>
+        </section>
+
+        <section class="section" id="your-rules">
+            <div class="container panel panel--inverse">
+                <div class="split">
+                    <div>
+                        <p class="eyebrow">For IT and security</p>
+                        <h2>Your rules.<br>Checked every time.</h2>
+                        <p class="lead">The factory invents no rule of its own. It reads yours, and never publishes an agent that breaks one.</p>
+                        <ul class="checks">
+                            <li><b>Validated tools only.</b> You declare the MCP servers agents may use in the agent registry, built on <a href="https://github.com/agentregistry-dev/agentregistry">agentregistry</a>. The assistant only offers those; the factory refuses any other.</li>
+                            <li><b>A person declares it ready.</b> Only a ready agent is published; any new change puts it back to draft.</li>
+                            <li><b>One hardened container, one LLM key.</b> Each agent runs non-root, read-only, with every capability dropped and no host mount, and calls only the models its own key allows.</li>
+                        </ul>
+                        <p class="muted small">Remove a validated MCP server from the registry, and the agents that use it can no longer be deployed.</p>
+                    </div>
+                    <figure class="manifest">
+                        <figcaption>What you declare, and what the assistant writes</figcaption>
+<pre><code><span class="c"># You: a validated MCP server, in the agent registry</span>
+apiVersion: ar.dev/v1alpha1
+kind: MCPServer
+metadata:
+  name: hr-documents
+spec:
+  title: HR documents
+  remote:
+    type: streamable-http
+    url: http://hr-documents.internal/mcp
+
+<span class="c"># The assistant, for Paul: plain Docker Agent YAML</span>
+agents:
+  root:
+    model: haiku
+    description: Answers employees about leave
+    instruction: |
+      Answer employees about leave, from the HR policy.
+    toolsets:
+      - type: shell   <span class="c"># inside its own container only</span>
+      - type: mcp
+        remote:
+          url: http://hr-documents.internal/mcp  <span class="c"># validated ✓</span>
+          transport_type: streamable
+models:
+  haiku:
+    provider: anthropic
+    model: claude-haiku-5-5</code></pre>
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="section" id="architecture">
+            <div class="container">
+                <p class="eyebrow center">Architecture</p>
+                <h2 class="center">Boring, standard, inspectable</h2>
+                <p class="center lead lead--narrow">Every piece is an open standard or an open-source product you can run yourself.</p>
+                <figure class="diagram">
+                    <img src="assets/architecture.svg" width="1200" height="640" loading="lazy" alt="Inside your infrastructure: Paul talks with the assistant from the company's chat over AG-UI. The assistant submits the definition to the factory over MCP; the factory checks it against the validated MCP servers of the agent registry and with Docker Agent, then has the registry start the agent in its own hardened container. The chat finds the published agent in the registry and reaches it over AG-UI. Agents call the LLM endpoint you chose.">
+                </figure>
+                <div class="grid grid--3">
+                    <article class="brand-card brand-card--docker-agent">
+                        <a class="brand-card__logo" href="https://docs.docker.com/ai/docker-agent/">
+                            <img src="assets/docker-agent/docker-agent-logo-white.svg" alt="Docker Agent" width="236" height="28">
+                        </a>
+                        <h3>An agent is a YAML file</h3>
+                        <p>Docker's open-source agent runtime: model, instruction and tools in one definition. The assistant
+                        is a Docker Agent agent, and so is every agent it builds, checked and served as is.</p>
+                        <p class="brand-card__links">
+                            <a href="https://github.com/docker/docker-agent">docker/docker-agent</a>
+                        </p>
+                    </article>
+                    <article class="brand-card brand-card--agui">
+                        <a class="brand-card__logo" href="https://docs.ag-ui.com/">
+                            <img src="assets/ag-ui-wordmark.svg" alt="AG-UI" width="160" height="45">
+                        </a>
+                        <h3>The Agent–User Interaction protocol</h3>
+                        <p>Every agent, the assistant included, serves AG-UI. Any chat that speaks it, such as
+                        <a href="https://la-fabrique.github.io/agent-chat/">Agent Chat</a>, talks to it with no code written for it.</p>
+                        <p class="brand-card__links">
+                            <a href="https://github.com/ag-ui-protocol/ag-ui">ag-ui-protocol/ag-ui</a>
+                        </p>
+                    </article>
+                    <article class="brand-card brand-card--registry">
+                        <a class="brand-card__logo brand-card__wordmark" href="https://github.com/agentregistry-dev/agentregistry">agentregistry</a>
+                        <h3>One registry for agents and tools</h3>
+                        <p>It lists the MCP servers your company validated and the agents on offer, and starts each
+                        published agent. Our build extends it through its Go extension points.</p>
+                        <p class="brand-card__links">
+                            <a href="https://github.com/agentregistry-dev/agentregistry">agentregistry-dev/agentregistry</a>
+                        </p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="quickstart">
+            <div class="container panel panel--inverse">
+                <div class="split">
+                    <div>
+                        <p class="eyebrow">Quickstart</p>
+                        <h2>Run it on your machine.<br>No API key needed.</h2>
+                        <p class="lead">The factory and its console, the assistant, the agent registry and a demo sign-in start
+                        together, with a mocked LLM to begin with.</p>
+                        <ul class="checks">
+                            <li><b>Docker</b> with the Compose plugin, and <b>Node.js</b>.</li>
+                            <li><b>A real LLM, later:</b> put <code>ANTHROPIC_API_KEY</code> in <code>.env</code> and run <code>npm run stack:up</code>.</li>
+                            <li><b>To talk with the assistant</b>, run <a href="https://github.com/la-fabrique/agent-chat">Agent Chat</a> next to it: it finds the assistant in the agent registry.</li>
+                        </ul>
+                        <p class="muted small">No images are published yet: the first run builds the stack from source and takes a few minutes.
+                        Step by step in the <a href="https://github.com/la-fabrique/agent-factory/blob/main/docs/demo/README.md">demo walkthrough</a>.</p>
+                    </div>
+                    <figure class="manifest">
+                        <figcaption>In your terminal</figcaption>
+<pre><code>git clone https://github.com/la-fabrique/agent-factory.git
+cd agent-factory
+
+<span class="c"># the demo sign-in answers on this name</span>
+echo "127.0.0.1 keycloak.memeo.local" | sudo tee -a /etc/hosts
+
+npm run stack:up:dev-llm-proxy   <span class="c"># mocked LLM, no key</span>
+<span class="c"># → the factory console on http://localhost:8081</span></code></pre>
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="roadmap">
+            <div class="container narrow">
+                <p class="eyebrow center">Roadmap</p>
+                <h2 class="center">Where we are</h2>
+                <ol class="roadmap">
+                    <li class="roadmap__item roadmap__item--now"><b>Describe</b><span>Paul gets the definition of his agent by chatting with the assistant.</span><em>done</em></li>
+                    <li class="roadmap__item roadmap__item--now"><b>Prepare</b><span>The factory refuses tools that are not validated and keeps the agent as a draft until Paul declares it ready.</span><em>done</em></li>
+                    <li class="roadmap__item roadmap__item--wip"><b>Publish</b><span>The assistant publishes the agent in its own container, declared in the agent registry, with its own LLM key.</span><em>in progress</em></li>
+                    <li class="roadmap__item roadmap__item--wip"><b>Follow</b><span>Paul sees every agent, its state and the validated MCP servers in the factory console.</span><em>in progress</em></li>
+                    <li class="roadmap__item"><b>End to end</b><span>Paul creates and publishes his agent; Marie finds it in the chat and gets her answer.</span><em>next</em></li>
+                    <li class="roadmap__item"><b>Evaluate and evolve</b><span>Paul checks the agent on his own examples before it is published, and again before a new version replaces the old one.</span><em>planned</em></li>
+                </ol>
+                <p class="center muted">Progress is computed from the acceptance scenarios, not written by hand:
+                <a href="https://github.com/la-fabrique/agent-factory/blob/main/design/status.md">live status</a>.</p>
+            </div>
+        </section>
+
+        <section class="section" id="contribute">
+            <div class="container">
+                <p class="eyebrow center">Contributors</p>
+                <h2 class="center">Built in the open. Build it with us.</h2>
+                <p class="center lead lead--narrow">Every behaviour is written first as a Gherkin scenario, then played against the
+                real stack. You read what the product must do, you run it, you watch it pass.</p>
+                <div class="grid grid--3">
+                    <article class="card"><h3>1 · Run the scenarios</h3><p><code>npm run stack:verify</code> plays every API scenario on the whole stack, with a mocked LLM. Green is the bar for every change.</p></article>
+                    <article class="card"><h3>2 · Read the design</h3><p>The vision, the C4 model, the decisions with the options we turned down and the risks we accepted are in the repository. Challenge them.</p></article>
+                    <article class="card"><h3>3 · Propose a scenario</h3><p>A new behaviour starts as a scenario in a discussion, a bug as an issue. TypeScript for the services, Go for the agent registry.</p></article>
+                </div>
+                <p class="note">Versions pinned and upgraded on purpose. Architecture rules checked by the build, not left to review.
+                Progress computed from the scenarios: <a href="https://github.com/la-fabrique/agent-factory/blob/main/design/status.md">live status</a>.</p>
+                <div class="hero__actions hero__actions--center">
+                    <a class="button" href="https://github.com/la-fabrique/agent-factory/blob/main/CONTRIBUTING.md">Start contributing</a>
+                    <a class="button button--ghost" href="https://github.com/la-fabrique/agent-factory/tree/main/design/epics">Read the scenarios</a>
+                    <a class="button button--ghost" href="https://github.com/la-fabrique/agent-factory/blob/main/design/architecture/README.md">Read the architecture</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="section section--tight" id="design-partners">
+            <div class="container panel center">
+                <p class="eyebrow center">Design partners</p>
+                <h2>Want your experts to build their own agents?</h2>
+                <p class="lead">Tell us about your context, your tools and your constraints: you shape the next milestone.</p>
+                <div class="hero__actions hero__actions--center">
+                    <a class="button" href="https://github.com/la-fabrique/agent-factory/discussions">Introduce yourself</a>
+                    <a class="button button--ghost" href="https://github.com/la-fabrique/agent-factory">⭐ Star and watch</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="faq">
+            <div class="container narrow">
+                <p class="eyebrow center">FAQ</p>
+                <h2 class="center">Questions, answered</h2>
+                <details><summary>What is Agent Factory?</summary><p>An open-source, self-hosted builder of AI agents. A business expert describes the agent they need to an assistant; the factory checks it against the company's rules and publishes it, where the company's chat reaches it. Agent Factory builds agents, nothing else: it is not a chat, does not host an LLM and does not decide which tools are allowed.</p></details>
+                <details><summary>Can I use it today?</summary><p>To try it, yes: describing an agent and keeping it until it is declared ready work end to end, and publishing works on the local stack. It is not production-ready: APIs, formats and screens will change.</p></details>
+                <details><summary>Where do people talk with the agents?</summary><p>In the chat your company already runs. Every agent, the assistant included, serves the AG-UI protocol and is declared in the agent registry: <a href="https://la-fabrique.github.io/agent-chat/">Agent Chat</a>, our open-source sister project, lists it and talks to it with no code written for it, and so can any AG-UI client.</p></details>
+                <details><summary>Which tools can an agent use?</summary><p>The MCP servers your company declared as validated in the agent registry, and nothing else: a definition that names another MCP server is refused. Docker Agent's built-in tools, such as the shell, run only inside the agent's own container.</p></details>
+                <details><summary>Which LLMs does it support?</summary><p>Any LLM reachable through an API compatible with the Anthropic Messages API or the OpenAI Chat Completions API: a cloud provider, your LLM gateway or a model you host. Today it is tested with Anthropic's API.</p></details>
+                <details><summary>Is every agent a Docker Agent agent?</summary><p>Yes. The assistant and every agent it builds are plain <a href="https://github.com/docker/docker-agent">Docker Agent</a> YAML definitions, checked and served by Docker Agent, Docker's open-source agent runtime. The definition stays portable. Agent Factory is an independent project, not affiliated with Docker, Inc.</p></details>
+                <details><summary>Can I run it on-premises?</summary><p>It is built for it: a set of containers with no SaaS dependency, next to your identity provider, your agent registry and your LLM endpoint. Production packaging is not there yet: the stack builds from source.</p></details>
+                <details><summary>Does it control what published agents do?</summary><p>No. Agent Factory checks an agent before it is published. Its identity, its usage limits and the audit of its actions belong to the platform you already run.</p></details>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer__grid">
+                <div class="footer__brand">
+                    <a class="footer__logo" href="#top">
+                        <img src="assets/favicon.svg" alt="" width="28" height="28">
+                        <span>Agent Factory</span>
+                    </a>
+                    <p>Agents made to order, built to your rules.</p>
+                    <p class="muted">Your experts describe, the factory builds, your chat runs them. Open source, self-hosted.</p>
+                </div>
+                <nav class="footer__col" aria-label="Project">
+                    <h2>Project</h2>
+                    <a href="https://github.com/la-fabrique/agent-factory">GitHub</a>
+                    <a href="https://github.com/la-fabrique/agent-factory/discussions">Discussions</a>
+                    <a href="https://github.com/la-fabrique/agent-factory/blob/main/design/status.md">Live status</a>
+                    <a href="https://github.com/la-fabrique/agent-factory/blob/main/LICENSE">License</a>
+                </nav>
+                <nav class="footer__col" aria-label="Docs">
+                    <h2>Docs</h2>
+                    <a href="#quickstart">Quickstart</a>
+                    <a href="https://github.com/la-fabrique/agent-factory/blob/main/docs/development.md">Developer guide</a>
+                    <a href="https://github.com/la-fabrique/agent-factory/blob/main/design/architecture/README.md">Architecture</a>
+                    <a href="llms.txt">llms.txt</a>
+                </nav>
+                <nav class="footer__col" aria-label="Ecosystem">
+                    <h2>Ecosystem</h2>
+                    <a href="https://la-fabrique.github.io/agent-chat/">Agent Chat</a>
+                    <a href="https://docs.docker.com/ai/docker-agent/">Docker Agent</a>
+                    <a href="https://docs.ag-ui.com/">AG-UI</a>
+                    <a href="https://github.com/agentregistry-dev/agentregistry">agentregistry</a>
+                </nav>
+            </div>
+            <div class="footer__bottom">
+                <p>Apache-2.0 · by <a href="https://github.com/la-fabrique">La Fabrique</a></p>
+                <p>Docker Agent, AG-UI, MCP, agentregistry and Keycloak are projects of their respective owners;
+                Docker is a trademark of Docker, Inc. Agent Factory is an independent project.</p>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

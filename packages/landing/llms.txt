@@ -1,0 +1,22 @@
+# Agent Factory
+
+> Agents made to order, built to your rules. Agent Factory is an open-source (Apache-2.0), self-hosted AI agent builder for the enterprise: a business expert describes the agent they need to an assistant, which builds it with the MCP servers the company validated; the factory checks the definition, keeps it as a draft until a person declares it ready, then publishes it in its own hardened container, where the company's chat reaches it over AG-UI. Status: in development, not production-ready; looking for design partners.
+
+Agent Factory builds agents, nothing else. No chat (use Agent Chat, https://la-fabrique.github.io/agent-chat/, or any AG-UI client), no LLM of its own (any Anthropic Messages or OpenAI Chat Completions compatible endpoint), no decision on which tools are allowed (the company's list of validated MCP servers in the agent registry). The identity, usage limits and audit of published agents, and teams of agents, are out of scope.
+
+Every agent, the assistant included, is a plain Docker Agent YAML definition (https://docs.docker.com/ai/docker-agent/), checked by Docker Agent before it is kept and served over AG-UI. Validated MCP servers and published agents are declared in the agent registry, built on agentregistry (https://github.com/agentregistry-dev/agentregistry), which starts each published agent: non-root, read-only root file system, all capabilities dropped, no privilege escalation, definition mounted read-only, one LLM key per agent limited to the models it may call. Agent Factory is an independent project, not affiliated with Docker, Inc.
+
+Quickstart: requires Docker with Compose, Node.js, and `keycloak.memeo.local` pointing to 127.0.0.1 in /etc/hosts. `git clone https://github.com/la-fabrique/agent-factory.git && cd agent-factory && npm run stack:up:dev-llm-proxy` starts the stack with a mocked LLM, no key needed; with `ANTHROPIC_API_KEY=…` in `.env`, `npm run stack:up` uses the real LLM. The factory console is on http://localhost:8081. Run Agent Chat next to it to talk with the assistant. Contributions are specified first as Gherkin scenarios played against the real stack.
+
+## Docs
+
+- [Vision](https://github.com/la-fabrique/agent-factory/blob/main/design/vision.md): problem, proposal, scope
+- [Architecture overview](https://github.com/la-fabrique/agent-factory/blob/main/design/architecture/README.md): principles, walkthrough, accepted risks, open points
+- [Status](https://github.com/la-fabrique/agent-factory/blob/main/design/status.md): progress computed from the acceptance scenarios
+- [Developer guide](https://github.com/la-fabrique/agent-factory/blob/main/docs/development.md): packages, commands
+- [Contributing](https://github.com/la-fabrique/agent-factory/blob/main/CONTRIBUTING.md): run the stack, read the scenarios, propose a change
+
+## Optional
+
+- [Design partners](https://github.com/la-fabrique/agent-factory/discussions): introduce your organization
+- [License](https://github.com/la-fabrique/agent-factory/blob/main/LICENSE): Apache License 2.0

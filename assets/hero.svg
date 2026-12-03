@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="t d">
+  <title id="t">Agent Factory</title>
+  <desc id="d">Agent Factory: agents that build agents. Open-source, sovereign, self-hosted agent factory for the enterprise.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a242e"/>
+      <stop offset="0.55" stop-color="#223040"/>
+      <stop offset="1" stop-color="#2d3c4b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6fcec9"/>
+      <stop offset="1" stop-color="#f5c36e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#6fcec9" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#6fcec9" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="380" rx="24" fill="url(#bg)"/>
+  <rect width="1200" height="380" rx="24" fill="url(#grid)"/>
+
+  <!-- agents spawning agents -->
+  <g transform="translate(930 190)">
+    <circle r="150" fill="url(#glow)"/>
+    <g stroke="url(#accent)" stroke-width="2" stroke-opacity="0.7" fill="none">
+      <path d="M0 0 L-95 -85"/><path d="M0 0 L105 -70"/><path d="M0 0 L-110 60"/>
+      <path d="M0 0 L95 90"/><path d="M0 0 L0 -125"/>
+      <path d="M-95 -85 L-150 -20" stroke-dasharray="4 6"/><path d="M105 -70 L165 -5" stroke-dasharray="4 6"/>
+    </g>
+    <g fill="#1a242e" stroke="url(#accent)" stroke-width="3">
+      <polygon points="0,-44 38,-22 38,22 0,44 -38,22 -38,-22"/>
+    </g>
+    <text y="9" text-anchor="middle" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#6fcec9">AI</text>
+    <g fill="#223040" stroke="#f5c36e" stroke-width="2">
+      <polygon transform="translate(-95 -85)" points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11"/>
+      <polygon transform="translate(105 -70)" points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11"/>
+      <polygon transform="translate(-110 60)" points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11"/>
+      <polygon transform="translate(95 90)" points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11"/>
+      <polygon transform="translate(0 -125)" points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11"/>
+    </g>
+    <g fill="#6fcec9" fill-opacity="0.8">
+      <circle cx="-150" cy="-20" r="7"/><circle cx="165" cy="-5" r="7"/>
+    </g>
+  </g>
+
+  <g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+    <rect x="72" y="70" width="150" height="30" rx="15" fill="#6fcec9" fill-opacity="0.15" stroke="#6fcec9" stroke-opacity="0.6"/>
+    <text x="147" y="91" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="2" fill="#6fcec9">EARLY STAGE</text>
+    <text x="72" y="170" font-size="68" font-weight="800" fill="#ffffff">Agent Factory</text>
+    <text x="74" y="222" font-size="28" font-weight="600" fill="url(#accent)">Agents that build agents.</text>
+    <text x="74" y="270" font-size="20" fill="#c5ced5">The open-source, sovereign agent factory for the enterprise.</text>
+    <text x="74" y="300" font-size="20" fill="#c5ced5">Chat to create an agent. Publish it. Run it on your own infrastructure.</text>
+  </g>
+</svg>

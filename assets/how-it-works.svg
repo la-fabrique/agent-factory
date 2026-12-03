@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="t d">
+  <title id="t">How Agent Factory works</title>
+  <desc id="d">Five steps: a business expert describes an agent to the builder assistant in chat; the factory validates it against approved MCP tools; the expert declares it ready; the factory publishes it in a hardened container; employees use it from the enterprise chat.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a242e"/><stop offset="1" stop-color="#2d3c4b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6fcec9"/><stop offset="1" stop-color="#f5c36e"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#f5c36e"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="400" rx="24" fill="url(#bg)"/>
+  <g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+    <text x="600" y="58" text-anchor="middle" font-size="26" font-weight="700" fill="#ffffff">From a conversation to a published agent</text>
+    <rect x="80" y="76" width="1040" height="3" rx="1.5" fill="url(#accent)" opacity="0.6"/>
+
+    <g stroke="#f5c36e" stroke-width="2.5" marker-end="url(#arrow)">
+      <path d="M262 225 H286"/><path d="M482 225 H506"/><path d="M702 225 H726"/><path d="M922 225 H946"/>
+    </g>
+
+    <!-- card template: x, step, title, lines -->
+    <g>
+      <rect x="66" y="110" width="196" height="240" rx="16" fill="#223040" stroke="#6fcec9" stroke-opacity="0.5"/>
+      <circle cx="104" cy="148" r="20" fill="#6fcec9"/><text x="104" y="155" text-anchor="middle" font-size="18" font-weight="800" fill="#1a242e">1</text>
+      <text x="82" y="204" font-size="21" font-weight="700" fill="#ffffff">Describe</text>
+      <text x="82" y="236" font-size="15" fill="#c5ced5">A business expert</text>
+      <text x="82" y="258" font-size="15" fill="#c5ced5">chats with the builder</text>
+      <text x="82" y="280" font-size="15" fill="#c5ced5">assistant. No code,</text>
+      <text x="82" y="302" font-size="15" fill="#c5ced5">no YAML.</text>
+    </g>
+    <g>
+      <rect x="286" y="110" width="196" height="240" rx="16" fill="#223040" stroke="#6fcec9" stroke-opacity="0.5"/>
+      <circle cx="324" cy="148" r="20" fill="#56b5b0"/><text x="324" y="155" text-anchor="middle" font-size="18" font-weight="800" fill="#1a242e">2</text>
+      <text x="302" y="204" font-size="21" font-weight="700" fill="#ffffff">Validate</text>
+      <text x="302" y="236" font-size="15" fill="#c5ced5">The factory checks its</text>
+      <text x="302" y="258" font-size="15" fill="#c5ced5">MCP tools are approved</text>
+      <text x="302" y="280" font-size="15" fill="#c5ced5">by IT, then keeps it</text>
+      <text x="302" y="302" font-size="15" fill="#c5ced5">as a draft.</text>
+    </g>
+    <g>
+      <rect x="506" y="110" width="196" height="240" rx="16" fill="#223040" stroke="#f5c36e" stroke-opacity="0.5"/>
+      <circle cx="544" cy="148" r="20" fill="#b2c89c"/><text x="544" y="155" text-anchor="middle" font-size="18" font-weight="800" fill="#1a242e">3</text>
+      <text x="522" y="204" font-size="21" font-weight="700" fill="#ffffff">Approve</text>
+      <text x="522" y="236" font-size="15" fill="#c5ced5">The expert reviews</text>
+      <text x="522" y="258" font-size="15" fill="#c5ced5">the definition and</text>
+      <text x="522" y="280" font-size="15" fill="#c5ced5">declares it ready.</text>
+    </g>
+    <g>
+      <rect x="726" y="110" width="196" height="240" rx="16" fill="#223040" stroke="#f5c36e" stroke-opacity="0.5"/>
+      <circle cx="764" cy="148" r="20" fill="#d3c585"/><text x="764" y="155" text-anchor="middle" font-size="18" font-weight="800" fill="#1a242e">4</text>
+      <text x="742" y="204" font-size="21" font-weight="700" fill="#ffffff">Publish</text>
+      <text x="742" y="236" font-size="15" fill="#c5ced5">One hardened</text>
+      <text x="742" y="258" font-size="15" fill="#c5ced5">container per agent,</text>
+      <text x="742" y="280" font-size="15" fill="#c5ced5">registered in your</text>
+      <text x="742" y="302" font-size="15" fill="#c5ced5">agent registry.</text>
+    </g>
+    <g>
+      <rect x="946" y="110" width="196" height="240" rx="16" fill="#223040" stroke="#f5c36e" stroke-opacity="0.5"/>
+      <circle cx="984" cy="148" r="20" fill="#f5c36e"/><text x="984" y="155" text-anchor="middle" font-size="18" font-weight="800" fill="#1a242e">5</text>
+      <text x="962" y="204" font-size="21" font-weight="700" fill="#ffffff">Use</text>
+      <text x="962" y="236" font-size="15" fill="#c5ced5">Employees find the</text>
+      <text x="962" y="258" font-size="15" fill="#c5ced5">agent in the company</text>
+      <text x="962" y="280" font-size="15" fill="#c5ced5">chat and talk to it</text>
+      <text x="962" y="302" font-size="15" fill="#c5ced5">with their account.</text>
+    </g>
+  </g>
+</svg>

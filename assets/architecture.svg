@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">Agent Factory architecture</title>
+  <desc id="d">Everything runs inside your infrastructure: the enterprise chat with single sign-on, the builder assistant, the agent factory, published agents in hardened containers, your MCP registry of approved tools and your agent registry. Agents call any Anthropic- or OpenAI-compatible LLM endpoint you choose.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a242e"/><stop offset="1" stop-color="#2d3c4b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6fcec9"/><stop offset="1" stop-color="#f5c36e"/>
+    </linearGradient>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a9b6c2"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="640" rx="24" fill="url(#bg)"/>
+  <g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+    <text x="600" y="48" text-anchor="middle" font-size="26" font-weight="700" fill="#ffffff">Your agents, your infrastructure, your rules</text>
+
+    <!-- boundary -->
+    <rect x="236" y="76" width="934" height="438" rx="20" fill="#6fcec9" fill-opacity="0.04" stroke="#6fcec9" stroke-opacity="0.7" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="256" y="104" font-size="15" font-weight="700" letter-spacing="1" fill="#6fcec9">YOUR INFRASTRUCTURE · on-premises, private or sovereign cloud</text>
+
+    <!-- people -->
+    <g>
+      <circle cx="120" cy="150" r="22" fill="#6fcec9"/>
+      <path d="M78 214 a42 36 0 0 1 84 0 z" fill="#6fcec9"/>
+      <text x="120" y="242" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">Business expert</text>
+      <text x="120" y="262" text-anchor="middle" font-size="13" fill="#c5ced5">creates agents</text>
+
+      <circle cx="120" cy="330" r="22" fill="#f5c36e"/>
+      <path d="M78 394 a42 36 0 0 1 84 0 z" fill="#f5c36e"/>
+      <text x="120" y="422" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">Employee</text>
+      <text x="120" y="442" text-anchor="middle" font-size="13" fill="#c5ced5">uses agents</text>
+    </g>
+
+    <!-- arrows -->
+    <g stroke="#a9b6c2" stroke-width="2" fill="none" marker-end="url(#a)">
+      <path d="M168 190 C 220 190, 230 175, 268 175"/>
+      <path d="M168 370 C 230 370, 230 200, 268 195"/>
+      <path d="M390 222 V 288"/>
+      <path d="M512 176 H 588"/>
+      <path d="M512 331 H 588"/>
+      <path d="M720 272 V 232"/>
+      <path d="M852 164 H 928"/>
+      <path d="M852 310 H 928"/>
+      <path d="M852 408 H 928"/>
+      <path d="M390 372 C 390 500, 480 570, 548 572"/>
+    </g>
+    <g font-size="12" fill="#a9b6c2">
+      <text x="398" y="262">A2A</text>
+      <text x="536" y="168">A2A</text>
+      <text x="520" y="323">MCP tools</text>
+      <text x="728" y="256">launches</text>
+      <text x="876" y="156">MCP</text>
+      <text x="872" y="302">reads</text>
+      <text x="862" y="400">registers</text>
+    </g>
+
+    <!-- chat -->
+    <rect x="270" y="130" width="240" height="92" rx="14" fill="#223040" stroke="#f5c36e"/>
+    <text x="290" y="164" font-size="19" font-weight="700" fill="#ffffff">Enterprise chat</text>
+    <text x="290" y="190" font-size="14" fill="#c5ced5">Single sign-on (OIDC, Keycloak)</text>
+    <text x="290" y="210" font-size="14" fill="#c5ced5">All agents in one place</text>
+
+    <!-- assistant -->
+    <rect x="270" y="290" width="240" height="82" rx="14" fill="#223040" stroke="#6fcec9"/>
+    <text x="290" y="324" font-size="19" font-weight="700" fill="#ffffff">Builder assistant</text>
+    <text x="290" y="350" font-size="14" fill="#c5ced5">An agent that builds agents</text>
+
+    <!-- published agents -->
+    <rect x="600" y="136" width="262" height="102" rx="14" fill="#223040" stroke="#f5c36e" stroke-opacity="0.35"/>
+    <rect x="590" y="126" width="262" height="102" rx="14" fill="#223040" stroke="#f5c36e"/>
+    <text x="610" y="158" font-size="19" font-weight="700" fill="#ffffff">Published agents</text>
+    <text x="610" y="184" font-size="14" fill="#c5ced5">One hardened container each</text>
+    <text x="610" y="206" font-size="14" fill="#c5ced5">Non-root · read-only definition</text>
+
+    <!-- factory -->
+    <rect x="590" y="272" width="262" height="166" rx="14" fill="#2d3c4b" stroke="url(#accent)" stroke-width="2.5"/>
+    <text x="610" y="308" font-size="21" font-weight="800" fill="#ffffff">Agent Factory</text>
+    <text x="610" y="336" font-size="14" fill="#c5ced5">✓ approved tools only</text>
+    <text x="610" y="358" font-size="14" fill="#c5ced5">✓ definition dry-run</text>
+    <text x="610" y="380" font-size="14" fill="#c5ced5">✓ draft → ready → published</text>
+    <text x="610" y="402" font-size="14" fill="#c5ced5">✓ web console for creators</text>
+
+    <!-- registries -->
+    <rect x="930" y="126" width="216" height="76" rx="14" fill="#223040" stroke="#56b5b0"/>
+    <text x="948" y="158" font-size="17" font-weight="700" fill="#ffffff">MCP servers</text>
+    <text x="948" y="182" font-size="14" fill="#c5ced5">Your data and systems</text>
+
+    <rect x="930" y="272" width="216" height="76" rx="14" fill="#223040" stroke="#56b5b0"/>
+    <text x="948" y="304" font-size="17" font-weight="700" fill="#ffffff">MCP registry</text>
+    <text x="948" y="328" font-size="14" fill="#c5ced5">Tools approved by IT</text>
+
+    <rect x="930" y="370" width="216" height="76" rx="14" fill="#223040" stroke="#56b5b0"/>
+    <text x="948" y="402" font-size="17" font-weight="700" fill="#ffffff">Agent registry</text>
+    <text x="948" y="426" font-size="14" fill="#c5ced5">Your gateway or catalog</text>
+
+    <!-- llm -->
+    <rect x="550" y="532" width="460" height="88" rx="14" fill="#223040" stroke="#c5ced5" stroke-dasharray="5 5"/>
+    <text x="780" y="562" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">Any LLM you choose</text>
+    <text x="780" y="586" text-anchor="middle" font-size="14" fill="#c5ced5">Anthropic- or OpenAI-compatible · cloud, gateway or self-hosted</text>
+    <text x="780" y="606" text-anchor="middle" font-size="13" fill="#a9b6c2">used by the assistant and every published agent</text>
+  </g>
+</svg>

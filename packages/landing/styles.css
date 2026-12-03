@@ -1,0 +1,1086 @@
+/* Colors and fonts mirror the core-ui theme shared by the factory console and the chat, so the website looks like the product. The landing has no build step, hence the copy. */
+
+@font-face {
+    font-family: "Inter";
+    src: url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Rajdhani";
+    src: url("assets/fonts/rajdhani-latin-600-normal.woff2") format("woff2");
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Rajdhani";
+    src: url("assets/fonts/rajdhani-latin-700-normal.woff2") format("woff2");
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "IBM Plex Mono";
+    src: url("assets/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "IBM Plex Mono";
+    src: url("assets/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+    font-weight: 500;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: light dark;
+    --dark-blue: #2d3c4b;
+    --turquoise: #3c9b96;
+    --yellow: #f5c36e;
+    --bg: #f8fafa;
+    --card: #ffffff;
+    --text: #2d3c4b;
+    --muted: #566676;
+    --border: #e1e6e9;
+    --link: #2a7a76;
+    --accent-soft: #e0f3f2;
+    --panel: #e0f3f2;
+    --gradient: linear-gradient(90deg, var(--yellow), var(--turquoise));
+    --radius: 14px;
+    --font: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --heading: "Rajdhani", "Inter", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* The whole page follows the visitor's light or dark preference: one surface, no alternating bands. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #141c24;
+        --card: #223040;
+        --text: #eef2f5;
+        --muted: #a9b6c2;
+        --border: #34475a;
+        --link: #89e8e3;
+        --accent-soft: #1f4a4c;
+        --panel: #19343a;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.65 var(--font);
+    -webkit-font-smoothing: antialiased;
+}
+
+a {
+    color: var(--link);
+    text-decoration: none;
+    text-underline-offset: 4px;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+h1,
+h2,
+h3 {
+    line-height: 1.1;
+    margin: 0 0 0.6em;
+}
+
+h1,
+h2 {
+    font-family: var(--heading);
+    font-weight: 700;
+}
+
+h1 {
+    font-size: clamp(2.4rem, 4.6vw, 3.6rem);
+    letter-spacing: -0.01em;
+}
+
+h2 {
+    font-size: clamp(2.1rem, 4.5vw, 3rem);
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+}
+
+.container {
+    width: min(1160px, 100% - 48px);
+    margin-inline: auto;
+}
+
+.narrow {
+    width: min(860px, 100% - 48px);
+}
+
+.center {
+    text-align: center;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+/* Names the section in the words of the menu, so a reader scrolling knows where they are. */
+.eyebrow {
+    margin: 0 0 12px;
+    color: var(--link);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+/* Sets apart the two sections a visitor should not miss, without cutting the page into full-width bands. */
+.panel {
+    padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 64px);
+    border-radius: 24px;
+    background: var(--panel);
+}
+
+/* The inverse panels stay dark in both themes, like a terminal, so the definition reads as code. */
+.panel--inverse {
+    --panel: var(--dark-blue);
+    --card: #223040;
+    --text: #eef2f5;
+    --muted: #a9b6c2;
+    --border: #34475a;
+    --link: #89e8e3;
+    color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+    .panel--inverse {
+        --panel: #223040;
+        --card: #2d3c4b;
+    }
+}
+
+.panel .card {
+    border-color: transparent;
+}
+
+#design-partners .panel > * {
+    max-width: 760px;
+    margin-inline: auto;
+}
+
+.gradient {
+    background: var(--gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.lead {
+    font-size: 1.15rem;
+    color: var(--muted);
+}
+
+.lead strong {
+    color: var(--text);
+}
+
+.lead--narrow {
+    max-width: 640px;
+    margin: -0.5em auto 2em;
+}
+
+/* Navigation */
+
+.nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+}
+
+.nav__inner {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    height: 68px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    font: 700 1.35rem var(--heading);
+}
+
+.brand:hover {
+    text-decoration: none;
+}
+
+.nav__links {
+    display: flex;
+    gap: 28px;
+    margin-left: auto;
+}
+
+.nav__links a {
+    color: var(--text);
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.nav__links a:hover {
+    color: var(--link);
+    text-decoration: none;
+}
+
+/* Buttons */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 24px;
+    border-radius: 8px;
+    background: var(--yellow);
+    color: var(--dark-blue);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    transition: transform 0.15s;
+}
+
+.button:hover {
+    text-decoration: none;
+    transform: translateY(-2px);
+}
+
+.button--ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+}
+
+.button--ghost:hover {
+    border-color: var(--turquoise);
+}
+
+.button--small {
+    padding: 8px 14px;
+    font-size: 0.9rem;
+}
+
+/* Hero */
+
+.hero {
+    position: relative;
+    padding: 96px 0 88px;
+    overflow: hidden;
+}
+
+.hero__inner {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 56px;
+    align-items: center;
+}
+
+.pill {
+    display: inline-block;
+    margin: 0 0 20px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--link);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 32px 0 20px;
+}
+
+.hero__actions--center {
+    justify-content: center;
+}
+
+/* Hero work order: the agent moves down the factory line, station by station. Always dark, like the console. */
+
+.order {
+    padding: 26px 28px;
+    border-radius: 18px;
+    background: var(--dark-blue);
+    color: #eef2f5;
+    box-shadow: 0 30px 70px rgba(45, 60, 75, 0.35);
+}
+
+.order__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--yellow);
+    font: 500 0.8rem var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.order__head span:last-child {
+    color: #a9b6c2;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.order__brief {
+    margin: 14px 0 22px;
+    padding: 0 0 20px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.18);
+    font: 600 1.15rem/1.4 var(--font);
+}
+
+.stations {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* The conveyor: a rail behind the station marks. */
+.stations::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 7px;
+    border-left: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.station {
+    position: relative;
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    gap: 12px;
+    padding: 0 0 16px 32px;
+    font-size: 0.92rem;
+    animation: appear 0.5s ease both;
+}
+
+.station:last-child {
+    padding-bottom: 0;
+}
+
+.station::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--turquoise);
+    border-radius: 50%;
+    background: var(--turquoise);
+}
+
+.station:nth-child(2) { animation-delay: 0.4s; }
+.station:nth-child(3) { animation-delay: 0.8s; }
+.station:nth-child(4) { animation-delay: 1.2s; }
+.station:nth-child(5) { animation-delay: 1.6s; }
+
+.station--current::before {
+    border-color: var(--yellow);
+    background: var(--yellow);
+    box-shadow: 0 0 12px var(--yellow);
+    animation: pulse 1.6s ease-in-out infinite;
+}
+
+.station b {
+    font: 500 0.82rem/1.6 var(--mono);
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.station span {
+    color: #c3ced8;
+}
+
+.station .ok {
+    color: #89e8e3;
+}
+
+.station .no {
+    color: #f0a197;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+@keyframes pulse {
+    50% {
+        box-shadow: 0 0 2px var(--yellow);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .station,
+    .station--current::before {
+        animation: none;
+    }
+
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+.order__foot {
+    margin: 22px 0 0;
+    padding: 14px 0 0;
+    border-top: 1px dashed rgba(255, 255, 255, 0.18);
+    color: #a9b6c2;
+    font: 500 0.8rem var(--mono);
+}
+
+.hero__tagline {
+    margin: -6px 0 22px;
+    color: var(--text);
+    font-size: 1.35rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.hero__scope {
+    margin: 0 0 8px;
+    padding: 12px 16px;
+    border-left: 3px solid var(--yellow);
+    border-radius: 0 10px 10px 0;
+    background: var(--accent-soft);
+    color: var(--text);
+    font-size: 0.98rem;
+}
+
+.hero__meta {
+    margin: 0;
+    color: var(--muted);
+    font: 500 0.85rem var(--mono);
+}
+
+/* Sections */
+
+.section {
+    padding: 112px 0;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.section--tight {
+    padding-top: 32px;
+}
+
+
+.grid {
+    display: grid;
+    gap: 20px;
+}
+
+.grid--2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.grid--3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.grid--4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.card {
+    padding: 26px;
+    border-radius: var(--radius);
+    background: var(--card);
+    border: 1px solid var(--border);
+}
+
+.card p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.feature .icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    font-size: 1.4rem;
+}
+
+.feature em {
+    color: var(--link);
+    font-style: normal;
+    font-weight: 600;
+}
+
+/* How it works */
+
+.steps {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+    margin: 48px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.steps li {
+    position: relative;
+    padding: 26px 22px;
+    border-radius: var(--radius);
+    background: var(--card);
+    border: 1px solid var(--border);
+}
+
+.steps--3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.steps li:not(:last-child)::after {
+    content: "→";
+    position: absolute;
+    top: 30px;
+    right: -14px;
+    color: var(--yellow);
+    font-weight: 700;
+}
+
+.steps span {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 18px;
+    border-radius: 50%;
+    background: var(--yellow);
+    color: var(--dark-blue);
+    font: 700 1.2rem var(--heading);
+}
+
+.steps p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+}
+
+.checks {
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+}
+
+.checks li {
+    position: relative;
+    padding: 0 0 12px 30px;
+}
+
+.checks li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--turquoise);
+    font-weight: 800;
+}
+
+.checks b {
+    color: var(--text);
+}
+
+.checks code {
+    color: var(--link);
+}
+
+/* Bring your agent */
+
+.split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: start;
+}
+
+.split > * {
+    min-width: 0;
+}
+
+.manifest {
+    margin: 0;
+}
+
+.manifest figcaption {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font: 500 0.8rem var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.manifest pre {
+    margin: 0;
+    padding: 22px 24px;
+    overflow-x: auto;
+    border-radius: var(--radius);
+    background: #141c24;
+    color: #eef2f5;
+    font: 0.85rem/1.7 var(--mono);
+}
+
+.manifest .c {
+    color: #a9b6c2;
+}
+
+.small {
+    font-size: 0.9rem;
+}
+
+.crosses {
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+}
+
+.crosses li {
+    position: relative;
+    padding: 0 0 12px 30px;
+}
+
+.crosses li::before {
+    content: "✕";
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: #d9776b;
+    font-weight: 800;
+}
+
+/* Marks a piece not built yet, where it appears, so no promise outruns the code. */
+.tag {
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--link);
+    font: 600 0.7rem var(--mono);
+    font-style: normal;
+    text-transform: uppercase;
+    vertical-align: middle;
+}
+
+/* Roadmap */
+
+.roadmap {
+    margin: 40px 0 24px;
+    padding: 0;
+    list-style: none;
+}
+
+.roadmap__item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 24px;
+    padding: 20px 24px;
+    margin-bottom: 12px;
+    border-radius: var(--radius);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+}
+
+.roadmap__item--now {
+    border-left-color: var(--turquoise);
+}
+
+.roadmap__item--wip {
+    border-left-color: var(--yellow);
+}
+
+.roadmap__item span {
+    grid-column: 1;
+    color: var(--muted);
+}
+
+.roadmap__item em {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    color: var(--link);
+    font: 600 0.8rem var(--mono);
+    font-style: normal;
+    text-transform: uppercase;
+}
+
+/* Architecture */
+
+.diagram {
+    margin: 0 0 40px;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+}
+
+.diagram img {
+    display: block;
+    width: 100%;
+}
+
+.note {
+    margin: 32px 0 0;
+    padding: 20px 24px;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border);
+    color: var(--muted);
+}
+
+.note b {
+    color: var(--text);
+}
+
+/* FAQ */
+
+details {
+    margin-bottom: 12px;
+    padding: 18px 22px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+}
+
+summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+details[open] summary {
+    color: var(--link);
+}
+
+details p {
+    margin: 12px 0 0;
+    color: var(--muted);
+}
+
+/* Footer */
+
+.footer {
+    padding: 64px 0 32px;
+    background: var(--dark-blue);
+    color: #eef2f5;
+    font-size: 0.9rem;
+}
+
+.footer .muted {
+    color: #a9b6c2;
+}
+
+.footer__grid {
+    display: grid;
+    grid-template-columns: 1.6fr repeat(3, 1fr);
+    gap: 40px;
+}
+
+.footer__brand p {
+    margin: 0 0 6px;
+}
+
+.footer__logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    color: #eef2f5;
+    font: 700 1.3rem var(--heading);
+    text-decoration: none;
+}
+
+.footer__col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.footer__col h2 {
+    margin: 0 0 4px;
+    color: #a9b6c2;
+    font: 700 0.75rem var(--font);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.footer__col a {
+    color: #eef2f5;
+    text-decoration: none;
+}
+
+.footer__col a:hover,
+.footer__bottom a {
+    color: var(--yellow);
+}
+
+.footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 40px;
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid #34475a;
+    color: #a9b6c2;
+    font-size: 0.8rem;
+}
+
+.footer__bottom p {
+    margin: 0;
+}
+
+.footer__bottom p:last-child {
+    max-width: 640px;
+}
+
+@media (max-width: 760px) {
+    .footer__grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .footer__brand {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Responsive */
+
+/* Each third-party project keeps its own look (AG-UI: monochrome zinc; Docker Agent: zinc with Docker Ocean Blue;
+   Keycloak: grey and blue), so visitors recognise it at a glance; these colors stay inside its card. */
+.brand-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 30px;
+    border-radius: var(--radius);
+    font-family: var(--font);
+}
+
+.brand-card h3 {
+    margin: 0;
+    font: 600 1.15rem var(--font);
+    letter-spacing: -0.01em;
+}
+
+.brand-card p {
+    margin: 0;
+    color: var(--brand-muted);
+}
+
+.brand-card__logo {
+    display: inline-flex;
+    align-items: center;
+    height: 45px;
+}
+
+.brand-card__logo img {
+    max-width: 100%;
+    height: auto;
+}
+
+.brand-card .brand-card__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-top: auto;
+    padding-top: 6px;
+}
+
+.brand-card__links a {
+    color: var(--brand-link);
+    font-weight: 500;
+}
+
+.brand-card--agui {
+    --brand-text: #09090b;
+    --brand-muted: #52525b;
+    --brand-border: #e4e4e7;
+    --brand-link: #09090b;
+    background: #fafafa;
+    color: var(--brand-text);
+    border: 1px solid var(--brand-border);
+}
+
+/* The AG-UI wordmark switches to light strokes in dark mode, so its card follows the visitor's scheme too. */
+@media (prefers-color-scheme: dark) {
+    .brand-card--agui {
+        --brand-text: #fafafa;
+        --brand-muted: #a1a1aa;
+        --brand-border: #27272a;
+        --brand-link: #fafafa;
+        background: #09090b;
+    }
+}
+
+.brand-card--docker-agent {
+    --brand-text: #fafafa;
+    --brand-muted: #a1a1aa;
+    --brand-border: #27272a;
+    --brand-link: #8faeff;
+    background: radial-gradient(120% 80% at 100% 0%, rgba(37, 96, 255, 0.22), transparent 60%), #09090b;
+    color: var(--brand-text);
+    border: 1px solid var(--brand-border);
+}
+
+/* agentregistry ships no logo: the card takes the site's own colors and sets the name as a wordmark. */
+.brand-card--registry {
+    --brand-text: var(--text);
+    --brand-muted: var(--muted);
+    --brand-border: var(--border);
+    --brand-link: var(--link);
+    background: linear-gradient(180deg, var(--accent-soft), transparent 45%), var(--card);
+    color: var(--brand-text);
+    border: 1px solid var(--brand-border);
+}
+
+.brand-card__wordmark {
+    font: 500 1.6rem var(--mono);
+    letter-spacing: -0.02em;
+    color: var(--brand-text);
+}
+
+.brand-card--docker-agent .brand-card__logo {
+    height: 28px;
+    margin-block: 8px 9px;
+}
+
+@media (max-width: 960px) {
+    .grid--3,
+    .grid--4 {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .hero__inner,
+    .steps,
+    .split {
+        grid-template-columns: 1fr;
+    }
+
+    .hero__inner > * {
+        min-width: 0;
+    }
+
+    .steps li:not(:last-child)::after {
+        display: none;
+    }
+
+    .nav__links {
+        display: none;
+    }
+
+    .nav__inner .button {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 640px) {
+    .grid--2,
+    .grid--3,
+    .grid--4 {
+        grid-template-columns: 1fr;
+    }
+
+    .section {
+        padding: 64px 0;
+    }
+
+    .hero {
+        padding: 56px 0;
+    }
+
+    .brand span {
+        display: none;
+    }
+}
+
+.built-on {
+    border-block: 1px solid var(--border);
+    padding-block: 20px;
+}
+
+.built-on__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 16px 48px;
+}
+
+.built-on__label {
+    font: 600 0.75rem var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.built-on a {
+    display: inline-flex;
+    opacity: 0.8;
+    transition: opacity 0.2s;
+}
+
+.built-on a:hover {
+    opacity: 1;
+}
+
+.built-on__wordmark {
+    font: 500 1.35rem var(--mono);
+    letter-spacing: -0.02em;
+    color: var(--text);
+    text-decoration: none;
+}
