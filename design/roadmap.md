@@ -81,6 +81,20 @@ Epics:
 
 - Request a missing tool
 
+### B4. Paul checks his agent on his examples
+
+Demo: the assistant offers Paul examples for the HR support agent, each with what the answer must say; Paul accepts
+four, declines one and adds "How many RTT days do I get?". The assistant has the agent evaluated: the RTT example
+fails. Paul tells the assistant the rule; it fixes the agent, has it evaluated again, and all of them pass.
+
+Requires: F7.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Check an agent on examples
+
 ## Factory
 
 ### F1. The factory keeps Paul's agent until he declares it ready
@@ -165,6 +179,22 @@ Epics:
 
 - Follow the tool requests
 - Wait for a requested tool
+
+### F7. The factory checks Paul's agent on his examples
+
+Demo: in the factory, the HR support agent holds Paul's five examples. Evaluated, four pass and "How many RTT days do
+I get?" fails, with why; Paul cannot declare the agent ready. After a new definition, all five pass and Paul declares
+it ready.
+
+Requires: F4.
+
+Specified while F5 is in development: decided, F5 does not hold it.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Evaluate an agent
 
 ## Journeys
 
