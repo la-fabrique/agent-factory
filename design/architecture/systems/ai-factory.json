@@ -91,8 +91,8 @@
               {
                 "id": "dockerAgentCli",
                 "name": "Docker Agent CLI",
-                "description": "Loads a definition without running it",
-                "technology": "docker agent run --dry-run",
+                "description": "Loads a definition without running it and evaluates an agent on its examples",
+                "technology": "docker agent run --dry-run, eval",
                 "properties": [
                   {
                     "name": "code",
@@ -213,6 +213,23 @@
         "from": "definitionCheck",
         "to": "agentWorkspaces",
         "description": "Saves the validated definition with"
+      },
+      {
+        "from": "mcpToolsServer",
+        "to": "dockerAgentCli",
+        "description": "Has the agent evaluated on its examples by"
+      },
+      {
+        "from": "dockerAgentCli",
+        "to": "dockerProxy",
+        "description": "Builds and runs the evaluation containers via",
+        "technology": "API Docker"
+      },
+      {
+        "from": "dockerAgentCli",
+        "to": "llm",
+        "description": "Has the answers judged by",
+        "technology": "API Anthropic/OpenAI"
       },
       {
         "from": "validatedMcpCatalog",

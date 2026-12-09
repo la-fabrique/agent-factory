@@ -10,13 +10,13 @@
           {
             "id": "dockerProxy",
             "name": "Docker proxy",
-            "description": "Opens only the Docker API's container and image endpoints to the agent registry",
+            "description": "Opens only the Docker API's container and image endpoints to the registry and the factory",
             "technology": "docker-socket-proxy"
           },
           {
             "id": "dockerEngine",
             "name": "Docker Engine",
-            "description": "Runs the produced agents' containers",
+            "description": "Runs the produced agents' containers and the evaluation containers",
             "technology": "Docker"
           },
           {

@@ -66,6 +66,7 @@ None for now.
 - **R2.** A container isolates less than a VM ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)): a kernel or Docker flaw reaches the host.
 - **R3.** The prompt copied from the builder ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)) drifts from the original between two version upgrades.
 - **R4.** The agent registry reaches the Docker API's container and image endpoints through `docker-proxy` ([ADR 6](decisions/0006-publication-through-the-agent-registry.md)): a registry flaw can create a container that mounts the host, pull any image or remove images.
+- **R5.** Each evaluation case runs in a privileged container, less isolated than a published agent's hardened container ([ADR 14](decisions/0014-evaluations-run-with-docker-agent-eval-as-is.md), [ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
 
 ## Open points
 
@@ -74,14 +75,15 @@ None for now.
 - **P3.** What Paul sees: the prompt, the YAML, or both.
 - **P4.** Workspace storage and versions: volume only, object storage, or database ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md)).
 - **P5.** The management API of the agent and LLM key registries has no authentication: how to expose it to the factory and the chat outside development ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md), [ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md))?
-- **P6.** `docker agent eval` runs each case in a `--privileged` container (dockerd inside), less isolated than the produced agent's hardened container ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)): accept this level for evaluations, or find another way to run them?
-- **P7.** Evaluations are tied to the agent neither by its YAML nor by an OCI push (plain `evals/` folder): where the factory stores each agent's cases and reports. Lead: raw cases and reports in an `evaluations` volume (one folder per agent, never mounted in a published agent), summary and revisions in a `factory-db` database ([H1](#hypotheses-to-confirm)).
+- **P7.** Evaluations are tied to the agent neither by its YAML nor by an OCI push (plain `evals/` folder): where the factory stores each agent's cases and reports. Lead: raw cases and reports in an `evaluations` volume (one folder per agent, never mounted in a published agent), summary and revisions in a `factory-db` database ([H1](#hypotheses-to-confirm), [ADR 14](decisions/0014-evaluations-run-with-docker-agent-eval-as-is.md)).
 - **P8.** Paul's access to the evaluation assistant: in the builder's conversation (a Docker Agent sub-agent), or in a separate conversation opened on a published agent? To be settled on technical capabilities and UX.
 - **P9.** The chat reaches each agent at the address of its deployment, plain http on the runtime network, while outside development only https is allowed. How does the chat get an https address for the agent ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md))?
 - **P10.** Pulling the produced agent's image from a private image registry: how the registry's runtime gets the credentials ([ADR 6](decisions/0006-publication-through-the-agent-registry.md))?
 - **P11.** When the company rules are enforced: at submission, at publication, or both, as today ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md), [ADR 3](decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md))?
 - **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
+- **P14.** Which LLM keys the evaluated agent and the judge use, since only published agents get a key today ([ADR 14](decisions/0014-evaluations-run-with-docker-agent-eval-as-is.md), [ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md))?
+- **P15.** An evaluated agent runs on the default network: how does it reach the validated MCP servers of the runtime network ([ADR 14](decisions/0014-evaluations-run-with-docker-agent-eval-as-is.md))?
 
 ## Glossary
 

@@ -1,4 +1,4 @@
-@ADR-2 @ADR-10
+@ADR-2 @ADR-10 @ADR-14
 Feature: Evaluate the agent on its examples
   The factory runs each of Paul's examples on the last definition of his agent and shows, example by example, whether
   the answer says what Paul expects, and why not.
