@@ -1,5 +1,5 @@
 # C4 drift — Assistant, Factory API
 
-Scope: Assistant, Assistant MCP tools, Tool requests, Validated MCP servers access, Factory REST API, Agent states; ADRs 2, 3, 12.
+Scope: Assistant, Factory API and its components (Factory REST API, Assistant MCP tools, Validated MCP servers access, Tool requests, Definition check, Docker Agent CLI, Publication, Agent states, Agent workspaces).
 
 No drift.

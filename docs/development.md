@@ -66,7 +66,10 @@ When no validated MCP server provides what an agent needs, the assistant request
 `request_tool {name, title?, description, agent}`. The request is an `MCPServer` of the agent registry without URL
 (`spec.source: {}`), labelled `la-fabrique.github.io/tool-state` (`requested`, `being-built`, `refused`) and annotated
 `la-fabrique.github.io/needed-by` (the agents waiting for it, comma-separated). The catalog of validated servers leaves
-out every labelled server.
+out every labelled server. Before offering a request, the assistant reads the tools already requested with
+`list_requested_tools` (name, description, state, agents waiting): when one serves the need, it adds the agent to it
+with `request_tool` under that name instead of requesting it twice, and the tool's reply names the agents already
+waiting.
 
 | Change | Who | Effect |
 |---|---|---|
@@ -104,7 +107,10 @@ Paul the link and asks him to check it.
 
 With the LLM mock, `build-support-rh` (the default script) plays this conversation turn by turn: name proposed, agent
 started, need written, tools offered, definition submitted. A message that changes the course selects its own
-script before Paul sends it (`rename-conges-rh`, `add-rtt-to-the-need`, `propose-tools`, `refuse-google-drive`).
+script before Paul sends it (`rename-conges-rh`, `add-rtt-to-the-need`, `propose-tools`, `refuse-google-drive`). When Paul asks for payroll data,
+`offer-donnees-paie` offers to request the tool `donnees-paie` and records it once he agrees, `decline-donnees-paie`
+requests nothing, and `join-donnees-paie`, chosen when the factory already lists `donnees-paie`, adds the agent to
+that request.
 
 ## Publishing an agent
 

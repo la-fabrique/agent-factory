@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Given, When } from '@cucumber/cucumber';
-import { findAgentState, listWorkspaceFiles } from './clients/factory.ts';
+import { findAgentState, listToolRequests, listWorkspaceFiles } from './clients/factory.ts';
 import { expectReplies, imposeReplies } from './clients/llm.ts';
 import type { ScenarioWorld } from './world.ts';
 
@@ -19,12 +19,22 @@ const REPLIES_TO: Record<string, string> = {
     'It must also answer about RTT': 'add-rtt-to-the-need'
 };
 
+// Payroll data is served by no validated MCP server: the assistant offers to request the tool, or adds the agent to the
+// request when the factory already lists it, as the assistant sees it.
+export const ASKS_FOR_PAYROLL = 'It must also give each employee their leave balance from the payroll';
+
+async function repliesTo(text: string): Promise<string | undefined> {
+    if (text !== ASKS_FOR_PAYROLL) return REPLIES_TO[text];
+    const requested = (await listToolRequests()).some(tool => tool.name === 'donnees-paie');
+    return requested ? 'join-donnees-paie' : 'offer-donnees-paie';
+}
+
 Given('Paul opens a conversation with the assistant', function (this: ScenarioWorld) {
     this.openConversation();
 });
 
 When('Paul writes {quoted}', async function (this: ScenarioWorld, text: string) {
-    const replies = REPLIES_TO[text];
+    const replies = await repliesTo(text);
     if (replies !== undefined) await expectReplies(replies);
     await this.paulWrites(text);
 });
@@ -54,11 +64,12 @@ When('Paul agrees with the need', async function (this: ScenarioWorld) {
     await this.paulWrites(NEED_AGREED);
 });
 
+export async function agreeWithTheNeedOfTheHrSupportAgent(world: ScenarioWorld): Promise<void> {
+    for (const text of [DESCRIPTION, NAME_AGREED, ANSWERS, NEED_AGREED]) await world.paulWrites(text);
+}
+
 Given('Paul has agreed with the need of the HR support agent', async function (this: ScenarioWorld) {
-    await this.paulWrites(DESCRIPTION);
-    await this.paulWrites(NAME_AGREED);
-    await this.paulWrites(ANSWERS);
-    await this.paulWrites(NEED_AGREED);
+    await agreeWithTheNeedOfTheHrSupportAgent(this);
 });
 
 When("Paul answers all the assistant's questions", async function (this: ScenarioWorld) {

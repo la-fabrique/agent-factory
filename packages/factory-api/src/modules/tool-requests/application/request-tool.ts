@@ -3,7 +3,8 @@ import type { ReadyMarks, ToolRegistry } from './ports.ts';
 
 export type ToolRequest = { name: string; title?: string; description: string; agent: string };
 
-export type RequestOutcome = { status: 'requested'; name: string; agent: string } | { status: 'refused'; reason: string };
+/** neededBy: every agent waiting for the tool, so that one already requested shows who asked for it first. */
+export type RequestOutcome = { status: 'requested'; name: string; agent: string; neededBy: string[] } | { status: 'refused'; reason: string };
 
 type Dependencies = { registry: ToolRegistry; readyMarks: ReadyMarks; isValidAgentName: (name: string) => boolean };
 
@@ -22,9 +23,10 @@ export class RequestTool {
         if (existing?.state === 'validated') {
             return { status: 'refused', reason: `l'outil « ${request.name} » est déjà validé : il suffit de l'ajouter à la définition` };
         }
-        await this.deps.registry.save(requestedFor(existing, request));
+        const requested = requestedFor(existing, request);
+        await this.deps.registry.save(requested);
         await this.deps.readyMarks.erase(request.agent);
-        return { status: 'requested', name: request.name, agent: request.agent };
+        return { status: 'requested', name: request.name, agent: request.agent, neededBy: requested.neededBy };
     }
 
     private invalidReason({ name, description, agent }: ToolRequest): string | undefined {

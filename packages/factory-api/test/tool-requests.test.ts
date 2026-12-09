@@ -37,15 +37,21 @@ const REQUEST = { name: 'donnees-paie', title: 'Données de paie', description: 
 describe('requesting a tool', () => {
     it('records the request and erases the ready mark of the agent that waits for it', async () => {
         const { stored, erased, request } = factory();
-        assert.deepEqual(await request.execute(REQUEST), { status: 'requested', name: 'donnees-paie', agent: 'support-rh' });
+        assert.deepEqual(await request.execute(REQUEST), {
+            status: 'requested',
+            name: 'donnees-paie',
+            agent: 'support-rh',
+            neededBy: ['support-rh']
+        });
         assert.deepEqual(stored.get('donnees-paie'), payroll('requested'));
         assert.deepEqual(erased, ['support-rh']);
     });
 
     it('adds a second agent to a tool already requested, keeping its state', async () => {
         const { stored, request } = factory([payroll('being-built')]);
-        await request.execute({ ...REQUEST, agent: 'conges-paie', description: 'autre texte' });
+        const result = await request.execute({ ...REQUEST, agent: 'conges-paie', description: 'autre texte' });
         assert.deepEqual(stored.get('donnees-paie'), payroll('being-built', ['support-rh', 'conges-paie']));
+        assert.ok(result.status === 'requested' && result.neededBy.join() === 'support-rh,conges-paie');
     });
 
     it('refuses a tool the company already validated', async () => {

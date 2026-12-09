@@ -9,7 +9,8 @@ const sources = {
         `${epics}/keep-the-agent-workspace/*.feature`,
         `${epics}/check-each-step-of-the-build/*.feature`,
         `${epics}/follow-the-tool-requests/*.feature`,
-        `${epics}/wait-for-a-requested-tool/*.feature`
+        `${epics}/wait-for-a-requested-tool/*.feature`,
+        `${epics}/request-a-missing-tool/*.feature`
     ],
     import: ['steps/**/*.ts']
 };

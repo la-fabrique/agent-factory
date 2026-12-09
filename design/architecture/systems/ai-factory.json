@@ -285,7 +285,7 @@
       {
         "from": "mcpToolsServer",
         "to": "toolRequests",
-        "description": "Records the assistant's tool requests with"
+        "description": "Reads and records the assistant's tool requests with"
       },
       {
         "from": "restApi",

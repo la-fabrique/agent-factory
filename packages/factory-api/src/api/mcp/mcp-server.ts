@@ -6,7 +6,7 @@ import type { DeclareAgentReady, ReadyDeclaration } from '../../modules/agents/i
 import type { ListValidatedMcpServers } from '../../modules/catalog/index.ts';
 import type { SubmissionResult, SubmitAgentDefinition } from '../../modules/definitions/index.ts';
 import type { PublicationResult, PublishAgent } from '../../modules/publication/index.ts';
-import type { RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
+import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
 import type { AgentStart, FileWrite, StartAgent, WriteWorkspaceFile } from '../../modules/workspaces/index.ts';
 import { pathOf, type RequestHandler } from '../http/index.ts';
 
@@ -18,6 +18,7 @@ export type AssistantToolsUseCases = {
     startAgent: StartAgent;
     writeWorkspaceFile: WriteWorkspaceFile;
     requestTool: RequestTool;
+    followToolRequests: FollowToolRequests;
 };
 
 // Where Paul reads the workspace; unset, the assistant gets no link to give him.
@@ -45,7 +46,7 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     const { listValidatedMcpServers, submitAgentDefinition, declareAgentReady, publishAgent } = useCases;
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
-    registerRequestTool(server, useCases.requestTool);
+    registerRequestTools(server, useCases);
     server.registerTool(
         'list_validated_mcp_servers',
         {
@@ -116,7 +117,19 @@ function registerWorkspaceTools(server: McpServer, { startAgent, writeWorkspaceF
     );
 }
 
-function registerRequestTool(server: McpServer, requestTool: RequestTool): void {
+function registerRequestTools(server: McpServer, { requestTool, followToolRequests }: AssistantToolsUseCases): void {
+    server.registerTool(
+        'list_requested_tools',
+        {
+            description:
+                "Liste les outils déjà demandés à la factory et pas encore validés : nom, description de ce qu'ils doivent faire, état, agents qui les attendent. À consulter avant de proposer une demande d'outil : si l'un d'eux sert le besoin, il ne se demande pas une deuxième fois, l'agent s'y ajoute avec request_tool sous ce nom.",
+            annotations: { readOnlyHint: true }
+        },
+        async (): Promise<CallToolResult> => {
+            const tools = await followToolRequests.list();
+            return { content: [{ type: 'text', text: JSON.stringify(tools, null, 2) }], structuredContent: { tools } };
+        }
+    );
     server.registerTool(
         'request_tool',
         {
@@ -135,7 +148,11 @@ function registerRequestTool(server: McpServer, requestTool: RequestTool): void 
 
 function toRequestResult(result: RequestOutcome): CallToolResult {
     if (result.status === 'requested') {
-        const text = `Outil « ${result.name} » demandé : l'agent « ${result.agent} » l'attend dans la factory.`;
+        const others = result.neededBy.filter(agent => agent !== result.agent);
+        const text =
+            others.length === 0
+                ? `Outil « ${result.name} » demandé : l'agent « ${result.agent} » l'attend dans la factory.`
+                : `Outil « ${result.name} » déjà demandé pour ${others.map(agent => `« ${agent} »`).join(', ')} : l'agent « ${result.agent} » l'attend aussi dans la factory.`;
         return { content: [{ type: 'text', text }], structuredContent: result };
     }
     return { content: [{ type: 'text', text: `Outil non demandé : ${result.reason}` }], structuredContent: result, isError: true };

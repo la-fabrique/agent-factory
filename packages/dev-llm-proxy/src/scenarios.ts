@@ -103,7 +103,36 @@ const BUILD_SUPPORT_RH: Scenario = {
 // Same conversation, Paul's message at that turn changing the course.
 const instead = (turn: number, replies: Reply[]): Scenario => ({ turns: { ...BUILD_SUPPORT_RH.turns, [turn]: replies } });
 
+// Paul asks for payroll data, which no validated MCP server gives: the assistant reads the validated servers and the
+// requested tools before offering a request, then records it only once Paul agrees. Paul writes in English: so does it.
+const LIST_REQUESTED: Reply = { tool: 'list_requested_tools', input: {} };
+const PAYROLL_TOOL = 'donnees-paie';
+const REQUEST_PAYROLL: Reply = {
+    tool: 'request_tool',
+    input: {
+        name: PAYROLL_TOOL,
+        title: 'Payroll data',
+        description: 'Gives each employee their leave balance from the payroll.',
+        agent: 'support-rh'
+    }
+};
+const OFFER_PAYROLL_REQUEST: Reply[] = [
+    LIST_SERVERS,
+    LIST_REQUESTED,
+    {
+        text: `No validated MCP server gives the leave balance from the payroll. I can request a tool « ${PAYROLL_TOOL} » that gives each employee their leave balance from the payroll. Shall I request it?`
+    }
+];
+const RECORD_PAYROLL_REQUEST: Reply[] = [REQUEST_PAYROLL, { conclusion: 'Here is what the factory says about the request.' }];
+// The tool is already requested for another agent: the HR support agent joins the request, without a second one.
+const JOIN_PAYROLL_REQUEST: Reply[] = [LIST_SERVERS, LIST_REQUESTED, ...RECORD_PAYROLL_REQUEST];
+
 export const SCENARIOS: Record<string, Scenario> = {
+    'offer-donnees-paie': { turns: { ...instead(4, OFFER_PAYROLL_REQUEST).turns, 5: RECORD_PAYROLL_REQUEST } },
+    'decline-donnees-paie': {
+        turns: { ...instead(4, OFFER_PAYROLL_REQUEST).turns, 5: [{ text: 'All right, I will not request this tool.' }] }
+    },
+    'join-donnees-paie': instead(4, JOIN_PAYROLL_REQUEST),
     'build-support-rh': BUILD_SUPPORT_RH,
     'rename-conges-rh': instead(1, start('conges-rh')),
     'add-rtt-to-the-need': instead(3, writeNeed('les congés et les RTT')),

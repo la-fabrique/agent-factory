@@ -1,6 +1,6 @@
 ---
 name: Request a missing tool
-status: todo
+status: done
 milestone: B3
 priority: 7
 adr: [2, 3]
@@ -14,7 +14,7 @@ packages: [builder-assistant, factory-api]
 Paul, agent creator, needs a tool the company has not validated, such as payroll data for the HR support agent.
 Instead of stopping at "not validated", the assistant writes with him a tool request, saying what the tool must do,
 and sends it to the factory. Someone can then build the tool, and Paul's agent waits for it instead of being
-abandoned.
+abandoned. The assistant offers it at the tools step, once Paul has agreed with the need.
 
 ## Out of scope
 
@@ -29,7 +29,3 @@ abandoned.
 - The request is sent to the factory only once Paul agrees
 - The request says what the tool must do and which agent needs it
 - A tool already requested is not requested twice
-
-## Open questions
-
-- Can Paul request a tool before the need is agreed, or only at the tools step?

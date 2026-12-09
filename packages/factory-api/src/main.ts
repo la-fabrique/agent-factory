@@ -80,7 +80,8 @@ const server = createHttpServer([
             }),
             startAgent: new StartAgent(storage),
             writeWorkspaceFile: new WriteWorkspaceFile(storage),
-            requestTool: new RequestTool({ registry: toolRegistry, readyMarks: { erase: name => workspaces.eraseReady(name) }, isValidAgentName })
+            requestTool: new RequestTool({ registry: toolRegistry, readyMarks: { erase: name => workspaces.eraseReady(name) }, isValidAgentName }),
+            followToolRequests
         },
         { factoryUiUrl }
     ),
