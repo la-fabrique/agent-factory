@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.11
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/agent-registry/go.mod
+          cache: false
+      - run: npm run ci:check
+
+  # Every scenario on CI: the full run, the @slow ones and the browser proofs, which local runs leave out.
+  stack:
+    name: scenarios
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.11
+      - run: npm run ci:stack
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            packages/dev-test-agent/reports/
+            packages/factory-ui/playwright-report/

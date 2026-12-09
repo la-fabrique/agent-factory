@@ -1,0 +1,69 @@
+{
+    "appTitle": "Factory d'agents",
+    "shell": {
+        "navigation": "Navigation",
+        "otherApps": "Autres interfaces",
+        "logout": "Se déconnecter",
+        "breadcrumb": "Fil d'Ariane",
+        "toggleMenu": "Afficher ou masquer le menu",
+        "menuTitle": "Menu",
+        "menuDescription": "Navigation de l'interface."
+    },
+    "home": {
+        "title": "Accueil",
+        "lead": "Vos agents et les outils à leur disposition, en un coup d’œil.",
+        "createWithAssistant": "Créer un agent avec l'assistant",
+        "agentsByState": {
+            "in-progress": "En cours",
+            "draft": "Brouillons",
+            "ready": "Prêts",
+            "published": "Publiés"
+        },
+        "toolsCount": "Outils validés",
+        "countUnavailable": "Indisponible"
+    },
+    "describeNewAgent": "Décrire un nouvel agent",
+    "openChat": "Ouvrir le chat",
+    "agents": {
+        "title": "Registre d'agents",
+        "lead": "Les agents que vous préparez avec l'assistant et ceux publiés sur la plateforme.",
+        "none": "Aucun agent pour l'instant : décrivez-en un à l'assistant.",
+        "unavailable": "La liste des agents est indisponible :",
+        "states": {
+            "in-progress": "En cours",
+            "draft": "Brouillon",
+            "ready": "Prêt",
+            "published": "Publié"
+        },
+        "name": "Agent",
+        "state": "État",
+        "declareReady": "Déclarer prêt",
+        "declareReadyFailed": "L'agent n'a pas été déclaré prêt :",
+        "openInChat": "Ouvrir l'agent « {{name}} » dans le chat",
+        "openWorkspace": "Workspace",
+        "openWorkspaceOf": "Ouvrir le workspace de l'agent « {{name}} »"
+    },
+    "workspace": {
+        "title": "Workspace",
+        "lead": "Les fichiers que l'assistant a écrits pour l'agent « {{name}} » : lisez-les pour vérifier ce qu'il a compris. Seul l'assistant les modifie.",
+        "files": "Fichiers",
+        "none": "L'assistant n'a encore écrit aucun fichier.",
+        "unavailable": "Le workspace est indisponible :",
+        "choose": "Choisissez un fichier pour le lire."
+    },
+    "tools": {
+        "title": "Registre d'outils",
+        "lead": "Les outils validés par l'entreprise : ceux que l'assistant peut proposer pour vos agents.",
+        "none": "Aucun outil validé.",
+        "unavailable": "La liste des outils est indisponible :",
+        "name": "Outil",
+        "description": "Description"
+    },
+    "session": {
+        "loading": "Chargement…",
+        "signingIn": "Connexion…",
+        "signInAgain": "Se reconnecter",
+        "expired": "session expirée",
+        "unavailable": "Factory indisponible : {{reason}}"
+    }
+}

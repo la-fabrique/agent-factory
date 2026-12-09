@@ -1,0 +1,40 @@
+{
+  "name": "ai-build",
+  "private": true,
+  "description": "Agent Factory: agents that build agents. Open-source, sovereign, self-hosted AI agent factory for the enterprise, built on Docker Agent, MCP and A2A.",
+  "license": "Apache-2.0",
+  "keywords": ["ai-agents", "agent-factory", "agent-builder", "docker-agent", "mcp", "a2a", "sovereign-ai", "self-hosted", "enterprise-ai", "no-code"],
+  "scripts": {
+    "validate": "npm run spec:status",
+    "spec:html": "cd packages/dev-test-agent && npm exec -- cucumber-js --profile specs && echo 'Specs : packages/dev-test-agent/reports/specs.html'",
+    "spec:status": "node .claude/skills/spec-status/scripts/status.mjs",
+    "spec:serve": "npm run spec:html && node scripts/spec-serve.mjs",
+    "stack:up": "scripts/agent-runtime.sh up && npm run --silent produced-agent:build && docker compose -f compose.yml -f compose.dev.yml -f compose.real-llm.yml up -d --build --wait factory-api builder-assistant keycloak agent-registry factory-ui && scripts/agent-runtime.sh apply && echo 'UI : http://localhost:8081'",
+    "stack:up:dev-llm-proxy": "scripts/agent-runtime.sh up && npm run --silent produced-agent:build && docker compose -f compose.yml -f compose.dev.yml up -d --build --wait factory-api builder-assistant keycloak agent-registry factory-ui && scripts/agent-runtime.sh apply && echo 'UI (mock du LLM) : http://localhost:8081'",
+    "docker-agent:build": "scripts/docker-agent-build.sh",
+    "produced-agent:build": "scripts/docker-agent-build.sh && docker build --quiet -t ai-build-produced-agent:dev packages/produced-agent",
+    "stack:down": "scripts/remove-published-agents.sh && docker compose -f compose.yml -f compose.dev.yml -f compose.test.yml down --remove-orphans && scripts/agent-runtime.sh down",
+    "ci:check": "scripts/stack-verify.sh --check",
+    "ci:stack": "scripts/stack-verify.sh --ci",
+    "stack:verify": "scripts/stack-verify.sh",
+    "stack:verify:failed": "scripts/stack-verify.sh --failed",
+    "stack:verify:slow": "scripts/stack-verify.sh --slow",
+    "stack:verify:real-llm": "scripts/stack-verify.sh --real-llm",
+    "factory-ui:e2e": "scripts/factory-ui-e2e.sh",
+    "worktree:merge": ".claude/skills/merge-worktree/scripts/worktree-merge.sh",
+    "core-ui:update": ".claude/skills/update-core-ui/scripts/update-core-ui.sh",
+    "check": "node scripts/architecture/check.mjs",
+    "check:changed": "node scripts/architecture/check.mjs --changed",
+    "fix": "scripts/fix.sh",
+    "adr:compact": "node .claude/skills/compact-adrs/scripts/adr-compact.mjs",
+    "architecture:baseline": "node scripts/architecture/check.mjs --update-baseline",
+    "landing:serve": "node scripts/landing-serve.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "@swc/core": "1.16.20",
+    "@types/node": "26.6.6",
+    "dependency-cruiser": "18.7.0",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,131 @@
+# Developer guide
+
+Agent factory: you chat with an assistant agent, which writes the Docker Agent YAML of a new agent and runs it in
+a container. Scope: `design/vision.md`.
+
+| Folder | Content |
+|---|---|
+| `design/` | vision, roadmap, epics (`epics/<epic>/`: epic sheet and Cucumber scenarios, in English) |
+| `design/architecture/` | C4 model (`workspace.json`, diagrams `workspace.html`, plugin `c4-architecture`), ADRs (`decisions/`) |
+| `docs/demo/` | demo walkthroughs |
+| `packages/` | one folder per package, archetype in `packages/archetypes.json` |
+| `scripts/` | architecture checks, specs, Claude Code hooks |
+
+## Packages
+
+| Package | Role |
+|---|---|
+| `factory-api` | API for conversations and for reading the factory (agents and their state, validated MCP servers, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, publication), Docker Agent dry-run |
+| `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant` |
+| `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent registry, one container per agent; not built by Compose (`npm run produced-agent:build`) |
+| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, "Declare ready", link to the chat) and MCP servers page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
+| `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
+| `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
+| `agent-registry` | the company's agent registry: agentregistry (Go) with a Docker runtime that deploys the published agents, and an External runtime for agents run elsewhere |
+| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, withdraws the published agents and empties the definitions volume |
+
+The chat where people talk with the agents is [Agent Chat](https://github.com/la-fabrique/agent-chat), outside this
+repository: it reads the agents and their AG-UI address from the agent registry.
+
+## Commands
+
+| Command | Effect |
+|---|---|
+| `npm run stack:up` | stack with the real LLM (`ANTHROPIC_API_KEY` in `.env`, not versioned) |
+| `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
+| `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; the assistant, the published agents and factory-api take their binary from it |
+| `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up`, `stack:verify` and `factory-ui:e2e` before Compose |
+| `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
+| `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
+| `npm run landing:serve` | preview the public website on http://localhost:8090 |
+| `npm run factory-ui:e2e` | `@e2e` scenarios in a browser, fresh stack with the LLM mock |
+| `npm run ci:check` | dependencies and `npm run check`, without the stack (CI `check` job) |
+| `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job) |
+| `npm run spec:status` | progress of the epics (`design/status.md`) |
+
+## Agent states
+
+| State | When |
+|---|---|
+| In progress | the assistant has started the agent (tool `start_agent`): its workspace `<name>/` exists in the `definitions` volume, without a definition |
+| Draft | the assistant has submitted a valid definition (`<name>/<name>.yaml` in its workspace; submitting starts the agent when needed) |
+| Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; `.ready/<name>` keeps the fingerprint of the declared draft: a new draft puts it back to draft |
+| Published | the agent registry runs a Ready deployment of it, whether the factory published it or not |
+
+The factory relays through nginx `GET /api/agents`, `POST /api/agents/<name>/ready`, `GET /api/mcp-servers`,
+`GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
+the factory does not offer to open the chat (test service `factory-api-without-chat`).
+
+## Agent workspace
+
+Each agent has one folder, its workspace, in the `definitions` volume: the files the assistant writes for it
+(need, scripts, evaluations…) and its definition. The assistant acts on it through two MCP tools of factory-api:
+
+- `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
+  taken is refused with a free one offered (`conges-rh-2`).
+- `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
+  workspace is refused, and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
+  checks it.
+
+Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
+answers 405 to any method other than GET on `/api/agents/<name>/files`. `FACTORY_UI_URL` (factory-api,
+`http://localhost:8081` by default) is the factory's address: the assistant gets the link of each file it writes, to
+give it to Paul; when empty, it gets no link. A published agent mounts its workspace, read-only.
+
+## Building an agent step by step
+
+The assistant builds an agent in steps and waits for Paul's agreement before each next one: the name (`start_agent`
+only once Paul agrees to it), the need, then the tools and the definition. The method of each step is a Docker Agent
+skill in `packages/builder-assistant/skills/<step>/SKILL.md`, which the image installs in
+`/home/docker-agent/.agents/skills/` (`skills: true` in `builder-assistant.yaml`). The first one, `need`, writes
+`need.md` (who uses the agent, what it answers, what it must not do, its sources) with `write_workspace_file`, gives
+Paul the link and asks him to check it.
+
+With the LLM mock, `build-support-rh` (the default script) plays this conversation turn by turn: name proposed, agent
+started, need written, tools offered, definition submitted. A message that changes the course selects its own
+script before Paul sends it (`rename-conges-rh`, `add-rtt-to-the-need`, `propose-tools`, `refuse-google-drive`).
+
+## Publishing an agent
+
+Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api
+declares to the agent registry (`AGENT_REGISTRY_URL`) an Agent (image `PUBLISHED_AGENT_IMAGE`, AG-UI on port 8084,
+annotation `la-fabrique.github.io/published-by: factory`) and its Deployment on the runtime `AGENT_REGISTRY_RUNTIME`, then
+waits until the registry reports it Ready: the agent is then offered in the chat.
+
+- The registry's Docker runtime starts the container `<project>-agent-<name>` (hardened, read-only root) with only
+  the agent's own directory of the definitions volume (`DEFINITIONS_VOLUME`), read-only.
+- For each new container, the registry draws two secrets that factory-api never sees: the AG-UI token
+  (`AGUI_TOKEN`), written in OpenBao at `agent-tokens/<name>` where the chat reads it, and the agent's own LLM key,
+  declared by its SHA-256 in the LLM key registry with the definition's models only. The agent reaches the LLM at
+  `LLM_BASE_URL` in the native variables of its provider (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`; only
+  Anthropic is supported). `dev-llm-proxy` accepts only these keys, plus the assistant's fixed key.
+- Republishing gives the Deployment a new `revision`; factory-api waits until the registry reports it Ready with
+  that revision, so the replaced container's Ready state is never taken for the new one. The previous LLM key is
+  revoked once the new container answers. An agent that does not answer in time is withdrawn.
+- A name the factory did not publish (an Agent without the annotation) is refused.
+- A registry that does not respond refuses the publication before anything is declared. The scenario calls the
+  `publish_agent` tool of the test service `factory-api-without-registry` directly: the assistant only reaches
+  `factory-api`.
+- `scripts/remove-published-agents.sh` removes the agents' containers (`stack:down`, `stack:verify`,
+  `factory-ui:e2e`): Compose does not know them.
+- In development the image is `ai-build-produced-agent:dev`, built locally by `npm run produced-agent:build`, and
+  pulled by the runtime only when missing. Outside development, the CI pushes it to the company's image registry
+  and the deployment pins its tag.
+
+Three Compose files, loaded on top of each other, so that nothing simulated or test-only ships with the product:
+
+| File | Contents | Loaded by |
+| --- | --- | --- |
+| `compose.yml` | The product's services only; the company's systems are reached at addresses from the environment | everything |
+| `compose.dev.yml` | Stand-ins for the company's systems (`dev-*`, Keycloak, PostgreSQL), their wiring, ports on localhost | `stack:up`, tests |
+| `compose.test.yml` | Scenario runners (`test-agent`, `factory-ui-e2e`), `factory-api-without-chat` and `factory-api-without-registry` | `stack:verify`, `factory-ui:e2e` |
+
+The agents the agent registry deploys run beside the platform, in its own Compose project `<project>-runtime`
+(`compose.runtime.yml`, driven by `scripts/agent-runtime.sh`). Start order: runtime (`up`, creates the networks), then
+platform, then `apply` (declares the runtime and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
+networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the registry and the Docker proxy only:
+an agent never reaches the proxy). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
+
+By default, the assistant talks to the LLM mock; `compose.real-llm.yml`, on top of `compose.dev.yml`, connects it to
+Anthropic's API.

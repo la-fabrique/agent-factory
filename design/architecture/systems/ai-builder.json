@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "model": {
+    "softwareSystems": [
+      {
+        "id": "aiBuilder",
+        "name": "AI Builder",
+        "description": "Agent builder that writes the wanted agent's definition by chatting",
+        "containers": [
+          {
+            "id": "assistant",
+            "name": "Assistant",
+            "description": "Writes the wanted agent's definition and submits it to the factory API",
+            "technology": "Docker Agent serve ag-ui",
+            "properties": [
+              {
+                "name": "code",
+                "value": "packages/builder-assistant"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "from": "assistant",
+        "to": "llm",
+        "description": "Calls",
+        "technology": "API Anthropic/OpenAI"
+      }
+    ]
+  },
+  "views": [
+    {
+      "type": "systemContext",
+      "key": "builderContext",
+      "scope": "aiBuilder",
+      "title": "AI Builder - context"
+    },
+    {
+      "type": "container",
+      "key": "builderContainers",
+      "scope": "aiBuilder",
+      "title": "AI Builder - containers"
+    }
+  ]
+}

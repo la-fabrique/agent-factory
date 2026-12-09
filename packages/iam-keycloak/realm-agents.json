@@ -1,0 +1,195 @@
+{
+  "realm": "agents",
+  "enabled": true,
+  "accessTokenLifespan": 300,
+  "displayName": "ai-build",
+  "loginTheme": "platform",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fr",
+    "en"
+  ],
+  "defaultLocale": "fr",
+  "roles": {
+    "realm": [
+      {
+        "name": "resource-owner",
+        "description": "Declares and manages their own resources (agents, connectors)"
+      },
+      {
+        "name": "governance",
+        "description": "Supervises resources and approvals"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "finance",
+      "path": "/finance",
+      "attributes": {
+        "displayName": [
+          "Finance"
+        ]
+      }
+    },
+    {
+      "name": "hr",
+      "path": "/hr",
+      "attributes": {
+        "displayName": [
+          "RH"
+        ]
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "marie",
+      "enabled": true,
+      "email": "marie@example.com",
+      "emailVerified": true,
+      "firstName": "Marie",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "marie",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/hr"
+      ]
+    },
+    {
+      "username": "jeanne",
+      "enabled": true,
+      "email": "jeanne@example.com",
+      "emailVerified": true,
+      "firstName": "Jeanne",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "jeanne",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "resource-owner"
+      ],
+      "groups": [
+        "/hr"
+      ]
+    },
+    {
+      "username": "jean",
+      "enabled": true,
+      "email": "jean@example.com",
+      "emailVerified": true,
+      "firstName": "Jean",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "jean",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/finance"
+      ]
+    },
+    {
+      "username": "governance",
+      "enabled": true,
+      "email": "governance@example.com",
+      "emailVerified": true,
+      "firstName": "Governance",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "governance",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "governance"
+      ]
+    },
+    {
+      "username": "paul",
+      "enabled": true,
+      "email": "paul@example.com",
+      "emailVerified": true,
+      "firstName": "Paul",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "paul",
+          "temporary": false
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ai-build",
+      "name": "ai-build",
+      "description": "ai-build web app: public client, authorization code with PKCE. The user's token targets the chat API (aud chat-api).",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5175/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5175"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5175/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience chat-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "chat-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "factory-ui",
+      "name": "factory-ui",
+      "description": "Agent factory web app: public client, authorization code with PKCE. http://factory-ui:8080 is the origin seen by the browser of the e2e container.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8081/*",
+        "http://factory-ui:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8081",
+        "http://factory-ui:8080"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8081/*##http://factory-ui:8080/*"
+      }
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+# Test override of compose.yml + compose.dev.yml: the scenario runners and what only the scenarios need.
+#   docker compose -f compose.yml -f compose.dev.yml -f compose.test.yml …   (npm run stack:verify, factory-ui:e2e)
+services:
+  # The same factory without a chat to lead to, for the scenarios where none is configured.
+  factory-api-without-chat:
+    extends: { file: compose.dev.yml, service: factory-api }
+    environment:
+      CHAT_URL: ""
+
+  # The same factory with an agent registry that does not answer: nothing listens on that port.
+  factory-api-without-registry:
+    extends: { file: compose.dev.yml, service: factory-api }
+    environment:
+      AGENT_REGISTRY_URL: http://agent-registry:1
+
+  # The test profile keeps the runners out of `up`: started only by `compose run`, otherwise every start would
+  # play a full run.
+  test-agent:
+    build: packages/dev-test-agent
+    profiles: [test]
+    environment:
+      EPICS_DIR: /epics
+      FACTORY_API_URL: http://factory-api:8080
+      DEV_LLM_PROXY_URL: http://dev-llm-proxy:8080
+      # Stands in for the company's chat: agents from the registry, their tokens from the vault, read with the
+      # chat's credential.
+      AGENT_REGISTRY_URL: http://agent-registry:8080
+      VAULT_URL: http://openbao:8200
+      VAULT_TOKEN: dev-chat-vault-token
+      # mock: steps select the LLM replies; real (stack:verify:real-llm): steps skip scenarios that force an LLM reply.
+      LLM: ${TEST_LLM:-mock}
+      FACTORY_API_WITHOUT_CHAT_URL: http://factory-api-without-chat:8080
+      FACTORY_API_WITHOUT_REGISTRY_URL: http://factory-api-without-registry:8080
+      LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
+      CHAT_URL: ${CHAT_URL:-http://localhost:5175}
+      # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
+      DEFINITIONS_DIR: /definitions
+    # The chat reaches the agents on the agents network.
+    networks: [default, agents]
+    volumes:
+      - ./design/epics:/epics:ro
+      - ./packages/dev-test-agent/reports:/app/reports
+      - definitions:/definitions
+    depends_on:
+      factory-api:
+        condition: service_healthy
+      factory-api-without-chat:
+        condition: service_healthy
+      factory-api-without-registry:
+        condition: service_healthy
+
+  factory-ui-e2e:
+    build:
+      context: packages/factory-ui
+      dockerfile: e2e/Dockerfile
+    profiles: [test]
+    environment:
+      FACTORY_UI_URL: http://factory-ui:8080
+      FACTORY_API_URL: http://factory-api:8080
+      AGENT_REGISTRY_URL: http://agent-registry:8080
+      CHAT_URL: ${CHAT_URL:-http://localhost:5175}
+      # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
+      DEFINITIONS_DIR: /definitions
+    volumes:
+      - ./design/epics:/app/design/epics:ro
+      - ./packages/factory-ui/playwright-report:/app/packages/factory-ui/playwright-report
+      - definitions:/definitions
+    depends_on:
+      factory-ui:
+        condition: service_started

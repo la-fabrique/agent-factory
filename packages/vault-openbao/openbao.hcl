@@ -1,0 +1,87 @@
+# Secrets vault of the development stack: holds the token of each deployed agent, at agent-tokens/<agent>. The agent
+# registry writes it when it starts the agent; the company's chat reads it to call the agent.
+# Docs: https://openbao.org/docs/configuration/ (v2.7.3).
+
+ui = false
+api_addr = "http://openbao:8200"
+
+listener "tcp" {
+  address     = "0.0.0.0:8200"
+  tls_disable = true
+}
+
+# Connection string in BAO_PG_CONNECTION_URL, set by Compose.
+storage "postgresql" {}
+
+# Auto-unseal with a key given by Compose: required by self-initialization, and no one unseals by hand.
+seal "static" {
+  current_key_id = "dev-1"
+  current_key    = "env://BAO_STATIC_SEAL_KEY"
+}
+
+# Runs once, on an empty storage; the root token is revoked afterwards.
+# Docs: https://openbao.org/docs/configuration/self-init/
+initialize "agent-tokens" {
+  # Version 1: the chat reads agent-tokens/<agent> with its "token" field, without the kv v2 data/ prefix.
+  request "mount-agent-tokens" {
+    operation = "update"
+    path      = "sys/mounts/agent-tokens"
+    data = {
+      type    = "kv"
+      options = { version = "1" }
+    }
+  }
+}
+
+# The registry's own credential: it writes and deletes the tokens, never reads another secret.
+initialize "agent-registry" {
+  request "manage-agent-tokens" {
+    operation = "update"
+    path      = "sys/policies/acl/agent-registry"
+    data = {
+      policy = "path \"agent-tokens/*\" { capabilities = [\"create\", \"update\", \"read\", \"delete\"] }"
+    }
+  }
+  request "agent-registry-token" {
+    operation = "update"
+    path      = "auth/token/create"
+    data = {
+      id       = "dev-agent-registry-vault-token"
+      policies = ["agent-registry"]
+      ttl      = "768h"
+      # A child of the root token would be revoked with it at the end of the initialization.
+      no_parent = true
+    }
+  }
+}
+
+# The assistant runs outside the registry, which draws no token for it: the administrator stores the one the assistant
+# is started with (BUILDER_ASSISTANT_TOKEN in compose.dev.yml).
+initialize "builder-assistant" {
+  request "builder-assistant-token" {
+    operation = "update"
+    path      = "agent-tokens/builder-assistant"
+    data      = { token = "dev-builder-assistant-token" }
+  }
+}
+
+# The chat's own credential: it reads the tokens to call the agents, never writes one.
+initialize "chat" {
+  request "read-agent-tokens" {
+    operation = "update"
+    path      = "sys/policies/acl/chat"
+    data = {
+      policy = "path \"agent-tokens/*\" { capabilities = [\"read\"] }"
+    }
+  }
+  request "chat-token" {
+    operation = "update"
+    path      = "auth/token/create"
+    data = {
+      id        = "dev-chat-vault-token"
+      policies  = ["chat"]
+      ttl       = "768h"
+      no_parent = true
+    }
+  }
+}

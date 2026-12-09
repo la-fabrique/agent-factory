@@ -1,0 +1,127 @@
+// The test runner stands in for the company's chat: it reads the agents it offers from the agent registry, the token
+// of each one from the vault, and talks to the agent over AG-UI at the address its deployment gives.
+const registryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
+const vaultUrl = process.env.VAULT_URL ?? 'http://localhost:8200';
+const vaultToken = process.env.VAULT_TOKEN ?? 'dev-chat-vault-token';
+
+const AG_UI = 'AGUI';
+const PUBLISHED_BY = 'la-fabrique.github.io/published-by';
+// The published agents serve AG-UI on this port of their own host on the agents network.
+const PUBLISHED_AGENT_PORT = 8084;
+
+type Resource = {
+    metadata?: { name?: string; annotations?: Record<string, string> };
+    spec?: { targetRef?: { kind?: string; name?: string } };
+    status?: { conditions?: { type?: string; status?: string }[]; runtime?: { endpoints?: { protocol?: string; url?: string }[] } };
+};
+
+async function registry(method: string, path: string): Promise<Response> {
+    const response = await fetch(new URL(path, registryUrl), { method });
+    if (!response.ok && response.status !== 404) throw new Error(`agent registry: HTTP ${response.status} at ${method} ${path}: ${await response.text()}`);
+    return response;
+}
+
+async function readAll(path: string): Promise<Resource[]> {
+    const items: Resource[] = [];
+    let cursor: string | undefined;
+    do {
+        const page = (await (await registry('GET', cursor ? `${path}${path.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(cursor)}` : path)).json()) as {
+            items?: Resource[];
+            nextCursor?: string;
+        };
+        items.push(...(page.items ?? []));
+        cursor = page.nextCursor || undefined;
+    } while (cursor);
+    return items;
+}
+
+const isReady = (deployment: Resource): boolean =>
+    deployment.status?.conditions?.some(condition => condition.type === 'Ready' && condition.status === 'True') ?? false;
+
+const agUiUrlOf = (deployment: Resource): string | undefined => deployment.status?.runtime?.endpoints?.find(e => e.protocol === AG_UI)?.url;
+
+/** As the chat does: one entry per ready deployment of an agent that gives an AG-UI address. */
+export async function listOfferedAgents(): Promise<string[]> {
+    return (await readAll('/v0/deployments')).flatMap(deployment => {
+        const target = deployment.spec?.targetRef;
+        return target?.kind === 'Agent' && target.name !== undefined && isReady(deployment) && agUiUrlOf(deployment) !== undefined ? [target.name] : [];
+    });
+}
+
+// A deleted deployment answers 404 at once but keeps its name until the registry purges it: republishing earlier is refused.
+async function untilDeploymentPurged(name: string): Promise<void> {
+    for (let attempt = 0; attempt < 120; attempt++) {
+        const remaining = await readAll('/v0/deployments?includeTerminating=true');
+        if (!remaining.some(deployment => deployment.metadata?.name === name)) return;
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    throw new Error(`agent registry: deployment ${name} is still there`);
+}
+
+/** Withdraws every agent the factory published, and only those: the registry's own agents stay. */
+export async function withdrawPublishedAgents(): Promise<void> {
+    const published = (await readAll('/v0/agents')).flatMap(agent =>
+        agent.metadata?.annotations?.[PUBLISHED_BY] === 'factory' && agent.metadata.name !== undefined ? [agent.metadata.name] : []
+    );
+    for (const name of published) {
+        await registry('DELETE', `/v0/deployments/${name}`);
+        await untilDeploymentPurged(name);
+        await registry('DELETE', `/v0/agents/${name}/latest`);
+    }
+}
+
+async function tokenOf(agent: string): Promise<string> {
+    const response = await fetch(`${vaultUrl}/v1/agent-tokens/${encodeURIComponent(agent)}`, { headers: { 'x-vault-token': vaultToken } });
+    if (response.status !== 200) throw new Error(`vault: token of ${agent}: HTTP ${response.status}`);
+    return ((await response.json()) as { data: { token: string } }).data.token;
+}
+
+async function agUiUrlOfAgent(agent: string): Promise<string> {
+    const deployment = (await readAll('/v0/deployments')).find(d => d.spec?.targetRef?.name === agent && isReady(d));
+    const url = deployment === undefined ? undefined : agUiUrlOf(deployment);
+    if (url === undefined) throw new Error(`agent registry: no AG-UI address for ${agent}`);
+    return url;
+}
+
+type RunEvent = { type?: string; messageId?: string; delta?: string; message?: string };
+
+// The server streams the run as server-sent events, one JSON event per data line.
+function eventsOf(stream: string): RunEvent[] {
+    return stream.split('\n').flatMap(line => (line.startsWith('data:') ? [JSON.parse(line.slice('data:'.length)) as RunEvent] : []));
+}
+
+/** A turn of a conversation: the thread to send the next message in, and the texts of the reply. */
+export type AgentReply = { threadId: string; texts: string[] };
+
+// AG-UI RunAgentInput: the agent keeps the thread's history, the request only carries the new message.
+export async function sendToAgent(agent: string, text: string, threadId: string = crypto.randomUUID()): Promise<AgentReply> {
+    const response = await fetch(await agUiUrlOfAgent(agent), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'text/event-stream', authorization: `Bearer ${await tokenOf(agent)}` },
+        body: JSON.stringify({
+            threadId,
+            runId: crypto.randomUUID(),
+            messages: [{ id: crypto.randomUUID(), role: 'user', content: text }],
+            tools: [],
+            context: [],
+            forwardedProps: {}
+        })
+    });
+    if (response.status !== 200) throw new Error(`agent ${agent}: HTTP ${response.status} ${await response.text()}`);
+    const events = eventsOf(await response.text());
+    const failure = events.find(event => event.type === 'RUN_ERROR');
+    if (failure !== undefined) throw new Error(`agent ${agent}: ${failure.message}`);
+    const texts = new Map<string, string>();
+    for (const { type, messageId = '', delta = '' } of events) {
+        if (type === 'TEXT_MESSAGE_CONTENT') texts.set(messageId, (texts.get(messageId) ?? '') + delta);
+    }
+    return { threadId, texts: [...texts.values()].filter(t => t !== '') };
+}
+
+// A published agent answers on its own host of the agents network, without the registry.
+export async function isPublishedAgentRunning(agent: string): Promise<boolean> {
+    return fetch(`http://agent-${agent}:${PUBLISHED_AGENT_PORT}/`, { signal: AbortSignal.timeout(5_000) }).then(
+        () => true,
+        () => false
+    );
+}

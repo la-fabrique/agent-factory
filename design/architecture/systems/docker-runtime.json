@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "model": {
+    "softwareSystems": [
+      {
+        "id": "dockerRuntime",
+        "name": "Docker runtime",
+        "description": "Docker host where the agents published by the factory run, one hardened container each",
+        "containers": [
+          {
+            "id": "dockerProxy",
+            "name": "Docker proxy",
+            "description": "Opens only the Docker API's container and image endpoints to the agent registry",
+            "technology": "docker-socket-proxy"
+          },
+          {
+            "id": "dockerEngine",
+            "name": "Docker Engine",
+            "description": "Runs the produced agents' containers",
+            "technology": "Docker"
+          },
+          {
+            "id": "producedAgent",
+            "name": "Produced agent",
+            "description": "The creator's agent, one hardened container per published agent, reachable over AG-UI",
+            "technology": "Docker Agent serve ag-ui",
+            "properties": [
+              {
+                "name": "code",
+                "value": "packages/produced-agent"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "views": [
+    {
+      "type": "container",
+      "key": "dockerRuntimeContainers",
+      "scope": "dockerRuntime",
+      "title": "Docker runtime - containers"
+    }
+  ]
+}

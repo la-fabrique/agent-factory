@@ -1,0 +1,8 @@
+{
+    "name": "dev-llm-proxy",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "start": "node src/server.ts"
+    }
+}

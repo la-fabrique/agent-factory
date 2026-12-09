@@ -1,0 +1,137 @@
+export type ValidatedMcpServer = { name: string; title?: string; description?: string; url: string };
+
+/** The factory of the platform, or the same one started without a chat or without its agent registry. */
+export type Factory = 'with-chat' | 'without-chat' | 'without-registry';
+
+export type FactoryAgent = { name: string; state: 'in-progress' | 'draft' | 'ready' | 'published'; chatLink?: string };
+
+/** What the assistant is told by a factory tool: the text it reads, and the structured reply. */
+export type ToolReply = { text: string; isError: boolean; content: Record<string, unknown> };
+
+export type FactorySettings = { chatUrl?: string };
+
+const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
+const FACTORY_URLS: Record<Factory, string> = {
+    'with-chat': factoryApiUrl,
+    'without-chat': process.env.FACTORY_API_WITHOUT_CHAT_URL ?? 'http://localhost:8081',
+    'without-registry': process.env.FACTORY_API_WITHOUT_REGISTRY_URL ?? 'http://localhost:8083'
+};
+
+export async function listValidatedMcpServers(): Promise<ValidatedMcpServer[]> {
+    const content = await callAssistantTool('list_validated_mcp_servers', {});
+    const servers = (content as { servers?: ValidatedMcpServer[] }).servers;
+    if (!servers) throw new Error(`MCP tool: unexpected reply ${JSON.stringify(content)}`);
+    return servers;
+}
+
+// The tool the assistant calls, called directly: the definition is accepted without an LLM turn.
+export async function submitAgentDefinition(name: string, yaml: string): Promise<void> {
+    const content = await callAssistantTool('submit_agent_definition', { name, yaml });
+    if ((content as { status?: string }).status !== 'accepted') throw new Error(`definition refused: ${JSON.stringify(content)}`);
+}
+
+// The tool the assistant calls when Paul says the agent is ready, called directly.
+export async function declareAgentReady(name: string): Promise<void> {
+    const content = await callAssistantTool('declare_agent_ready', { name });
+    if ((content as { status?: string }).status !== 'ready') throw new Error(`agent not declared ready: ${JSON.stringify(content)}`);
+}
+
+// What the factory's "Declare ready" button sends.
+export async function declareAgentReadyInFactory(name: string): Promise<void> {
+    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(name)}/ready`, { method: 'POST' });
+    if (response.status !== 200) throw new Error(`declare ready: HTTP ${response.status} ${await response.text()}`);
+}
+
+export async function listAgents(): Promise<FactoryAgent[]> {
+    const response = await fetch(`${factoryApiUrl}/api/agents`);
+    if (response.status !== 200) throw new Error(`agents: HTTP ${response.status} ${await response.text()}`);
+    return ((await response.json()) as { agents: FactoryAgent[] }).agents;
+}
+
+/** The state the factory shows for the agent, undefined when it does not list it. */
+export async function findAgentState(name: string): Promise<FactoryAgent['state'] | undefined> {
+    return (await listAgents()).find(agent => agent.name === name)?.state;
+}
+
+/** The validated MCP servers the factory shows, or the reason it cannot list them. */
+export async function listMcpServersInFactory(factory: Factory): Promise<{ servers: ValidatedMcpServer[] } | { unavailable: string }> {
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/mcp-servers`);
+    const body = (await response.json()) as { servers?: ValidatedMcpServer[]; error?: string };
+    if (response.status === 200 && body.servers !== undefined) return { servers: body.servers };
+    if (response.status === 503 && body.error !== undefined) return { unavailable: body.error };
+    throw new Error(`MCP servers: HTTP ${response.status} ${JSON.stringify(body)}`);
+}
+
+export async function readSettings(factory: Factory): Promise<FactorySettings> {
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/settings`);
+    if (response.status !== 200) throw new Error(`settings: HTTP ${response.status} ${await response.text()}`);
+    return (await response.json()) as FactorySettings;
+}
+
+// The tool the assistant calls when Paul asks to publish, called directly on a factory the assistant does not reach:
+// gives back the text the assistant would relay.
+export async function publishAgentIn(factory: Factory, name: string): Promise<string> {
+    const result = await callTool(FACTORY_URLS[factory], 'publish_agent', { name });
+    return (result.content ?? []).map(item => item.text ?? '').join('\n');
+}
+
+// The tools the assistant calls to start an agent and write its workspace, called directly, without an LLM turn.
+export async function startAgent(name: string): Promise<ToolReply> {
+    return replyOf(await callTool(factoryApiUrl, 'start_agent', { name }));
+}
+
+export async function writeWorkspaceFile(agent: string, path: string, content: string): Promise<ToolReply> {
+    return replyOf(await callTool(factoryApiUrl, 'write_workspace_file', { agent, path, content }));
+}
+
+/** The files the factory shows in the agent's workspace, undefined when it shows no workspace for it. */
+export async function listWorkspaceFiles(agent: string): Promise<string[] | undefined> {
+    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/files`);
+    if (response.status === 404) return undefined;
+    if (response.status !== 200) throw new Error(`workspace: HTTP ${response.status} ${await response.text()}`);
+    return ((await response.json()) as { files: string[] }).files;
+}
+
+export async function readWorkspaceFile(agent: string, path: string): Promise<string> {
+    const response = await fetch(workspaceFileUrl(agent, path));
+    if (response.status !== 200) throw new Error(`workspace file: HTTP ${response.status} ${await response.text()}`);
+    return ((await response.json()) as { content: string }).content;
+}
+
+/** The HTTP statuses the factory answers to each way of changing a file: replacing, deleting, sending to it. */
+export async function tryToChangeWorkspaceFile(agent: string, path: string): Promise<number[]> {
+    const url = workspaceFileUrl(agent, path);
+    const attempts = ['PUT', 'DELETE', 'POST', 'PATCH'].map(method => fetch(url, { method, body: method === 'DELETE' ? undefined : 'changed' }));
+    return (await Promise.all(attempts)).map(response => response.status);
+}
+
+const workspaceFileUrl = (agent: string, path: string): string =>
+    `${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/files/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+function replyOf(result: ToolResult): ToolReply {
+    return {
+        text: (result.content ?? []).map(item => item.text ?? '').join('\n'),
+        isError: result.isError === true,
+        content: (result.structuredContent ?? {}) as Record<string, unknown>
+    };
+}
+
+async function callAssistantTool(name: string, args: Record<string, string>): Promise<unknown> {
+    const result = await callTool(factoryApiUrl, name, args);
+    if (result.structuredContent === undefined) throw new Error(`MCP tool: unexpected reply ${JSON.stringify(result)}`);
+    return result.structuredContent;
+}
+
+type ToolResult = { structuredContent?: unknown; content?: { text?: string }[]; isError?: boolean };
+
+async function callTool(baseUrl: string, name: string, args: Record<string, string>): Promise<ToolResult> {
+    const response = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
+    });
+    if (response.status !== 200) throw new Error(`MCP tool: HTTP ${response.status} ${await response.text()}`);
+    const body = (await response.json()) as { result?: ToolResult; error?: unknown };
+    if (body.result === undefined) throw new Error(`MCP tool: unexpected reply ${JSON.stringify(body)}`);
+    return body.result;
+}

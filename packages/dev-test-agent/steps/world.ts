@@ -1,0 +1,76 @@
+import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
+import { sendToAgent, withdrawPublishedAgents } from './clients/agent-registry.ts';
+import { emptyDefinitions } from './clients/definitions-volume.ts';
+import type { Factory, FactoryAgent, FactorySettings, ToolReply, ValidatedMcpServer } from './clients/factory.ts';
+import { expectReplies, isRealLlm } from './clients/llm.ts';
+import { selectLlmKeyRegistryScenario } from './clients/llm-key-registry.ts';
+
+// A real LLM turn can last a minute; a mock turn, a few seconds (Docker Agent dry-run included).
+setDefaultTimeout(isRealLlm ? 300_000 : 30_000);
+
+defineParameterType({ name: 'quoted', regexp: /"([^"]+)"/, transformer: (text: string) => text });
+
+// Paul talks to the assistant in the chat, which reaches it over AG-UI under this name in the agent registry.
+const ASSISTANT = 'builder-assistant';
+
+export class ScenarioWorld extends World {
+    private threadId: string | undefined;
+    private replies: string[][] = [];
+    /** Texts of the last reply of an agent reached in the chat. */
+    agentReplies: string[] = [];
+    /** A phrase such as 'the agent "x" is ready' sets up the state as a Given, and checks it as a Then. */
+    stepRole: 'context' | 'outcome' = 'context';
+    /** What Paul sees in the factory. */
+    factory: Factory = 'with-chat';
+    agents: FactoryAgent[] = [];
+    mcpServers: { servers: ValidatedMcpServer[] } | { unavailable: string } | undefined;
+    settings: FactorySettings | undefined;
+    /** The address Paul's browser goes to from the factory. */
+    openedLink: string | undefined;
+    /** What the last factory tool called for the assistant told it. */
+    toolReply: ToolReply | undefined;
+    /** The agent's workspace Paul opened in the factory, and the file he opened in it. */
+    workspace: { agent: string; files: string[]; file?: string } | undefined;
+    /** The name the assistant proposed for the agent, before Paul agrees to it. */
+    proposedName: string | undefined;
+
+    openConversation(): void {
+        this.threadId = undefined;
+        this.replies = [];
+    }
+
+    async paulWrites(text: string): Promise<void> {
+        const reply = await sendToAgent(ASSISTANT, text, this.threadId);
+        this.threadId = reply.threadId;
+        this.replies.push(reply.texts);
+    }
+
+    /** A reply that did not come from the assistant: the text of the tool it would have relayed. */
+    receivesReply(text: string): void {
+        this.replies.push([text]);
+    }
+
+    lastReplies(): string[] {
+        return this.replies.at(-1) ?? [];
+    }
+
+    lastReply(): string {
+        return this.lastReplies().join('\n');
+    }
+}
+
+setWorldConstructor(ScenarioWorld);
+
+BeforeStep(function (this: ScenarioWorld, { pickleStep }) {
+    this.stepRole = pickleStep.type === 'Outcome' ? 'outcome' : 'context';
+});
+
+// Each scenario starts from the LLM mock's default replies, the registries' own agents and MCP servers only, no LLM
+// key, and no draft nor ready agent, whatever the previous one selected, prepared or published. The published agents
+// are withdrawn first: the registry revokes their keys and the definitions they mount are then emptied.
+Before(async () => {
+    await expectReplies('build-support-rh');
+    await withdrawPublishedAgents();
+    await selectLlmKeyRegistryScenario('dev');
+    await emptyDefinitions();
+});

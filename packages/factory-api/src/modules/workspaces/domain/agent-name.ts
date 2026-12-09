@@ -1,0 +1,35 @@
+// Used as a folder name in the storage and as the agent's name in the registry: no path or special character may get
+// through.
+const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const MAX_LENGTH = 63;
+
+export const isValidAgentName = (name: string): boolean => NAME.test(name);
+
+export const AGENT_NAME_RULE = 'minuscules, chiffres et tirets, 63 caractères au plus, sans tiret au début';
+
+/** "Congés RH" becomes "conges-rh"; undefined when nothing readable is left. */
+export function normalizeAgentName(requested: string): string | undefined {
+    const name = requested
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .slice(0, MAX_LENGTH)
+        .replace(/^-+|-+$/g, '');
+    return isValidAgentName(name) ? name : undefined;
+}
+
+/** The first of "support-rh-2", "support-rh-3"… that is not taken. */
+export function freeNameFor(name: string, isTaken: (candidate: string) => boolean): string {
+    for (let index = 2; ; index++) {
+        const suffix = `-${index}`;
+        const candidate = `${name.slice(0, MAX_LENGTH - suffix.length).replace(/-+$/, '')}${suffix}`;
+        if (!isTaken(candidate)) return candidate;
+    }
+}
+
+// One folder per agent: a published agent mounts only its own, never the workspaces of the others.
+export const workspaceDir = (name: string): string => name;
+
+/** The definition's path inside the agent's workspace: Docker Agent runs it under this name. */
+export const definitionPath = (name: string): string => `${name}.yaml`;

@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "model": {
+    "softwareSystems": [
+      {
+        "id": "agentRegistry",
+        "name": "Agent Registry",
+        "description": "Lists the company's agents and validated MCP servers, and deploys the agents the factory publishes",
+        "containers": [
+          {
+            "id": "registryApi",
+            "name": "Agent registry",
+            "description": "agentregistry with a Docker runtime that deploys the published agents and an External runtime for the others",
+            "technology": "Go, agentregistry",
+            "properties": [
+              {
+                "name": "code",
+                "value": "packages/agent-registry"
+              }
+            ]
+          },
+          {
+            "id": "registryDb",
+            "name": "Registry database",
+            "description": "Stores the agents, the validated MCP servers, the deployments and the runtimes",
+            "technology": "PostgreSQL",
+            "tags": [
+              "Database"
+            ]
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "from": "registryApi",
+        "to": "registryDb",
+        "description": "Reads and writes agents, MCP servers and deployments in",
+        "technology": "SQL"
+      },
+      {
+        "from": "registryApi",
+        "to": "dockerProxy",
+        "description": "Deploys and removes each published agent via",
+        "technology": "API Docker"
+      },
+      {
+        "from": "registryApi",
+        "to": "llmKeyRegistry",
+        "description": "Declares and revokes the deployed agent's LLM key in",
+        "technology": "HTTP/JSON, management API"
+      },
+      {
+        "from": "producedAgent",
+        "to": "llm",
+        "description": "Calls",
+        "technology": "API Anthropic/OpenAI"
+      },
+      {
+        "from": "producedAgent",
+        "to": "validatedMcpServers",
+        "description": "Calls the tools via",
+        "technology": "MCP"
+      },
+      {
+        "from": "dockerProxy",
+        "to": "dockerEngine",
+        "description": "Relays container and image calls to",
+        "technology": "Socket Docker"
+      },
+      {
+        "from": "dockerEngine",
+        "to": "imageRegistry",
+        "description": "Pulls the produced agent's image from",
+        "technology": "OCI Distribution"
+      },
+      {
+        "from": "dockerEngine",
+        "to": "producedAgent",
+        "description": "Runs",
+        "technology": "Container"
+      },
+      {
+        "from": "producedAgent",
+        "to": "workspaceVolume",
+        "description": "Reads its workspace, its only mounted folder, from",
+        "technology": "Files, read-only"
+      },
+      {
+        "from": "registryApi",
+        "to": "vault",
+        "description": "Writes and deletes the deployed agent token in",
+        "technology": "HTTP/JSON, KV API"
+      }
+    ]
+  },
+  "views": [
+    {
+      "type": "systemContext",
+      "key": "registryContext",
+      "scope": "agentRegistry",
+      "title": "Agent Registry - context"
+    },
+    {
+      "type": "container",
+      "key": "registryContainers",
+      "scope": "agentRegistry",
+      "title": "Agent Registry - containers"
+    }
+  ]
+}

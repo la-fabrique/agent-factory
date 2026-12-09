@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "model": {
+    "softwareSystems": [
+      {
+        "id": "agentFactory",
+        "name": "AI Factory",
+        "description": "Produces Docker Agent agents and has them published by the agent registry",
+        "containers": [
+          {
+            "id": "factoryUi",
+            "name": "Factory UI",
+            "description": "Interface where the creator designs and tests their agent",
+            "technology": "React, Tailwind CSS, core-ui, nginx",
+            "tags": [
+              "Browser"
+            ],
+            "properties": [
+              {
+                "name": "code",
+                "value": "packages/factory-ui"
+              }
+            ]
+          },
+          {
+            "id": "factoryApi",
+            "name": "Factory API",
+            "description": "Checks the definitions, gives the agents' states and has the agents published",
+            "technology": "TypeScript",
+            "components": [
+              {
+                "id": "restApi",
+                "name": "Factory REST API",
+                "description": "Exposes the agents' states, readiness, the validated MCP servers and the factory settings to the factory UI",
+                "technology": "HTTP/JSON",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/api/rest"
+                  }
+                ]
+              },
+              {
+                "id": "mcpToolsServer",
+                "name": "Assistant MCP tools",
+                "description": "Exposes to the assistant the tools that start, write, check and publish an agent",
+                "technology": "MCP, HTTP streamable",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/api/mcp"
+                  }
+                ]
+              },
+              {
+                "id": "validatedMcpCatalog",
+                "name": "Validated MCP servers access",
+                "description": "Reads the validated MCP servers from the agent registry on each call",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/catalog"
+                  }
+                ]
+              },
+              {
+                "id": "definitionCheck",
+                "name": "Definition check",
+                "description": "Rejects a definition outside the catalog or refused by Docker Agent, otherwise saves it",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/definitions"
+                  }
+                ]
+              },
+              {
+                "id": "dockerAgentCli",
+                "name": "Docker Agent CLI",
+                "description": "Loads a definition without running it",
+                "technology": "docker agent run --dry-run",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/definitions/adapters/docker-agent-dry-run.ts"
+                  }
+                ]
+              },
+              {
+                "id": "agentPublication",
+                "name": "Publication",
+                "description": "Declares the ready agent, with the MCP servers it uses, and its deployment to the agent registry",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/publication"
+                  }
+                ]
+              },
+              {
+                "id": "agentStates",
+                "name": "Agent states",
+                "description": "Gives each agent's state: in progress, draft, ready or published",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/agents"
+                  }
+                ]
+              },
+              {
+                "id": "agentWorkspaces",
+                "name": "Agent workspaces",
+                "description": "Starts each agent's workspace and stores its files behind a storage port",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/workspaces"
+                  }
+                ]
+              }
+            ],
+            "properties": [
+              {
+                "name": "code",
+                "value": "packages/factory-api"
+              },
+              {
+                "name": "code.transverse",
+                "value": "src/api/http, src/shared"
+              }
+            ]
+          },
+          {
+            "id": "workspaceVolume",
+            "name": "Agent workspaces volume",
+            "description": "Holds one workspace per agent, with its files and validated definition, and the ready marks",
+            "technology": "Docker volume",
+            "tags": [
+              "Database"
+            ]
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "from": "agentCreator",
+        "to": "factoryUi",
+        "description": "Browses and prepares their agents with",
+        "technology": "Browser"
+      },
+      {
+        "from": "factoryUi",
+        "to": "keycloak",
+        "description": "Gets the creator's token from",
+        "technology": "OIDC"
+      },
+      {
+        "from": "factoryUi",
+        "to": "restApi",
+        "description": "Reads agents, workspaces, MCP servers and declares ready via",
+        "technology": "HTTP/JSON"
+      },
+      {
+        "from": "restApi",
+        "to": "agentStates",
+        "description": "Lists the agents and has an agent declared ready by"
+      },
+      {
+        "from": "restApi",
+        "to": "validatedMcpCatalog",
+        "description": "Reads the validated MCP servers from"
+      },
+      {
+        "from": "mcpToolsServer",
+        "to": "validatedMcpCatalog",
+        "description": "Reads the validated MCP servers from"
+      },
+      {
+        "from": "mcpToolsServer",
+        "to": "definitionCheck",
+        "description": "Has the definition checked by"
+      },
+      {
+        "from": "definitionCheck",
+        "to": "validatedMcpCatalog",
+        "description": "Checks the MCP servers against the validated ones with"
+      },
+      {
+        "from": "definitionCheck",
+        "to": "dockerAgentCli",
+        "description": "Validates the definition with"
+      },
+      {
+        "from": "definitionCheck",
+        "to": "agentWorkspaces",
+        "description": "Saves the validated definition with"
+      },
+      {
+        "from": "validatedMcpCatalog",
+        "to": "registryApi",
+        "description": "Reads the MCPServer resources from",
+        "technology": "HTTP/JSON, agentregistry API"
+      },
+      {
+        "from": "mcpToolsServer",
+        "to": "agentPublication",
+        "description": "Has the agent published by"
+      },
+      {
+        "from": "agentPublication",
+        "to": "registryApi",
+        "description": "Applies the agent, its MCP servers and deployment to, and lists the deployed agents from",
+        "technology": "HTTP/JSON, agentregistry API"
+      },
+      {
+        "from": "mcpToolsServer",
+        "to": "agentStates",
+        "description": "Has the agent declared ready by"
+      },
+      {
+        "from": "agentPublication",
+        "to": "agentStates",
+        "description": "Checks that the agent is ready with"
+      },
+      {
+        "from": "agentPublication",
+        "to": "validatedMcpCatalog",
+        "description": "Finds the MCP server of each toolset URL with"
+      },
+      {
+        "from": "agentPublication",
+        "to": "definitionCheck",
+        "description": "Reads the MCP toolsets of the definition with"
+      },
+      {
+        "from": "agentPublication",
+        "to": "agentWorkspaces",
+        "description": "Gets the workspace folder the agent mounts from"
+      },
+      {
+        "from": "agentStates",
+        "to": "agentWorkspaces",
+        "description": "Reads the workspaces and keeps the ready marks with"
+      },
+      {
+        "from": "agentStates",
+        "to": "agentPublication",
+        "description": "Reads the published agents from"
+      },
+      {
+        "from": "mcpToolsServer",
+        "to": "agentWorkspaces",
+        "description": "Has the agent started and its files written by"
+      },
+      {
+        "from": "restApi",
+        "to": "agentWorkspaces",
+        "description": "Reads the workspace files from"
+      },
+      {
+        "from": "agentWorkspaces",
+        "to": "workspaceVolume",
+        "description": "Stores the workspaces in",
+        "technology": "Files"
+      }
+    ]
+  },
+  "views": [
+    {
+      "type": "systemContext",
+      "key": "context",
+      "scope": "agentFactory",
+      "title": "AI Factory - context"
+    },
+    {
+      "type": "container",
+      "key": "containers",
+      "scope": "agentFactory",
+      "title": "AI Factory - containers"
+    },
+    {
+      "type": "component",
+      "key": "factoryApi",
+      "scope": "factoryApi",
+      "title": "Factory API - components"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+    "appTitle": "Agent factory",
+    "shell": {
+        "navigation": "Navigation",
+        "otherApps": "Other apps",
+        "logout": "Sign out",
+        "breadcrumb": "Breadcrumb",
+        "toggleMenu": "Show or hide the menu",
+        "menuTitle": "Menu",
+        "menuDescription": "App navigation."
+    },
+    "home": {
+        "title": "Home",
+        "lead": "Your agents and the tools they can use, at a glance.",
+        "createWithAssistant": "Create an agent with the assistant",
+        "agentsByState": {
+            "in-progress": "In progress",
+            "draft": "Drafts",
+            "ready": "Ready",
+            "published": "Published"
+        },
+        "toolsCount": "Validated tools",
+        "countUnavailable": "Unavailable"
+    },
+    "describeNewAgent": "Describe a new agent",
+    "openChat": "Open the chat",
+    "agents": {
+        "title": "Agent registry",
+        "lead": "The agents you prepare with the assistant and those published on the platform.",
+        "none": "No agent yet: describe one to the assistant.",
+        "unavailable": "The agent list is unavailable:",
+        "states": {
+            "in-progress": "In progress",
+            "draft": "Draft",
+            "ready": "Ready",
+            "published": "Published"
+        },
+        "name": "Agent",
+        "state": "State",
+        "declareReady": "Declare ready",
+        "declareReadyFailed": "The agent was not declared ready:",
+        "openInChat": "Open the agent “{{name}}” in the chat",
+        "openWorkspace": "Workspace",
+        "openWorkspaceOf": "Open the workspace of the agent “{{name}}”"
+    },
+    "workspace": {
+        "title": "Workspace",
+        "lead": "The files the assistant wrote for the agent “{{name}}”: read them to check what it understood. Only the assistant changes them.",
+        "files": "Files",
+        "none": "The assistant has written no file yet.",
+        "unavailable": "The workspace is unavailable:",
+        "choose": "Choose a file to read it."
+    },
+    "tools": {
+        "title": "Tool registry",
+        "lead": "The tools validated by the company: those the assistant can offer for your agents.",
+        "none": "No validated tool.",
+        "unavailable": "The tool list is unavailable:",
+        "name": "Tool",
+        "description": "Description"
+    },
+    "session": {
+        "loading": "Loading…",
+        "signingIn": "Signing in…",
+        "signInAgain": "Sign in again",
+        "expired": "session expired",
+        "unavailable": "Factory unavailable: {{reason}}"
+    }
+}

@@ -1,0 +1,139 @@
+# Architecture
+
+Overview, hypotheses, out of scope, accepted risks, open points and glossary of the agent factory.
+Model: `workspace.json`, rendered in [workspace.html](workspace.html). Decisions: `decisions/`.
+Hypotheses (H), out of scope (X), risks (R) and open points (P) are numbered continuously per category.
+
+## Overview
+
+Agent factory: Paul describes the wanted agent by chatting with an assistant, then tests it. Scope:
+`design/vision.md`. Diagrams: [context](workspace.html#context), [containers](workspace.html#containers).
+
+### Principles
+
+- Every agent, assistant included, is a Docker Agent agent served over AG-UI and reached from the company's chat
+  ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)).
+- The assistant acts only through the factory API's MCP tools
+  ([ADR 2](decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md)).
+- The validated MCP servers are `MCPServer` resources of the agent registry
+  ([ADR 3](decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md)); a definition is checked against
+  them, then by `docker agent run --dry-run`, before it is saved in the agent's workspace, one per agent, behind a
+  storage port ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md)).
+- The factory UI shows each agent's workspace read-only; only the assistant writes it
+  ([ADR 10](decisions/0010-factory-ui-without-conversation.md)).
+- In progress, draft, ready, published: only a definition a human declared ready is published
+  ([ADR 5](decisions/0005-in-progress-draft-ready-published.md)).
+- The factory declares the agent to the agent registry, whose Docker runtime runs it in a hardened container, native
+  tools allowed ([ADR 6](decisions/0006-publication-through-the-agent-registry.md),
+  [ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
+- The chat reads the agents in the registry and calls each one with its token, kept in the vault
+  ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md)).
+- The LLM is set in Docker Agent's model configuration; each published agent gets its own LLM key
+  ([ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md)).
+- The factory UI shows the agents and the validated MCP servers, without conversation
+  ([ADR 10](decisions/0010-factory-ui-without-conversation.md)).
+
+### Walkthrough: Paul creates and tests the HR support agent
+
+This walkthrough has no dynamic view in the C4 model: it stays here.
+
+```
+ Paul        Chat          Assistant          Factory API         Agent registry   Produced agent
+  │ "leave agent"            │                     │                    │                 │
+  │──────────▶│─── AG-UI ───▶│                     │                    │                 │
+  │◀──────────│◀─ questions ─│                     │                    │                 │
+  │ answers   │              │── list_validated ──▶│── MCPServer ──────▶│                 │
+  │──────────▶│─── AG-UI ───▶│── submit_agent_def ▶│ rules, dry-run     │                 │
+  │◀─ reason ─│◀─────────────│◀── refusal + reason │                    │                 │
+  │           │              │── resubmits ───────▶│ saves the draft    │                 │
+  │ "ready"   │─── AG-UI ───▶│── declare_ready ───▶│ ready mark         │                 │
+  │ "publish" │─── AG-UI ───▶│── publish_agent ───▶│── Agent, Deployment ▶│── container ─▶│
+  │ question  │────────────────────────── AG-UI, agent token ─────────────────────────────▶│
+  │◀──────────│◀────────────────────────────────────────────────────────────────── reply ──│
+```
+
+## Hypotheses to confirm
+
+- **H1.** A few dozen published agents after one year: a single Docker host, one volume and one database are enough. Beyond a hundred, production (one running container per agent) and evaluation campaigns (LLM cost and quotas) need to be spread out.
+
+## Out of scope
+
+None for now.
+
+## Accepted risks
+
+- **R1.** MCP servers do not know which agent calls them ([ADR 3](decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md), [ADR 7](decisions/0007-native-tools-in-hardened-container.md)): with `shell`, an agent can call any MCP server reachable on its network, beyond those of its definition.
+- **R2.** A container isolates less than a VM ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)): a kernel or Docker flaw reaches the host.
+- **R3.** The prompt copied from the builder ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)) drifts from the original between two version upgrades.
+- **R4.** The agent registry reaches the Docker API's container and image endpoints through `docker-proxy` ([ADR 6](decisions/0006-publication-through-the-agent-registry.md)): a registry flaw can create a container that mounts the host, pull any image or remove images.
+
+## Open points
+
+- **P1.** Docker Agent's `--models-gateway`: is it enough to set the path to the LLM for all agents, instead of one `base_url` per model ([ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md))?
+- **P2.** Move to Docker Sandboxes when `serve` supports them ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
+- **P3.** What Paul sees: the prompt, the YAML, or both.
+- **P4.** Workspace storage and versions: volume only, object storage, or database ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md)).
+- **P5.** The management API of the agent and LLM key registries has no authentication: how to expose it to the factory and the chat outside development ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md), [ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md))?
+- **P6.** `docker agent eval` runs each case in a `--privileged` container (dockerd inside), less isolated than the produced agent's hardened container ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)): accept this level for evaluations, or find another way to run them?
+- **P7.** Evaluations are tied to the agent neither by its YAML nor by an OCI push (plain `evals/` folder): where the factory stores each agent's cases and reports. Lead: raw cases and reports in an `evaluations` volume (one folder per agent, never mounted in a published agent), summary and revisions in a `factory-db` database ([H1](#hypotheses-to-confirm)).
+- **P8.** Paul's access to the evaluation assistant: in the builder's conversation (a Docker Agent sub-agent), or in a separate conversation opened on a published agent? To be settled on technical capabilities and UX.
+- **P9.** The chat reaches each agent at the address of its deployment, plain http on the runtime network, while outside development only https is allowed. How does the chat get an https address for the agent ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md))?
+- **P10.** Pulling the produced agent's image from a private image registry: how the registry's runtime gets the credentials ([ADR 6](decisions/0006-publication-through-the-agent-registry.md))?
+- **P11.** When the company rules are enforced: at submission, at publication, or both, as today ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md), [ADR 3](decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md))?
+- **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
+- **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
+
+## Glossary
+
+The words used across the vision, the roadmap, the epics and the architecture. Use them as written.
+
+### People
+
+| Term          | Meaning                                                                         |
+| :------------ | :------------------------------------------------------------------------------ |
+| Agent creator | Business expert who builds an agent by talking with the assistant (Paul).       |
+| Business user | Employee who chats with the company's agents, with their own account (Marie).   |
+
+### Products
+
+| Term              | Meaning                                                                                |
+| :---------------- | :------------------------------------------------------------------------------------- |
+| Agent factory     | Checks, keeps and publishes agents, and shows the agents and the tools they can use.   |
+| Assistant         | An agent among others, reached from the chat, that helps write and publish an agent.   |
+| Chat              | The company's web chat, where a person talks with an agent.                            |
+| Platform          | Where published agents run and are offered to the chat.                                |
+
+### Agents
+
+| Term             | Meaning                                                                                  |
+| :--------------- | :--------------------------------------------------------------------------------------- |
+| Produced agent   | An agent built with the assistant, as opposed to the assistant itself.                   |
+| Agent definition | What an agent is and does: model, instruction, tools. Checked before it is kept.         |
+| Agent workspace  | Everything the assistant writes for one agent, its definition included; Paul reads it.   |
+| In progress      | State of an agent whose workspace exists, with no accepted definition yet.               |
+| Draft            | State of an agent whose last definition was accepted but not declared ready.             |
+| Ready            | State of an agent a human declared ready; only a ready agent can be published.           |
+| Published        | State of an agent running on the platform, offered in the chat.                          |
+| Declare ready    | A human's act, in the chat or the factory, that makes a draft ready.                     |
+| Publish          | Run a ready agent on the platform and offer it in the chat.                              |
+| Agent registry   | Lists the agents and the validated MCP servers, and deploys the published agents.        |
+| LLM key registry | Knows each published agent's LLM key, by its hash, and the models it may call.            |
+
+### Tools
+
+| Term         | Meaning                                                                          |
+| :----------- | :------------------------------------------------------------------------------- |
+| Tool         | Something an agent can use to act or read data, e.g. the "HR documents" tool.    |
+| MCP server   | A tool offered over MCP.                                                         |
+| Validated MCP server | An `MCPServer` of the agent registry: the only MCP servers an agent may use. |
+
+### Design
+
+| Term          | Meaning                                                                                     |
+| :------------ | :------------------------------------------------------------------------------------------ |
+| Epic          | A set of scenarios around one need, in `design/epics/<epic>/`, with its sheet.              |
+| Milestone     | A demo in the roadmap, reached when all its epics are `done`.                               |
+| Journey       | A demo that crosses several products.                                                       |
+| Business rule | A rule an epic enforces; each one is a `Rule:` in the features.                             |
+| Open question | A point the epic leaves undecided.                                                          |
+| Out of scope  | What a vision, an epic or a decision deliberately leaves out.                               |

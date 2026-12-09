@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { Given, When } from '@cucumber/cucumber';
+import { findAgentState, listWorkspaceFiles } from './clients/factory.ts';
+import { expectReplies, imposeReplies } from './clients/llm.ts';
+import type { ScenarioWorld } from './world.ts';
+
+const DESCRIPTION = 'Je veux un agent qui répond aux salariés sur les congés';
+const ANSWERS =
+    "Il sera utilisé par tous les salariés de l'entreprise. Il répond aux questions sur les congés (soldes, règles de pose, " +
+    'congés exceptionnels) à partir du règlement RH, sans rien modifier ni valider de demande. Il répond en français.';
+const FINISH = "C'est bon pour moi, termine la définition.";
+const NAME_AGREED = 'Ce nom me convient.';
+const NEED_AGREED = 'Le besoin me convient, tu peux continuer.';
+
+// The LLM mock answers by turn, not by text: a message that changes the course of the conversation selects the
+// replies the assistant gives to it.
+const REPLIES_TO: Record<string, string> = {
+    'Call it conges-rh': 'rename-conges-rh',
+    'It must also answer about RTT': 'add-rtt-to-the-need'
+};
+
+Given('Paul opens a conversation with the assistant', function (this: ScenarioWorld) {
+    this.openConversation();
+});
+
+When('Paul writes {quoted}', async function (this: ScenarioWorld, text: string) {
+    const replies = REPLIES_TO[text];
+    if (replies !== undefined) await expectReplies(replies);
+    await this.paulWrites(text);
+});
+
+Given('the assistant has proposed the name {quoted}', async function (this: ScenarioWorld, name: string) {
+    await this.paulWrites(DESCRIPTION);
+    assert.ok(this.lastReply().includes(name), `the assistant does not propose "${name}": ${this.lastReply()}`);
+    this.proposedName = name;
+});
+
+When('Paul agrees to the name', async function (this: ScenarioWorld) {
+    await this.paulWrites(NAME_AGREED);
+});
+
+Given('Paul has named the agent {quoted} with the assistant', async function (this: ScenarioWorld, name: string) {
+    await this.paulWrites(DESCRIPTION);
+    await this.paulWrites(`D'accord, appelle-le ${name}.`);
+    assert.equal(await findAgentState(name), 'in-progress', this.lastReply());
+});
+
+Given('the assistant has written the need of the agent {quoted}', async function (this: ScenarioWorld, agent: string) {
+    await this.paulWrites(ANSWERS);
+    assert.ok((await listWorkspaceFiles(agent))?.includes('need.md'), this.lastReply());
+});
+
+When('Paul agrees with the need', async function (this: ScenarioWorld) {
+    await this.paulWrites(NEED_AGREED);
+});
+
+Given('Paul has agreed with the need of the HR support agent', async function (this: ScenarioWorld) {
+    await this.paulWrites(DESCRIPTION);
+    await this.paulWrites(NAME_AGREED);
+    await this.paulWrites(ANSWERS);
+    await this.paulWrites(NEED_AGREED);
+});
+
+When("Paul answers all the assistant's questions", async function (this: ScenarioWorld) {
+    await this.paulWrites(ANSWERS);
+});
+
+Given("Paul has answered all the assistant's questions about the HR support agent", async function (this: ScenarioWorld) {
+    await expectReplies('recap-support-rh');
+    await this.paulWrites(DESCRIPTION);
+    await this.paulWrites(ANSWERS);
+});
+
+When('the assistant offers tools to Paul', async function (this: ScenarioWorld) {
+    await expectReplies('propose-tools');
+    await this.paulWrites("Quels outils proposes-tu à l'agent ?");
+});
+
+When('Paul asks to add the MCP server {quoted}', async function (this: ScenarioWorld, server: string) {
+    await expectReplies(`refuse-${server}`);
+    await this.paulWrites(`Ajoute aussi le serveur MCP ${server}.`);
+});
+
+When('the assistant finishes the definition', async function (this: ScenarioWorld) {
+    await expectReplies('finish-with-rh-documents');
+    await this.paulWrites(FINISH);
+});
+
+When('the assistant finishes a definition that uses the MCP server {quoted}', async function (this: ScenarioWorld, server: string) {
+    if ((await imposeReplies(`finish-with-${server}`)) === 'skipped') return 'skipped';
+    await this.paulWrites(FINISH);
+    return undefined;
+});
+
+When('the assistant finishes a definition that Docker Agent refuses', async function (this: ScenarioWorld) {
+    if ((await imposeReplies('finish-refused-by-docker-agent')) === 'skipped') return 'skipped';
+    await this.paulWrites(FINISH);
+    return undefined;
+});

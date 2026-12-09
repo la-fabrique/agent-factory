@@ -1,0 +1,17 @@
+# Built by scripts/docker-agent-build.sh at a pinned commit: the AG-UI server is not in a Docker release yet.
+FROM ai-build-docker-agent:dev AS docker-agent
+
+# The assistant, served over AG-UI to the company's chat.
+FROM debian:bookworm-slim
+# HTTPS to the real LLM.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 1000 docker-agent && useradd -u 1000 -g docker-agent -M -s /usr/sbin/nologin docker-agent
+COPY --from=docker-agent /docker-agent /docker-agent
+COPY builder-assistant.yaml /agents/builder-assistant.yaml
+# One skill per build step, loaded by Docker Agent from the home of the user it runs as.
+COPY skills/ /home/docker-agent/.agents/skills/
+USER docker-agent
+ENV TELEMETRY_ENABLED=false
+# serve ag-ui has no native environment variable for its token, hence the shell and --auth-token: the chat reads the
+# same token in the vault. The YAML cannot opt in to the autonomous safety, only --safety can.
+ENTRYPOINT ["/bin/sh", "-c", "exec /docker-agent serve ag-ui /agents/builder-assistant.yaml --listen 0.0.0.0:8084 --safety autonomous --auth-token \"$BUILDER_ASSISTANT_TOKEN\" --session-db /data/session.db --working-dir /work --data-dir /data --cache-dir /data/cache --config-dir /data/config"]

@@ -1,0 +1,191 @@
+# Development override of compose.yml: stands in for the company's systems (registries, LLM, Keycloak, database),
+# wires the product to them and publishes its pages on localhost.
+#   docker compose -f compose.yml -f compose.dev.yml …   (npm run stack:up)
+# By default the assistant talks to the LLM mock; compose.real-llm.yml switches it to the real LLM.
+services:
+  factory-api:
+    # Extended rather than only overridden: compose.test.yml derives a second factory from this wired one.
+    extends: { file: compose.yml, service: factory-api }
+    environment:
+      AGENT_REGISTRY_URL: http://agent-registry:8080
+      # Declared by scripts/agent-runtime.sh apply.
+      AGENT_REGISTRY_RUNTIME: docker
+      # Built locally by npm run produced-agent:build, never pushed to a registry.
+      PUBLISHED_AGENT_IMAGE: ai-build-produced-agent:dev
+      LLM_BASE_URL: http://dev-llm-proxy:8080
+      CHAT_URL: ${CHAT_URL:-http://localhost:5175}
+      FACTORY_UI_URL: ${FACTORY_UI_URL:-http://localhost:8081}
+    depends_on:
+      agent-registry:
+        condition: service_healthy
+
+  builder-assistant:
+    environment:
+      ANTHROPIC_BASE_URL: http://dev-llm-proxy:8080
+      ANTHROPIC_API_KEY: dev-llm-proxy-key
+      # Also written in the vault by packages/vault-openbao/openbao.hcl.
+      BUILDER_ASSISTANT_TOKEN: dev-builder-assistant-token
+    depends_on:
+      dev-llm-proxy:
+        condition: service_healthy
+
+  # http://localhost:8081 (npm run stack:up).
+  factory-ui:
+    ports:
+      - "127.0.0.1:8081:8080"
+    # The texts, mounted over those of the image: a language is added or a text fixed without a new build.
+    volumes:
+      - ./packages/factory-ui/public/locales:/usr/share/nginx/html/locales:ro
+    depends_on:
+      # The page signs in to Keycloak before calling factory-api.
+      keycloak:
+        condition: service_healthy
+
+  # The company's PostgreSQL engine: one database and one owner per application, none reading another's (the
+  # company's chat gets its own the same way). In memory: every start begins empty.
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    configs:
+      - source: postgres-databases
+        target: /docker-entrypoint-initdb.d/databases.sql
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the temporary server that creates the databases listens on its socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d openbao"]
+      start_period: 60s
+      start_interval: 1s
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  # The company's secrets vault: http://localhost:8200.
+  openbao:
+    image: openbao/openbao:2.7.3
+    # The image's entrypoint adds -config=/openbao/config.
+    command: ["server"]
+    environment:
+      BAO_PG_CONNECTION_URL: postgres://openbao:openbao@postgres:5432/openbao?sslmode=disable
+      # Development key only: the vault's content is thrown away with its in-memory database.
+      BAO_STATIC_SEAL_KEY: 6f70656e62616f2d6465762d7365616c2d6b65792d6f6e6c792d666f722d6465
+      BAO_ADDR: http://127.0.0.1:8200
+    volumes:
+      - ./packages/vault-openbao/openbao.hcl:/openbao/config/openbao.hcl:ro
+    ports:
+      - "127.0.0.1:${OPENBAO_PORT:-8200}:8200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bao", "status"]
+      start_period: 30s
+      start_interval: 1s
+      interval: 60s
+      timeout: 2s
+      retries: 3
+
+  # API on http://localhost:12122, where scripts/agent-runtime.sh apply declares the runtime.
+  agent-registry:
+    environment:
+      AGENT_REGISTRY_DATABASE_URL: postgres://agentregistry:agentregistry@postgres:5432/agentregistry?sslmode=disable
+      OPENBAO_URL: http://openbao:8200
+      OPENBAO_TOKEN: dev-agent-registry-vault-token
+      LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
+    ports:
+      - "127.0.0.1:${AGENT_REGISTRY_PORT:-12122}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      openbao:
+        condition: service_healthy
+      dev-registry-llm-key:
+        condition: service_healthy
+
+  dev-llm-proxy:
+    build: packages/dev-llm-proxy
+    image: ai-build-dev-llm-proxy:dev
+    environment:
+      LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
+      # The assistant's key: it is not published, so it has no key in the registry.
+      FIXED_API_KEY: dev-llm-proxy-key
+    depends_on:
+      dev-registry-llm-key:
+        condition: service_healthy
+    # Published for the scenarios run from the host: they select the LLM replies (PUT /scenario).
+    ports:
+      - "127.0.0.1:8082:8080"
+    # The agents the registry deploys reach the LLM through this proxy. The development MCP servers declared in the
+    # agent registry do not exist: their names resolve here, where nothing listens on their port, so that a published
+    # agent fails at once to reach them; a lookup the host's resolver leaves unanswered costs every turn half a minute.
+    networks:
+      default:
+      agents:
+        aliases:
+          - rh-documents.dev.internal
+          - calendrier-equipe.dev.internal
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
+      interval: 2s
+      retries: 15
+
+  # Stands in for the company's LLM key registry: its management API declares and revokes the keys the LLM accepts.
+  dev-registry-llm-key:
+    build: packages/dev-registry-llm-key
+    image: ai-build-dev-registry-llm-key:dev
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:15000/health"]
+      interval: 2s
+      retries: 15
+
+  # Same issuer from the host and from the Compose network: keycloak.memeo.local points to 127.0.0.1 in the host's
+  # /etc/hosts and to this container inside Compose, so Keycloak also listens on 8180 in the container.
+  keycloak:
+    build: packages/iam-keycloak
+    image: ai-build-keycloak:dev
+    # Themes are cached: a change to the "platform" theme needs a restart.
+    command: ["start", "--optimized", "--import-realm", "--http-enabled=true"]
+    environment:
+      # Bounded heap and C1 compilation only: enough for a developer's traffic.
+      JAVA_OPTS_KC_HEAP: -Xms64m -Xmx384m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20
+      JAVA_OPTS_APPEND: -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -Xss512k
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://keycloak.memeo.local:8180
+      KC_HTTP_PORT: "8180"
+    volumes:
+      - ./packages/iam-keycloak/realm-agents.json:/opt/keycloak/data/import/realm-agents.json:ro
+      - ./packages/iam-keycloak/themes/platform:/opt/keycloak/themes/platform:ro
+    ports:
+      - "127.0.0.1:8180:8180"
+    networks:
+      default:
+        aliases:
+          - keycloak.memeo.local
+    healthcheck:
+      # /health/ready answers UP while the realm is still being imported; the JWKS is served only once it is done.
+      # No curl in the image: hand-written HTTP request.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8180 && printf 'GET /realms/agents/protocol/openid-connect/certs HTTP/1.1\\r\\nHost: keycloak.memeo.local:8180\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"keys\"' <&3"]
+      start_period: 150s
+      start_interval: 2s
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+configs:
+  postgres-databases:
+    content: |
+      CREATE ROLE agentregistry LOGIN PASSWORD 'agentregistry';
+      CREATE DATABASE agentregistry OWNER agentregistry;
+      CREATE ROLE openbao LOGIN PASSWORD 'openbao';
+      CREATE DATABASE openbao OWNER openbao;
+      REVOKE CONNECT ON DATABASE agentregistry, openbao FROM PUBLIC;

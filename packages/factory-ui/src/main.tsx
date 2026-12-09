@@ -1,0 +1,16 @@
+import 'core-ui/theme.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './app/app.tsx';
+import { startI18n } from './shared/model/i18n.ts';
+
+const root = document.getElementById('root');
+if (root === null) throw new Error('missing #root element');
+
+// Nothing is shown before the texts are read: the first screen is already in the person's language.
+await startI18n();
+createRoot(root).render(
+    <StrictMode>
+        <App />
+    </StrictMode>
+);

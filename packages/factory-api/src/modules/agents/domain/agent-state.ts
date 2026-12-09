@@ -1,0 +1,23 @@
+import { createHash } from 'node:crypto';
+
+export type Readiness = 'none' | 'draft' | 'ready';
+
+export type AgentState = 'in-progress' | 'draft' | 'ready' | 'published';
+
+export type Agent = { name: string; state: AgentState };
+
+// The ready mark keeps the digest of the draft Paul declared ready: a new draft no longer matches it, so the agent
+// is a draft again without anything to erase.
+export const digestOf = (draft: string): string => createHash('sha256').update(draft).digest('hex');
+
+export function readinessOf(draft: string | undefined, readyDigest: string | undefined): Readiness {
+    if (draft === undefined) return 'none';
+    return readyDigest === digestOf(draft) ? 'ready' : 'draft';
+}
+
+// A published agent may have a newer draft: the furthest state is shown. An agent listed without a definition has
+// only its workspace.
+export function stateOf(readiness: Readiness, published: boolean): AgentState {
+    if (published) return 'published';
+    return readiness === 'none' ? 'in-progress' : readiness;
+}

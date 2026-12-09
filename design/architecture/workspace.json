@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "name": "Agent factory",
+  "description": "Architecture of the Docker Agent agent factory",
+  "include": [
+    "systems/ai-factory.json",
+    "systems/ai-builder.json",
+    "systems/agent-registry.json",
+    "systems/docker-runtime.json"
+  ],
+  "model": {
+    "people": [
+      {
+        "id": "agentCreator",
+        "name": "Agent creator",
+        "description": "Describes the wanted agent by chatting, then tests it"
+      },
+      {
+        "id": "businessUser",
+        "name": "Business user",
+        "description": "Chats with the platform's agents from the chat, with their own account"
+      }
+    ],
+    "softwareSystems": [
+      {
+        "id": "keycloak",
+        "name": "Keycloak",
+        "description": "Identity server that authenticates people and issues their tokens",
+        "external": true,
+        "properties": [
+          {
+            "name": "code",
+            "value": "packages/iam-keycloak"
+          }
+        ]
+      },
+      {
+        "id": "agentChat",
+        "name": "Agent Chat",
+        "description": "Multi-agent chat where a signed-in person chats with the company's agents over AG-UI",
+        "external": true,
+        "url": "https://github.com/la-fabrique/agent-chat",
+        "properties": [
+          {
+            "name": "images",
+            "value": "ghcr.io/la-fabrique/agent-chat/chat-ui, ghcr.io/la-fabrique/agent-chat/chat-api"
+          }
+        ]
+      },
+      {
+        "id": "llm",
+        "name": "LLM",
+        "description": "Model reached through an Anthropic- or OpenAI-compatible API",
+        "external": true
+      },
+      {
+        "id": "validatedMcpServers",
+        "name": "Validated MCP servers",
+        "description": "MCP servers the company has validated for produced agents, declared in the agent registry",
+        "external": true
+      },
+      {
+        "id": "llmKeyRegistry",
+        "name": "LLM key registry",
+        "description": "Knows the LLM key of each published agent and the models it may call",
+        "external": true,
+        "properties": [
+          {
+            "name": "code",
+            "value": "packages/dev-registry-llm-key"
+          }
+        ]
+      },
+      {
+        "id": "vault",
+        "name": "Vault",
+        "description": "OpenBao vault that keeps the token each agent requires from its callers",
+        "external": true
+      },
+      {
+        "id": "imageRegistry",
+        "name": "Image registry",
+        "description": "Holds the produced agent's image at the version the deployment pins",
+        "external": true
+      },
+      {
+        "id": "aguiAgent",
+        "name": "AG-UI agent",
+        "external": true,
+        "description": "Any of the N agents declared in the registry, reachable over AG-UI, the creation assistant included"
+      }
+    ],
+    "relationships": [
+      {
+        "from": "businessUser",
+        "to": "keycloak",
+        "description": "Signs in with",
+        "technology": "Browser"
+      },
+      {
+        "from": "agentCreator",
+        "to": "keycloak",
+        "description": "Signs in with",
+        "technology": "Browser"
+      },
+      {
+        "from": "assistant",
+        "to": "mcpToolsServer",
+        "description": "Starts, writes, submits and publishes agents via",
+        "technology": "MCP"
+      },
+      {
+        "from": "agentChat",
+        "to": "registryApi",
+        "description": "Reads the agents and their AG-UI address from",
+        "technology": "HTTP/JSON, agentregistry API"
+      },
+      {
+        "from": "llm",
+        "to": "llmKeyRegistry",
+        "description": "Accepts only the keys declared in",
+        "technology": "Key check"
+      },
+      {
+        "from": "businessUser",
+        "to": "agentChat",
+        "description": "Chats with the agents via",
+        "technology": "Browser"
+      },
+      {
+        "from": "agentChat",
+        "to": "keycloak",
+        "description": "Checks people's tokens and gets its own token from",
+        "technology": "OIDC, JWKS"
+      },
+      {
+        "from": "agentChat",
+        "to": "aguiAgent",
+        "description": "Chats with the chosen agent via",
+        "technology": "AG-UI, SSE"
+      },
+      {
+        "from": "agentChat",
+        "to": "vault",
+        "description": "Reads the token of the chosen agent from",
+        "technology": "HTTP/JSON, KV API"
+      },
+      {
+        "from": "factoryUi",
+        "to": "agentChat",
+        "description": "Opens a published agent in",
+        "technology": "Browser link"
+      }
+    ]
+  },
+  "views": [
+    {
+      "type": "systemLandscape",
+      "key": "landscape",
+      "title": "System landscape"
+    }
+  ],
+  "styles": {
+    "elements": [
+      {
+        "tag": "Database",
+        "shape": "cylinder"
+      },
+      {
+        "tag": "Browser",
+        "shape": "webBrowser"
+      }
+    ]
+  }
+}

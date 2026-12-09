@@ -1,0 +1,42 @@
+import type { DeclareAgentReady, ListAgents } from '../../modules/agents/index.ts';
+import { pathOf, type RequestHandler, sendJson } from '../http/index.ts';
+
+export type AgentsUseCases = { listAgents: ListAgents; declareAgentReady: DeclareAgentReady };
+
+// The company's chat opens a new conversation with the agent its link names; unset, no agent opens in the chat.
+type ChatSettings = { chatUrl?: string };
+
+const AGENTS = '/api/agents';
+const READY = /^\/api\/agents\/([^/]+)\/ready$/;
+
+export function createAgentsHandler(useCases: AgentsUseCases, settings: ChatSettings): RequestHandler {
+    return async (request, response) => {
+        const path = pathOf(request);
+        if (request.method === 'GET' && path === AGENTS) {
+            await listAgents(useCases.listAgents, settings, response);
+            return true;
+        }
+        const match = request.method === 'POST' ? READY.exec(path) : null;
+        if (match === null) return false;
+        const declaration = await useCases.declareAgentReady.execute(decodeURIComponent(match[1] ?? ''));
+        sendJson(response, declaration.status === 'ready' ? 200 : 409, declaration);
+        return true;
+    };
+}
+
+async function listAgents(useCase: ListAgents, { chatUrl }: ChatSettings, response: Parameters<RequestHandler>[1]): Promise<void> {
+    try {
+        const agents = (await useCase.execute()).map(agent =>
+            agent.state === 'published' && chatUrl !== undefined ? { ...agent, chatLink: chatLinkOf(chatUrl, agent.name) } : agent
+        );
+        sendJson(response, 200, { agents });
+    } catch (error) {
+        sendJson(response, 503, { error: error instanceof Error ? error.message : String(error) });
+    }
+}
+
+function chatLinkOf(chatUrl: string, agent: string): string {
+    const link = new URL(chatUrl);
+    link.searchParams.set('agent', agent);
+    return link.href;
+}

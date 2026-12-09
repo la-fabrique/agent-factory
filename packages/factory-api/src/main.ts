@@ -1,0 +1,87 @@
+import { createHttpServer } from './api/http/index.ts';
+import { createAssistantToolsHandler } from './api/mcp/index.ts';
+import { createAgentsHandler, createMcpServersHandler, createSettingsHandler, createWorkspaceHandler } from './api/rest/index.ts';
+import { AgentReadiness, DeclareAgentReady, ListAgents } from './modules/agents/index.ts';
+import { RegistryMcpServers } from './modules/catalog/adapters/registry-mcp-servers.ts';
+import { ListValidatedMcpServers } from './modules/catalog/index.ts';
+import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
+import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-definition-parser.ts';
+import { SubmitAgentDefinition } from './modules/definitions/index.ts';
+import { RegistryAgentDeployments } from './modules/publication/adapters/registry-agent-deployments.ts';
+import { PublishAgent } from './modules/publication/index.ts';
+import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
+import { AgentWorkspaces, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
+
+const env = process.env;
+// No default for an address, a path or a token: a forgotten variable stops the start instead of pointing elsewhere.
+function required(name: string): string {
+    const value = env[name];
+    if (!value) throw new Error(`${name} missing`);
+    return value;
+}
+
+const port = Number(env.PORT ?? 8080);
+const definitionsDir = required('DEFINITIONS_DIR');
+const dockerAgentBinary = required('DOCKER_AGENT_BINARY');
+const dryRunTimeoutMs = Number(env.DRY_RUN_TIMEOUT_MS ?? 30_000);
+
+// Address of the company's chat, where a published agent opens; unset, the factory does not lead to the chat.
+const chatUrl = env.CHAT_URL || undefined;
+// Address of the factory UI, where Paul reads what the assistant wrote; unset, the assistant gets no link to give him.
+const factoryUiUrl = env.FACTORY_UI_URL || undefined;
+
+const agentRegistryUrl = new URL(required('AGENT_REGISTRY_URL'));
+const catalog = new RegistryMcpServers(agentRegistryUrl);
+
+const listValidatedMcpServers = new ListValidatedMcpServers(catalog);
+const storage = new VolumeWorkspaces(definitionsDir);
+const workspaces = new AgentWorkspaces(storage);
+const readiness = new AgentReadiness(workspaces);
+const declareAgentReady = new DeclareAgentReady(workspaces);
+const agentRegistry = new RegistryAgentDeployments({
+    apiUrl: agentRegistryUrl,
+    image: required('PUBLISHED_AGENT_IMAGE'),
+    runtime: required('AGENT_REGISTRY_RUNTIME'),
+    definitionsVolume: required('DEFINITIONS_VOLUME'),
+    // Above the runtime's own start timeout, plus the pull of the image on a first publication.
+    readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 180_000)
+});
+const parser = new YamlDefinitionParser();
+
+const server = createHttpServer([
+    createAssistantToolsHandler(
+        {
+            listValidatedMcpServers,
+            submitAgentDefinition: new SubmitAgentDefinition({
+                catalog,
+                parser,
+                loader: new DockerAgentDryRun({ binary: dockerAgentBinary, timeoutMs: dryRunTimeoutMs, env }),
+                store: { save: (name, yaml) => workspaces.saveDefinition(name, yaml) }
+            }),
+            declareAgentReady,
+            publishAgent: new PublishAgent({
+                readiness,
+                // Only a ready agent is published, and its draft is then the definition declared ready.
+                definitions: {
+                    of: async name => {
+                        const [yaml, digest] = await Promise.all([workspaces.draftOf(name), workspaces.readyDigestOf(name)]);
+                        const parsed = yaml === undefined ? undefined : parser.parse(yaml);
+                        return parsed?.ok && digest !== undefined ? { definition: parsed.value, digest } : undefined;
+                    }
+                },
+                registry: agentRegistry,
+                catalog,
+                llmBaseUrl: required('LLM_BASE_URL')
+            }),
+            startAgent: new StartAgent(storage),
+            writeWorkspaceFile: new WriteWorkspaceFile(storage)
+        },
+        { factoryUiUrl }
+    ),
+    createAgentsHandler({ listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry }), declareAgentReady }, { chatUrl }),
+    createWorkspaceHandler(new ReadWorkspace(storage)),
+    createMcpServersHandler(listValidatedMcpServers),
+    createSettingsHandler({ chatUrl })
+]);
+
+server.listen(port, () => console.log(`factory-api : outils MCP de l'assistant sur :${port}/mcp, factory sur :${port}/api`));

@@ -1,0 +1,66 @@
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
+import type { WorkspaceStorage } from '../application/ports.ts';
+import { workspaceDir } from '../domain/agent-name.ts';
+
+// Outside every agent's own folder, the only part of the volume a published agent mounts: an agent never sees the
+// marks. No agent name starts with a dot.
+const READY_DIR = '.ready';
+
+// Names and paths are checked before they get here: they cannot leave the volume.
+export class VolumeWorkspaces implements WorkspaceStorage {
+    private readonly dir: string;
+
+    constructor(dir: string) {
+        this.dir = dir;
+    }
+
+    async names(): Promise<string[]> {
+        const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => []);
+        return entries.filter(entry => entry.isDirectory() && !entry.name.startsWith('.')).map(entry => entry.name);
+    }
+
+    async create(name: string): Promise<boolean> {
+        await mkdir(this.dir, { recursive: true });
+        try {
+            await mkdir(this.workspace(name));
+            return true;
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+            throw error;
+        }
+    }
+
+    async files(name: string): Promise<string[] | undefined> {
+        const root = this.workspace(name);
+        if (!(await stat(root).catch(() => undefined))?.isDirectory()) return undefined;
+        const entries = await readdir(root, { recursive: true, withFileTypes: true });
+        return entries.filter(entry => entry.isFile()).map(entry => relative(root, join(entry.parentPath, entry.name)));
+    }
+
+    read(name: string, path: string): Promise<string | undefined> {
+        return readIfAny(join(this.workspace(name), path));
+    }
+
+    async write(name: string, path: string, content: string): Promise<void> {
+        const file = join(this.workspace(name), path);
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, content, 'utf8');
+    }
+
+    readyDigestOf(name: string): Promise<string | undefined> {
+        return readIfAny(join(this.dir, READY_DIR, name));
+    }
+
+    async markReady(name: string, digest: string): Promise<void> {
+        await mkdir(join(this.dir, READY_DIR), { recursive: true });
+        await writeFile(join(this.dir, READY_DIR, name), digest, 'utf8');
+    }
+
+    private workspace(name: string): string {
+        return join(this.dir, workspaceDir(name));
+    }
+}
+
+// A folder at the file's path reads as no file, like a missing one.
+const readIfAny = (path: string): Promise<string | undefined> => readFile(path, 'utf8').catch(() => undefined);

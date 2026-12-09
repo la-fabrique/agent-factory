@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { Given, Then, When } from '@cucumber/cucumber';
+import { listOfferedAgents } from './clients/agent-registry.ts';
+import { chatLinkTo, chatUrl } from './clients/chat.ts';
+import { listAgents, listMcpServersInFactory, readSettings } from './clients/factory.ts';
+import type { ScenarioWorld } from './world.ts';
+
+const STATE_LABELS: Record<string, string> = { 'In progress': 'in-progress', Draft: 'draft', Ready: 'ready', Published: 'published' };
+
+When('Paul browses the agents in the factory', async function (this: ScenarioWorld) {
+    this.agents = await listAgents();
+});
+
+// What the factory shows now, whether Paul browsed the agents before or not.
+Then('the factory shows the agent {quoted} in the state {quoted}', async function (this: ScenarioWorld, agent: string, label: string) {
+    const state = STATE_LABELS[label];
+    assert.ok(state !== undefined, `unknown state: ${label}`);
+    this.agents = await listAgents();
+    assert.equal(this.agents.find(listed => listed.name === agent)?.state, state, `agents: ${JSON.stringify(this.agents)}`);
+});
+
+Then('the factory does not show the agent {quoted}', async function (this: ScenarioWorld, agent: string) {
+    this.agents = await listAgents();
+    assert.ok(!this.agents.some(listed => listed.name === agent), `agents: ${JSON.stringify(this.agents)}`);
+});
+
+When('Paul opens the agent {quoted} from the factory', async function (this: ScenarioWorld, agent: string) {
+    this.openedLink = (await listAgents()).find(listed => listed.name === agent)?.chatLink;
+});
+
+// The chat opens a new conversation with the agent its link names, provided the chat offers it.
+Then('the chat opens a new conversation with the agent {quoted}', async function (this: ScenarioWorld, agent: string) {
+    assert.equal(this.openedLink, chatLinkTo(agent));
+    assert.ok((await listOfferedAgents()).includes(agent), `offered agents: ${await listOfferedAgents()}`);
+});
+
+When('Paul browses the MCP servers in the factory', async function (this: ScenarioWorld) {
+    this.mcpServers = await listMcpServersInFactory(this.factory);
+});
+
+Then('the factory shows the MCP servers {quoted} and {quoted}', function (this: ScenarioWorld, first: string, second: string) {
+    assert.ok(this.mcpServers !== undefined && 'servers' in this.mcpServers, `MCP servers: ${JSON.stringify(this.mcpServers)}`);
+    assert.deepEqual(this.mcpServers.servers.map(server => server.name).sort(), [first, second].sort());
+});
+
+Given('the agent registry does not respond', function (this: ScenarioWorld) {
+    this.factory = 'without-registry';
+});
+
+Then('Paul sees that the list of MCP servers is unavailable', function (this: ScenarioWorld) {
+    assert.ok(
+        this.mcpServers !== undefined && 'unavailable' in this.mcpServers && this.mcpServers.unavailable !== '',
+        `MCP servers: ${JSON.stringify(this.mcpServers)}`
+    );
+});
+
+Given('no chat is configured for the factory', function (this: ScenarioWorld) {
+    this.factory = 'without-chat';
+});
+
+Given('Paul is signed in to the factory', async function (this: ScenarioWorld) {
+    this.settings = await readSettings(this.factory);
+});
+
+When('Paul opens the chat from the factory', function (this: ScenarioWorld) {
+    this.openedLink = this.settings?.chatUrl;
+});
+
+Then("Paul arrives in the company's chat", function (this: ScenarioWorld) {
+    assert.equal(this.openedLink, chatUrl);
+});
+
+Then('the factory does not offer to open the chat', function (this: ScenarioWorld) {
+    assert.equal(this.settings?.chatUrl, undefined);
+});
+
+// factory-ui builds this link from the chat's address: the assistant is named in it like any agent.
+When('Paul chooses to describe a new agent from the factory', function (this: ScenarioWorld) {
+    const chat = this.settings?.chatUrl;
+    this.openedLink = chat === undefined ? undefined : chatLinkTo('builder-assistant', chat);
+});
+
+Then('the factory does not offer to describe a new agent', function (this: ScenarioWorld) {
+    assert.equal(this.settings?.chatUrl, undefined);
+});

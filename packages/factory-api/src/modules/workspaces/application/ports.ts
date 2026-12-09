@@ -1,0 +1,15 @@
+// The storage knows folders and files only; every rule on names and paths is checked before it is called.
+export interface WorkspaceStorage {
+    /** Names of the existing workspaces. */
+    names(): Promise<string[]>;
+    /** Creates the workspace; false when it already exists, so two starts never share one. */
+    create(name: string): Promise<boolean>;
+    /** Every file of the workspace, by path relative to it; undefined when the workspace does not exist. */
+    files(name: string): Promise<string[] | undefined>;
+    read(name: string, path: string): Promise<string | undefined>;
+    /** Creates the workspace and the file's folders when missing; replaces the file. */
+    write(name: string, path: string, content: string): Promise<void>;
+    /** Fingerprint of the definition declared ready, kept outside the workspace the published agent mounts. */
+    readyDigestOf(name: string): Promise<string | undefined>;
+    markReady(name: string, digest: string): Promise<void>;
+}

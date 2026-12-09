@@ -1,0 +1,9 @@
+# Override of compose.dev.yml: dev-llm-proxy relays the calls it accepts to the real LLM, with the key from .env (not
+# versioned); the assistant and the published agents keep their own keys.
+#   npm run stack:up                  development stack, to chat with the assistant
+#   npm run stack:verify:real-llm     scenarios against the real LLM, run by hand from time to time
+services:
+  dev-llm-proxy:
+    environment:
+      UPSTREAM_URL: https://api.anthropic.com/
+      UPSTREAM_API_KEY: ${ANTHROPIC_API_KEY:?à définir dans .env (non versionné)}

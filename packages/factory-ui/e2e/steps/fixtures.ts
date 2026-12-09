@@ -1,0 +1,136 @@
+import { readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { type APIRequestContext, expect, type Page } from '@playwright/test';
+import { test as base, createBdd } from 'playwright-bdd';
+
+const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
+const agentRegistryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
+// The volume factory-api keeps the drafts and the ready marks in, mounted in the test container.
+const definitionsDir = process.env.DEFINITIONS_DIR;
+/** The company's chat the factory leads to; the test container cannot reach it, only see the browser leave for it. */
+export const chatUrl = process.env.CHAT_URL ?? 'http://localhost:5175';
+
+export class Paul {
+    readonly page: Page;
+
+    constructor(page: Page) {
+        this.page = page;
+    }
+
+    // Each scenario has its own browser context, hence its own Keycloak session: Paul signs in every time.
+    async signsIn(path: string): Promise<void> {
+        await this.page.goto(path);
+        await this.page.waitForURL(/\/realms\/agents\/protocol\/openid-connect\/auth/);
+        await this.page.locator('#username').fill('paul');
+        await this.page.locator('#password').fill('paul');
+        await this.page.locator('#kc-login').click();
+        await expect(this.page.getByTestId('current-user')).toContainText('Paul');
+    }
+
+    agent(name: string) {
+        return this.page.locator(`[data-agent="${name}"]`);
+    }
+
+    agentState(name: string) {
+        return this.agent(name).locator('[data-role="agent-state"]');
+    }
+
+    workspaceFile(path: string) {
+        return this.page.locator(`[data-file="${path}"]`);
+    }
+
+    mcpServerNames() {
+        return this.page.locator('[data-mcp-server]');
+    }
+
+    /** The chat cannot be reached from here: the browser is shown an empty page at its address instead. */
+    async cannotReachTheChat(): Promise<void> {
+        await this.page.route(`${new URL(chatUrl).origin}/**`, route => route.fulfill({ contentType: 'text/html', body: '<title>Chat</title>' }));
+    }
+}
+
+export class Stack {
+    private readonly request: APIRequestContext;
+    /** The address the factory gave for the last file written, the one the assistant hands Paul in the chat. */
+    lastFileLink: string | undefined;
+
+    constructor(request: APIRequestContext) {
+        this.request = request;
+    }
+
+    async validatedMcpServerNames(): Promise<string[]> {
+        const content = (await this.callAssistantTool('list_validated_mcp_servers', {})) as { servers?: { name: string }[] };
+        return (content.servers ?? []).map(server => server.name);
+    }
+
+    // The tool the assistant calls, called directly: the definition is accepted without an LLM turn.
+    async submitAgentDefinition(name: string, yaml: string): Promise<void> {
+        const content = (await this.callAssistantTool('submit_agent_definition', { name, yaml })) as { status?: string };
+        expect(content.status, JSON.stringify(content)).toBe('accepted');
+    }
+
+    async startAgent(name: string): Promise<void> {
+        const content = (await this.callAssistantTool('start_agent', { name })) as { status?: string };
+        expect(content.status, JSON.stringify(content)).toBe('started');
+    }
+
+    async writeWorkspaceFile(agent: string, path: string, content: string): Promise<void> {
+        const result = (await this.callAssistantTool('write_workspace_file', { agent, path, content })) as { status?: string; link?: string };
+        expect(result.status, JSON.stringify(result)).toBe('written');
+        this.lastFileLink = result.link;
+    }
+
+    async declareAgentReady(name: string): Promise<void> {
+        const content = (await this.callAssistantTool('declare_agent_ready', { name })) as { status?: string };
+        expect(content.status, JSON.stringify(content)).toBe('ready');
+    }
+
+    async publishAgent(name: string): Promise<void> {
+        const content = (await this.callAssistantTool('publish_agent', { name })) as { status?: string };
+        expect(content.status, JSON.stringify(content)).toBe('published');
+    }
+
+    /** No draft nor ready agent, and the registry's own agents only, whatever the previous scenario left. */
+    async reset(): Promise<void> {
+        if (definitionsDir === undefined) throw new Error('DEFINITIONS_DIR missing: the definitions volume must be mounted to reset the factory');
+        const entries = await readdir(definitionsDir);
+        await Promise.all(entries.map(entry => rm(join(definitionsDir, entry), { recursive: true, force: true })));
+        await this.withdrawPublishedAgents();
+    }
+
+    // The agents the factory published, and only those: the registry's own agents stay.
+    private async withdrawPublishedAgents(): Promise<void> {
+        const response = await this.request.get(`${agentRegistryUrl}/v0/agents`);
+        expect(response.status(), await response.text()).toBe(200);
+        const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string; annotations?: Record<string, string> } }[] };
+        for (const { metadata } of items) {
+            if (metadata?.annotations?.['la-fabrique.github.io/published-by'] !== 'factory' || metadata.name === undefined) continue;
+            await this.request.delete(`${agentRegistryUrl}/v0/deployments/${metadata.name}`);
+            // A deleted deployment answers 404 at once but keeps its name until the registry purges it.
+            await expect.poll(async () => this.isDeploymentListed(metadata.name ?? ''), { timeout: 60_000 }).toBe(false);
+            await this.request.delete(`${agentRegistryUrl}/v0/agents/${metadata.name}/latest`);
+        }
+    }
+
+    private async isDeploymentListed(name: string): Promise<boolean> {
+        const response = await this.request.get(`${agentRegistryUrl}/v0/deployments?includeTerminating=true`);
+        const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string } }[] };
+        return items.some(({ metadata }) => metadata?.name === name);
+    }
+
+    private async callAssistantTool(name: string, args: Record<string, string>): Promise<unknown> {
+        const response = await this.request.post(`${factoryApiUrl}/mcp`, {
+            headers: { accept: 'application/json, text/event-stream' },
+            data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }
+        });
+        const body = (await response.json()) as { result?: { structuredContent?: unknown } };
+        return body.result?.structuredContent;
+    }
+}
+
+export const test = base.extend<{ paul: Paul; stack: Stack }>({
+    paul: async ({ page }, use) => use(new Paul(page)),
+    stack: async ({ request }, use) => use(new Stack(request))
+});
+
+export const { Given, When, Then, Before } = createBdd(test);

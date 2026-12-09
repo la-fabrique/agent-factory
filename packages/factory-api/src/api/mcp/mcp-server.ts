@@ -1,0 +1,158 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import type { DeclareAgentReady, ReadyDeclaration } from '../../modules/agents/index.ts';
+import type { ListValidatedMcpServers } from '../../modules/catalog/index.ts';
+import type { SubmissionResult, SubmitAgentDefinition } from '../../modules/definitions/index.ts';
+import type { PublicationResult, PublishAgent } from '../../modules/publication/index.ts';
+import type { AgentStart, FileWrite, StartAgent, WriteWorkspaceFile } from '../../modules/workspaces/index.ts';
+import { pathOf, type RequestHandler } from '../http/index.ts';
+
+export type AssistantToolsUseCases = {
+    listValidatedMcpServers: ListValidatedMcpServers;
+    submitAgentDefinition: SubmitAgentDefinition;
+    declareAgentReady: DeclareAgentReady;
+    publishAgent: PublishAgent;
+    startAgent: StartAgent;
+    writeWorkspaceFile: WriteWorkspaceFile;
+};
+
+// Where Paul reads the workspace; unset, the assistant gets no link to give him.
+export type AssistantToolsSettings = { factoryUiUrl?: string };
+
+const MCP_PATH = '/mcp';
+
+// No MCP session: each request gets its own MCP server, so nothing is kept between calls.
+export function createAssistantToolsHandler(useCases: AssistantToolsUseCases, settings: AssistantToolsSettings): RequestHandler {
+    return async (request, response) => {
+        if (pathOf(request) !== MCP_PATH) return false;
+        const server = buildMcpServer(useCases, settings);
+        const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+        response.on('close', () => {
+            void transport.close();
+            void server.close();
+        });
+        await server.connect(transport);
+        await transport.handleRequest(request, response);
+        return true;
+    };
+}
+
+function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToolsSettings): McpServer {
+    const { listValidatedMcpServers, submitAgentDefinition, declareAgentReady, publishAgent } = useCases;
+    const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
+    registerWorkspaceTools(server, useCases, settings);
+    server.registerTool(
+        'list_validated_mcp_servers',
+        {
+            description:
+                "Liste les serveurs MCP validés par l'entreprise. Ce sont les seuls que l'agent produit peut utiliser, chacun comme toolset mcp distant vers son URL.",
+            annotations: { readOnlyHint: true }
+        },
+        async (): Promise<CallToolResult> => {
+            const servers = await listValidatedMcpServers.execute();
+            return { content: [{ type: 'text', text: JSON.stringify(servers, null, 2) }], structuredContent: { servers } };
+        }
+    );
+    server.registerTool(
+        'submit_agent_definition',
+        {
+            description:
+                "Soumet la définition YAML Docker Agent de l'agent produit. Elle est refusée si un toolset mcp n'est pas un serveur validé ou si Docker Agent ne peut pas la charger ; le motif est rendu pour corriger et resoumettre.",
+            inputSchema: {
+                name: z.string().describe("Nom court de l'agent, en minuscules et tirets (exemple : support-rh)"),
+                yaml: z.string().describe('Définition YAML Docker Agent complète')
+            }
+        },
+        async ({ name, yaml }): Promise<CallToolResult> => toToolResult(await submitAgentDefinition.execute({ name, yaml }))
+    );
+    server.registerTool(
+        'declare_agent_ready',
+        {
+            description:
+                "Déclare prêt le dernier brouillon de l'agent, à la demande de l'utilisateur seulement : seul un agent prêt se publie. Un nouveau brouillon le remet en brouillon. Le motif d'un refus est rendu.",
+            inputSchema: { name: z.string().describe("Nom de l'agent (exemple : support-rh)") }
+        },
+        async ({ name }): Promise<CallToolResult> => toReadyResult(await declareAgentReady.execute(name))
+    );
+    server.registerTool(
+        'publish_agent',
+        {
+            description:
+                "Publie l'agent que l'utilisateur a déclaré prêt : il tourne sur la plateforme et il est proposé dans le chat sous ce nom. Republier remplace l'agent publié. Le motif d'un refus est rendu.",
+            inputSchema: { name: z.string().describe("Nom de l'agent prêt (exemple : support-rh)") }
+        },
+        async ({ name }): Promise<CallToolResult> => toPublicationResult(await publishAgent.execute(name))
+    );
+    return server;
+}
+
+function registerWorkspaceTools(server: McpServer, { startAgent, writeWorkspaceFile }: AssistantToolsUseCases, settings: AssistantToolsSettings): void {
+    server.registerTool(
+        'start_agent',
+        {
+            description:
+                "Démarre l'agent sous le nom convenu avec l'utilisateur : son workspace est créé et il apparaît « en cours » dans la factory. Le nom est rendu lisible (« Congés RH » devient conges-rh) ; un nom déjà pris est refusé, avec un nom libre proposé.",
+            inputSchema: { name: z.string().describe("Nom de l'agent convenu avec l'utilisateur (exemple : support-rh)") }
+        },
+        async ({ name }): Promise<CallToolResult> => toStartResult(await startAgent.execute(name))
+    );
+    server.registerTool(
+        'write_workspace_file',
+        {
+            description:
+                "Écrit un fichier du workspace de l'agent démarré (exemple : need.md, evals/solde-conges.md), en remplaçant le précédent. La définition YAML ne s'écrit pas ainsi : elle se soumet avec submit_agent_definition. Rend l'adresse où l'utilisateur lit le fichier dans la factory.",
+            inputSchema: {
+                agent: z.string().describe("Nom de l'agent démarré (exemple : support-rh)"),
+                path: z.string().describe('Chemin du fichier, relatif au workspace (exemple : need.md)'),
+                content: z.string().describe('Contenu complet du fichier')
+            }
+        },
+        async ({ agent, path, content }): Promise<CallToolResult> => toWriteResult(await writeWorkspaceFile.execute({ agent, path, content }), settings)
+    );
+}
+
+function toStartResult(result: AgentStart): CallToolResult {
+    if (result.status === 'started') {
+        return { content: [{ type: 'text', text: `Agent « ${result.name} » démarré : il est en cours dans la factory.` }], structuredContent: result };
+    }
+    return { content: [{ type: 'text', text: `Agent non démarré : ${result.reason}` }], structuredContent: result, isError: true };
+}
+
+function toWriteResult(result: FileWrite, { factoryUiUrl }: AssistantToolsSettings): CallToolResult {
+    if (result.status === 'refused') {
+        return { content: [{ type: 'text', text: `Fichier non écrit : ${result.reason}` }], structuredContent: result, isError: true };
+    }
+    const link = factoryUiUrl === undefined ? undefined : fileLinkOf(factoryUiUrl, result.agent, result.path);
+    const text = `Fichier « ${result.path} » écrit dans le workspace de l'agent « ${result.agent} »${link === undefined ? '.' : ` : ${link}`}`;
+    return { content: [{ type: 'text', text }], structuredContent: link === undefined ? result : { ...result, link } };
+}
+
+function fileLinkOf(factoryUiUrl: string, agent: string, path: string): string {
+    const link = new URL(`agents/${encodeURIComponent(agent)}`, factoryUiUrl.endsWith('/') ? factoryUiUrl : `${factoryUiUrl}/`);
+    link.searchParams.set('file', path);
+    return link.href;
+}
+
+function toToolResult(result: SubmissionResult): CallToolResult {
+    if (result.status === 'accepted') {
+        return { content: [{ type: 'text', text: `Définition « ${result.name} » acceptée et enregistrée.` }], structuredContent: result };
+    }
+    const text = ['Définition refusée :', ...result.reasons.map(reason => `- ${reason}`)].join('\n');
+    return { content: [{ type: 'text', text }], structuredContent: result, isError: true };
+}
+
+function toReadyResult(result: ReadyDeclaration): CallToolResult {
+    if (result.status === 'ready') {
+        return { content: [{ type: 'text', text: `Agent « ${result.name} » prêt : il peut être publié.` }], structuredContent: result };
+    }
+    return { content: [{ type: 'text', text: `Agent non déclaré prêt : ${result.reason}` }], structuredContent: result, isError: true };
+}
+
+function toPublicationResult(result: PublicationResult): CallToolResult {
+    if (result.status === 'published') {
+        return { content: [{ type: 'text', text: `Agent « ${result.name} » publié : il est proposé dans le chat.` }], structuredContent: result };
+    }
+    return { content: [{ type: 'text', text: `Agent non publié : ${result.reason}` }], structuredContent: result, isError: true };
+}

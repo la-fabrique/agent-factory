@@ -1,0 +1,102 @@
+# The product's services only: the company's systems (registries, LLM, Keycloak, database) are reached at the
+# addresses given in the environment. compose.dev.yml stands them in and wires them; compose.test.yml adds the tests.
+services:
+  factory-api:
+    build: packages/factory-api
+    image: ai-build-factory-api:dev
+    environment:
+      # Publication: the agent registry deploys each published agent on its runtime, from the produced-agent image
+      # at a pinned tag, with the agent's own directory of the definitions volume; it gives the agent its token and
+      # its own LLM key, and the agent reaches the LLM at LLM_BASE_URL.
+      - AGENT_REGISTRY_URL
+      - AGENT_REGISTRY_RUNTIME
+      - PUBLISHED_AGENT_IMAGE
+      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
+      - LLM_BASE_URL
+      # Base address of the company's chat, where the factory leads: a published agent opens at <CHAT_URL>/?agent=<name>.
+      - CHAT_URL
+      # Base address of the factory UI: the assistant gives Paul <FACTORY_UI_URL>/agents/<name>?file=<path> to read a file.
+      - FACTORY_UI_URL
+    volumes:
+      - definitions:/definitions
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
+      interval: 2s
+      retries: 15
+
+  # Lists the company's agents and deploys the published ones on the runtime (compose.runtime.yml), whose Docker proxy
+  # it alone reaches, on the control network.
+  agent-registry:
+    build: packages/agent-registry
+    image: ai-build-agent-registry:dev
+    environment:
+      - AGENT_REGISTRY_DATABASE_URL
+      - AGENT_REGISTRY_SERVER_ADDRESS=:8080
+      - AGENT_REGISTRY_ENABLE_REGISTRY_VALIDATION=false
+      - OPENBAO_URL
+      - OPENBAO_TOKEN
+      - LLM_KEY_REGISTRY_URL
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [default, control]
+    healthcheck:
+      test: ["CMD", "/agent-registry", "healthcheck", "localhost:8080"]
+      start_period: 30s
+      start_interval: 2s
+      interval: 60s
+      timeout: 2s
+      retries: 3
+
+  # The assistant, served over AG-UI on the agents network, where the company's chat reaches it as it reaches the
+  # published agents. Native Docker Agent tools are allowed without confirmation, so the hardened container is the
+  # isolation.
+  builder-assistant:
+    build: packages/builder-assistant
+    image: ai-build-builder-assistant:dev
+    environment:
+      - ANTHROPIC_BASE_URL
+      - ANTHROPIC_API_KEY
+      # The chat reads the same token in the vault, at agent-tokens/builder-assistant.
+      - BUILDER_ASSISTANT_TOKEN
+    read_only: true
+    tmpfs:
+      - /data:uid=1000,gid=1000
+      - /work:uid=1000,gid=1000
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [default, agents]
+    depends_on:
+      factory-api:
+        condition: service_healthy
+    healthcheck:
+      # Every route requires the token: an open port is enough.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8084"]
+      interval: 2s
+      retries: 15
+
+  factory-ui:
+    build: packages/factory-ui
+    image: ai-build-factory-ui:dev
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      factory-api:
+        condition: service_healthy
+
+# Created by the runtime (scripts/agent-runtime.sh up), named after this project so that worktrees stay apart.
+networks:
+  agents:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}-runtime_agents
+  control:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}-runtime_control
+
+volumes:
+  # Only factory-api writes here, so every definition in it has passed the checks.
+  definitions:
