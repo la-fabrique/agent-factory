@@ -22,6 +22,7 @@ const AG_UI = { protocol: 'AGUI', port: 8084, path: '/ag-ui' };
 const TOKEN_ENV = 'AGUI_TOKEN';
 
 type Deployment = {
+    metadata?: { name?: string };
     spec?: { targetRef?: { kind?: string; name?: string } };
     status?: { conditions?: { type?: string; status?: string }[]; runtime?: { resourceId?: string } };
 };
@@ -57,18 +58,41 @@ export class RegistryAgentDeployments implements AgentRegistry {
 
     /** Every agent the registry runs is published, whoever published it. */
     async listPublished(): Promise<{ name: string }[]> {
-        const published: { name: string }[] = [];
+        return (await this.deployments()).flatMap(item => {
+            const target = item.spec?.targetRef;
+            return target?.kind === 'Agent' && target.name !== undefined && isReady(item) ? [{ name: target.name }] : [];
+        });
+    }
+
+    // Deleting the deployment stops the agent and has the registry revoke its token and LLM key. The deployment keeps
+    // its name until the registry purges it, and the Agent's declaration goes only after: until then, publishing that
+    // name again is refused.
+    async withdraw(name: string): Promise<void> {
+        await this.call('DELETE', `/v0/deployments/${name}`, undefined, [404]);
+        await this.waitPurged(name);
+        await this.call('DELETE', `/v0/agents/${name}/latest`, undefined, [404]);
+    }
+
+    private async waitPurged(name: string): Promise<void> {
+        const deadline = Date.now() + this.config.readyTimeoutMs;
+        while (Date.now() < deadline) {
+            const remaining = await this.deployments({ includeTerminating: 'true' });
+            if (!remaining.some(deployment => deployment.metadata?.name === name)) return;
+            await new Promise(resolve => setTimeout(resolve, POLL_MS));
+        }
+        throw new Error(`l'agent ne s'arrête pas après ${this.config.readyTimeoutMs / 1000} s ; ses journaux sont sur l'hôte Docker`);
+    }
+
+    private async deployments(query: Record<string, string> = {}): Promise<Deployment[]> {
+        const all: Deployment[] = [];
         let cursor: string | undefined;
         do {
-            const path = cursor === undefined ? '/v0/deployments' : `/v0/deployments?cursor=${encodeURIComponent(cursor)}`;
-            const page = ((await this.call('GET', path)) ?? {}) as { items?: Deployment[]; nextCursor?: string };
-            for (const item of page.items ?? []) {
-                const target = item.spec?.targetRef;
-                if (target?.kind === 'Agent' && target.name !== undefined && isReady(item)) published.push({ name: target.name });
-            }
+            const params = new URLSearchParams(cursor === undefined ? query : { ...query, cursor });
+            const page = ((await this.call('GET', `/v0/deployments?${params}`)) ?? {}) as { items?: Deployment[]; nextCursor?: string };
+            all.push(...(page.items ?? []));
             cursor = page.nextCursor || undefined;
         } while (cursor !== undefined);
-        return published;
+        return all;
     }
 
     // The registry refuses an agent that names an unknown MCP server, and blocks its deployment once the server is gone.

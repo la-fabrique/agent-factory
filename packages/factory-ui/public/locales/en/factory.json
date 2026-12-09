@@ -43,7 +43,17 @@
         "openWorkspace": "Workspace",
         "openWorkspaceOf": "Open the workspace of the agent “{{name}}”",
         "waitsFor": "Waits for the tool {{tools}}",
-        "blockedBy": "Blocked: refused tool {{tools}}"
+        "blockedBy": "Blocked: refused tool {{tools}}",
+        "delete": "Delete",
+        "deleteOf": "Delete the agent “{{name}}”",
+        "deletion": {
+            "title": "Delete the agent “{{name}}”?",
+            "whatGoes": "Its workspace and the files the assistant wrote disappear. A deletion is final.",
+            "whatGoesPublished": "Its workspace and the files the assistant wrote disappear, and it leaves the platform: nobody finds it in the chat any more. A deletion is final.",
+            "confirm": "Delete",
+            "cancel": "Cancel",
+            "failed": "The agent was not deleted:"
+        }
     },
     "workspace": {
         "title": "Workspace",

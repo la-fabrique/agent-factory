@@ -2,36 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { freeNameFor, normalizeAgentName } from '../src/modules/workspaces/domain/agent-name.ts';
 import { fileTheAssistantMayWrite, workspacePathOf } from '../src/modules/workspaces/domain/workspace-path.ts';
-import type { WorkspaceStorage } from '../src/modules/workspaces/index.ts';
 import { AgentWorkspaces, ReadWorkspace, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
-
-// In-memory storage: one map of files per workspace.
-function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, Map<string, string>> } {
-    const workspaces = new Map<string, Map<string, string>>();
-    const marks = new Map<string, string>();
-    const workspace = (name: string) => workspaces.get(name) ?? workspaces.set(name, new Map()).get(name) ?? new Map();
-    return {
-        workspaces,
-        names: async () => [...workspaces.keys()],
-        create: async name => {
-            if (workspaces.has(name)) return false;
-            workspace(name);
-            return true;
-        },
-        files: async name => (workspaces.has(name) ? [...workspace(name).keys()] : undefined),
-        read: async (name, path) => workspaces.get(name)?.get(path),
-        write: async (name, path, content) => {
-            workspace(name).set(path, content);
-        },
-        readyDigestOf: async name => marks.get(name),
-        markReady: async (name, digest) => {
-            marks.set(name, digest);
-        },
-        eraseReady: async name => {
-            marks.delete(name);
-        }
-    };
-}
+import { inMemoryStorage } from './in-memory-storage.ts';
 
 describe('agent name', () => {
     it('makes a name written in plain words readable', () => {

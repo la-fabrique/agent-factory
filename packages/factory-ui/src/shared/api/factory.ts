@@ -39,6 +39,11 @@ export async function declareAgentReady(name: string): Promise<void> {
     await readJson(`/api/agents/${encodeURIComponent(name)}/ready`, { method: 'POST' });
 }
 
+/** Final: the workspace goes, and a published agent leaves the platform and the chat. */
+export async function deleteAgent(name: string): Promise<void> {
+    await readJson(`/api/agents/${encodeURIComponent(name)}`, { method: 'DELETE' });
+}
+
 /** The files the assistant wrote in the agent's workspace, paths relative to it. */
 export async function listWorkspaceFiles(agent: string): Promise<string[]> {
     return (await readJson<{ files: string[] }>(`/api/agents/${encodeURIComponent(agent)}/files`)).files;

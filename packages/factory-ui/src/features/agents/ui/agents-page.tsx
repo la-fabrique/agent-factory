@@ -5,9 +5,11 @@ import { Button } from 'core-ui/primitives/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'core-ui/primitives/table';
 import { type Tone, ToneBadge } from 'core-ui/ToneBadge';
 import { CircleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Agent, AgentState } from '../../../shared/api/factory.ts';
 import { useAgents } from '../model/use-agents.ts';
+import { DeleteAgentDialog } from './delete-agent-dialog.tsx';
 
 const workspaceLinkOf = (name: string) => `/agents/${encodeURIComponent(name)}`;
 
@@ -15,15 +17,16 @@ const TONES: Record<AgentState, Tone> = { 'in-progress': 'neutral', draft: 'neut
 
 export function AgentsPage() {
     const { t } = useTranslation();
-    const { list, refusal, declareReady } = useAgents();
+    const { list, refusal, declareReady, remove } = useAgents();
+    const [toDelete, setToDelete] = useState<Agent>();
     return (
         <div className="h-full space-y-4 overflow-y-auto p-1">
             <PageHeading title={t('agents.title')} lead={t('agents.lead')} />
             {refusal && (
                 <ErrorAlert>
                     <CircleAlert />
-                    <AlertTitle>{t('agents.declareReadyFailed')}</AlertTitle>
-                    <AlertDescription>{refusal}</AlertDescription>
+                    <AlertTitle>{t(refusal.action === 'delete' ? 'agents.deletion.failed' : 'agents.declareReadyFailed')}</AlertTitle>
+                    <AlertDescription>{refusal.reason}</AlertDescription>
                 </ErrorAlert>
             )}
             {list.status === 'loading' && <Loading>{t('session.loading')}</Loading>}
@@ -34,12 +37,24 @@ export function AgentsPage() {
                     <AlertDescription>{list.reason}</AlertDescription>
                 </ErrorAlert>
             )}
-            {list.status === 'listed' && <AgentsTable agents={list.agents} onDeclareReady={name => void declareReady(name)} />}
+            {list.status === 'listed' && (
+                <AgentsTable agents={list.agents} onDeclareReady={name => void declareReady(name)} onDelete={agent => setToDelete(agent)} />
+            )}
+            <DeleteAgentDialog
+                agent={toDelete}
+                onCancel={() => setToDelete(undefined)}
+                onConfirm={name => {
+                    setToDelete(undefined);
+                    void remove(name);
+                }}
+            />
         </div>
     );
 }
 
-function AgentsTable({ agents, onDeclareReady }: { agents: Agent[]; onDeclareReady: (name: string) => void }) {
+type AgentsTableProps = { agents: Agent[]; onDeclareReady: (name: string) => void; onDelete: (agent: Agent) => void };
+
+function AgentsTable({ agents, onDeclareReady, onDelete }: AgentsTableProps) {
     const { t } = useTranslation();
     if (agents.length === 0) return <p className="text-muted-foreground">{t('agents.none')}</p>;
     return (
@@ -78,6 +93,15 @@ function AgentsTable({ agents, onDeclareReady }: { agents: Agent[]; onDeclareRea
                                     {t('agents.declareReady')}
                                 </Button>
                             )}
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                type="button"
+                                onClick={() => onDelete(agent)}
+                                aria-label={t('agents.deleteOf', { name: agent.name })}
+                            >
+                                {t('agents.delete')}
+                            </Button>
                         </TableCell>
                     </TableRow>
                 ))}

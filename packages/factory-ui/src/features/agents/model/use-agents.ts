@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { type Agent, declareAgentReady, listAgents } from '../../../shared/api/factory.ts';
+import { type Agent, declareAgentReady, deleteAgent, listAgents } from '../../../shared/api/factory.ts';
+
+/** What Paul asked that the factory did not do, and why. */
+export type Refusal = { action: 'declareReady' | 'delete'; reason: string };
 
 export type AgentsList = { status: 'loading' } | { status: 'listed'; agents: Agent[] } | { status: 'unavailable'; reason: string };
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** The agents and their state, read again once Paul declares one ready: the state shown is always the factory's. */
+/** The agents and their state, read again once Paul declares one ready or deletes one: the list shown is always the factory's. */
 export function useAgents() {
     const [list, setList] = useState<AgentsList>({ status: 'loading' });
-    const [refusal, setRefusal] = useState<string>();
+    const [refusal, setRefusal] = useState<Refusal>();
 
     const read = useCallback(async () => {
         try {
@@ -22,18 +25,21 @@ export function useAgents() {
         void read();
     }, [read]);
 
-    const declareReady = useCallback(
-        async (name: string) => {
+    const act = useCallback(
+        async (action: Refusal['action'], request: () => Promise<void>) => {
             setRefusal(undefined);
             try {
-                await declareAgentReady(name);
+                await request();
             } catch (e) {
-                setRefusal(messageOf(e));
+                setRefusal({ action, reason: messageOf(e) });
             }
             await read();
         },
         [read]
     );
 
-    return { list, refusal, declareReady };
+    const declareReady = useCallback((name: string) => act('declareReady', () => declareAgentReady(name)), [act]);
+    const remove = useCallback((name: string) => act('delete', () => deleteAgent(name)), [act]);
+
+    return { list, refusal, declareReady, remove };
 }

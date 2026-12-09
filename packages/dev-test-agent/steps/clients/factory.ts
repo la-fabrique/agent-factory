@@ -55,6 +55,17 @@ export async function declareAgentReadyInFactory(name: string): Promise<string |
     throw new Error(`declare ready: HTTP ${response.status} ${await response.text()}`);
 }
 
+// What the factory's "Delete" button sends once Paul confirms: undefined once deleted, otherwise the reason the factory
+// gives, a refusal or a registry that does not respond.
+export async function deleteAgentInFactory(factory: Factory, name: string): Promise<string | undefined> {
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/agents/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    if (response.status === 200) return undefined;
+    const body = (await response.json()) as { reason?: string; error?: string };
+    if (response.status === 409 && body.reason !== undefined) return body.reason;
+    if (response.status === 503 && body.error !== undefined) return body.error;
+    throw new Error(`delete agent: HTTP ${response.status} ${JSON.stringify(body)}`);
+}
+
 // The tool the assistant calls once Paul agrees to ask for a missing tool, called directly.
 export async function requestTool(name: string, agent: string, description: string): Promise<void> {
     const reply = replyOf(await callTool(factoryApiUrl, 'request_tool', { name, agent, description }));

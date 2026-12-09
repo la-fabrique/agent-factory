@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { createAgentsHandler } from '../src/api/rest/index.ts';
 import type { PublishedAgents, RequestedTools, Workspaces } from '../src/modules/agents/index.ts';
-import { AgentReadiness, DeclareAgentReady, ListAgents } from '../src/modules/agents/index.ts';
+import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents } from '../src/modules/agents/index.ts';
 import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
 
 // Volume en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
@@ -82,7 +82,12 @@ describe('états des agents', () => {
 // The factory's agents page, read through its HTTP route.
 async function readAgentsPage(chatUrl: string | undefined): Promise<unknown> {
     const { list, declare } = factory({ workspaces: { 'conges-paie': 'a' }, published: ['support-rh'] });
-    const handler = createAgentsHandler({ listAgents: list, declareAgentReady: declare }, { chatUrl });
+    const deleteAgent = new DeleteAgent({
+        platform: { ownerOf: async () => undefined, withdraw: async () => undefined },
+        requestedTools: { forget: async () => undefined },
+        workspaces: { delete: async () => undefined }
+    });
+    const handler = createAgentsHandler({ listAgents: list, declareAgentReady: declare, deleteAgent }, { chatUrl });
     const server = createServer((request, response) => void handler(request, response));
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     try {

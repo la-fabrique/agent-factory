@@ -144,12 +144,27 @@ export class Stack {
             if (metadata?.annotations?.['la-fabrique.github.io/published-by'] !== 'factory' || metadata.name === undefined) continue;
             await this.request.delete(`${agentRegistryUrl}/v0/deployments/${metadata.name}`);
             // A deleted deployment answers 404 at once but keeps its name until the registry purges it.
-            await expect.poll(async () => this.isDeploymentListed(metadata.name ?? ''), { timeout: 60_000 }).toBe(false);
+            await expect.poll(async () => this.isDeployed(metadata.name ?? ''), { timeout: 60_000 }).toBe(false);
             await this.request.delete(`${agentRegistryUrl}/v0/agents/${metadata.name}/latest`);
         }
     }
 
-    private async isDeploymentListed(name: string): Promise<boolean> {
+    /** The agents the chat offers: those the registry runs, ready. */
+    async offeredAgents(): Promise<string[]> {
+        const response = await this.request.get(`${agentRegistryUrl}/v0/deployments`);
+        expect(response.status(), await response.text()).toBe(200);
+        const { items = [] } = (await response.json()) as {
+            items?: { spec?: { targetRef?: { kind?: string; name?: string } }; status?: { conditions?: { type?: string; status?: string }[] } }[];
+        };
+        return items.flatMap(({ spec, status }) =>
+            spec?.targetRef?.kind === 'Agent' && spec.targetRef.name !== undefined && status?.conditions?.some(c => c.type === 'Ready' && c.status === 'True')
+                ? [spec.targetRef.name]
+                : []
+        );
+    }
+
+    /** Whether the registry still has a deployment of the agent, one it is removing included. */
+    async isDeployed(name: string): Promise<boolean> {
         const response = await this.request.get(`${agentRegistryUrl}/v0/deployments?includeTerminating=true`);
         const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string } }[] };
         return items.some(({ metadata }) => metadata?.name === name);

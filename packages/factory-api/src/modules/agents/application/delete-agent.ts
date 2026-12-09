@@ -1,0 +1,27 @@
+import { invalidNameReason } from './agent-readiness.ts';
+import type { PlatformAgents, RequestedToolNeeds, WorkspaceRemoval } from './ports.ts';
+
+export type AgentDeletion = { status: 'deleted'; name: string } | { status: 'refused'; reason: string };
+
+type Dependencies = { platform: PlatformAgents; requestedTools: RequestedToolNeeds; workspaces: WorkspaceRemoval };
+
+// Everything is read before anything changes, so a registry that does not respond leaves the agent as it was. Each step
+// can run again: deleting again finishes a deletion cut short.
+export class DeleteAgent {
+    private readonly deps: Dependencies;
+
+    constructor(deps: Dependencies) {
+        this.deps = deps;
+    }
+
+    async execute(name: string): Promise<AgentDeletion> {
+        const invalid = invalidNameReason(name);
+        if (invalid !== undefined) return { status: 'refused', reason: invalid };
+        const owner = await this.deps.platform.ownerOf(name);
+        if (owner === 'other') return { status: 'refused', reason: `l'agent « ${name} » n'a pas été publié par la factory : elle ne le supprime pas` };
+        if (owner === 'factory') await this.deps.platform.withdraw(name);
+        await this.deps.requestedTools.forget(name);
+        await this.deps.workspaces.delete(name);
+        return { status: 'deleted', name };
+    }
+}

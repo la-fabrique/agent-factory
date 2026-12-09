@@ -64,6 +64,12 @@ export function requestedFor(
     return existing.neededBy.includes(request.agent) ? existing : { ...existing, neededBy: [...existing.neededBy, request.agent] };
 }
 
+/** The tool no longer needed by a deleted agent: it stays requested, even when no agent needs it any more. */
+export const withoutAgent = (tool: RequestedTool, agent: string): RequestedTool => ({
+    ...tool,
+    neededBy: tool.neededBy.filter(needing => needing !== agent)
+});
+
 /** The tools the agent waits for, and among them those refused, which block it. */
 export function awaitedBy(agent: string, tools: RequestedTool[]): { waitsFor: string[]; blockedBy: string[] } {
     const awaited = tools.filter(tool => tool.state !== 'validated' && tool.neededBy.includes(agent));

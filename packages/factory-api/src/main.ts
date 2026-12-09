@@ -1,7 +1,7 @@
 import { createHttpServer } from './api/http/index.ts';
 import { createAssistantToolsHandler } from './api/mcp/index.ts';
 import { createAgentsHandler, createMcpServersHandler, createSettingsHandler, createToolRequestsHandler, createWorkspaceHandler } from './api/rest/index.ts';
-import { AgentReadiness, DeclareAgentReady, ListAgents } from './modules/agents/index.ts';
+import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents } from './modules/agents/index.ts';
 import { RegistryMcpServers } from './modules/catalog/adapters/registry-mcp-servers.ts';
 import { ListValidatedMcpServers } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
@@ -10,7 +10,7 @@ import { SubmitAgentDefinition } from './modules/definitions/index.ts';
 import { RegistryAgentDeployments } from './modules/publication/adapters/registry-agent-deployments.ts';
 import { PublishAgent } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
-import { FollowToolRequests, RequestTool } from './modules/tool-requests/index.ts';
+import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
 import { AgentWorkspaces, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
 
@@ -41,6 +41,7 @@ const workspaces = new AgentWorkspaces(storage);
 const readiness = new AgentReadiness(workspaces);
 const toolRegistry = new RegistryToolRequests(agentRegistryUrl);
 const followToolRequests = new FollowToolRequests(toolRegistry);
+const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
 const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools });
 const agentRegistry = new RegistryAgentDeployments({
@@ -85,7 +86,18 @@ const server = createHttpServer([
         },
         { factoryUiUrl }
     ),
-    createAgentsHandler({ listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools }), declareAgentReady }, { chatUrl }),
+    createAgentsHandler(
+        {
+            listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools }),
+            declareAgentReady,
+            deleteAgent: new DeleteAgent({
+                platform: agentRegistry,
+                requestedTools: { forget: agent => forgetDeletedAgent.execute(agent) },
+                workspaces
+            })
+        },
+        { chatUrl }
+    ),
     createWorkspaceHandler(new ReadWorkspace(storage)),
     createMcpServersHandler(listValidatedMcpServers),
     createToolRequestsHandler(followToolRequests),

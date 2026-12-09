@@ -1,6 +1,6 @@
 ---
 name: Delete an agent
-status: todo
+status: done
 milestone: F5
 priority: 10
 adr: [5, 6, 8, 10]
@@ -31,6 +31,7 @@ matter, and a published agent he deleted is no longer offered in the chat.
 - A deletion that fails leaves the agent as it was
 - A requested tool stays when the agent that needed it is deleted
 - The name of a deleted agent can be given again
+- The assistant cannot write in a deleted agent
 
 ## Decisions
 
@@ -38,8 +39,6 @@ matter, and a published agent he deleted is no longer offered in the chat.
   agent, its place in the chat.
 - Deleting removes the workspace, the agent's state and, for a published agent, its deployment, its declaration in the
   agent registry and its token.
+- The assistant tells Paul when the agent he is building was deleted, rather than starting it again behind his back:
+  starting it again is a new start, under a name Paul agrees to.
 
-## Open questions
-
-- Paul deletes an agent while the assistant is still building it in an open conversation: when the assistant writes
-  again under that name, does it start the agent anew or is it told the agent was deleted?

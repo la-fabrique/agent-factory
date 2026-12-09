@@ -25,13 +25,13 @@
           {
             "id": "factoryApi",
             "name": "Factory API",
-            "description": "Checks the definitions, gives the agents' states and has the agents published",
+            "description": "Checks the definitions, gives the agents' states, has the agents published and deletes them",
             "technology": "TypeScript",
             "components": [
               {
                 "id": "restApi",
                 "name": "Factory REST API",
-                "description": "Exposes the agents' states, readiness, the validated MCP servers and the factory settings to the factory UI",
+                "description": "Exposes the agents' states, readiness and deletion, the validated MCP servers and the factory settings to the factory UI",
                 "technology": "HTTP/JSON",
                 "properties": [
                   {
@@ -115,7 +115,7 @@
               {
                 "id": "agentStates",
                 "name": "Agent states",
-                "description": "Gives each agent's state: in progress, draft, ready or published",
+                "description": "Gives each agent's state (in progress, draft, ready or published) and deletes an agent",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -176,13 +176,13 @@
       {
         "from": "factoryUi",
         "to": "restApi",
-        "description": "Reads agents and tools, declares ready, updates requests via",
+        "description": "Reads, declares ready, deletes agents, updates requests via",
         "technology": "HTTP/JSON"
       },
       {
         "from": "restApi",
         "to": "agentStates",
-        "description": "Lists the agents and has an agent declared ready by"
+        "description": "Lists the agents, has one declared ready or deleted by"
       },
       {
         "from": "restApi",
@@ -228,7 +228,7 @@
       {
         "from": "agentPublication",
         "to": "registryApi",
-        "description": "Applies the agent, its MCP servers and deployment to, and lists the deployed agents from",
+        "description": "Applies the agent, its MCP servers and deployment to, lists and deletes the deployed agents from",
         "technology": "HTTP/JSON, agentregistry API"
       },
       {
@@ -259,12 +259,12 @@
       {
         "from": "agentStates",
         "to": "agentWorkspaces",
-        "description": "Reads the workspaces and keeps the ready marks with"
+        "description": "Reads and deletes the workspaces, keeps the ready marks with"
       },
       {
         "from": "agentStates",
         "to": "agentPublication",
-        "description": "Reads the published agents from"
+        "description": "Reads and withdraws the published agents with"
       },
       {
         "from": "mcpToolsServer",
@@ -295,7 +295,7 @@
       {
         "from": "agentStates",
         "to": "toolRequests",
-        "description": "Reads the tools each agent waits for from"
+        "description": "Reads the tools each agent waits for, and forgets a deleted agent, with"
       },
       {
         "from": "toolRequests",

@@ -35,6 +35,8 @@ export class ScenarioWorld extends World {
     proposedName: string | undefined;
     /** Why the factory refused to declare the agent ready. */
     readyRefusal: string | undefined;
+    /** Why the factory did not delete the agent. */
+    deletionRefusal: string | undefined;
     /** The requested tool Paul opened in the factory. */
     openedTool: OpenedTool | undefined;
 

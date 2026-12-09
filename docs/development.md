@@ -18,7 +18,7 @@ a container. Scope: `design/vision.md`.
 | `factory-api` | API for conversations and for reading the factory (agents and their state, validated MCP servers, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run |
 | `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant`, and its opening message makes it speak first in each new chat conversation |
 | `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent registry, one container per agent; not built by Compose (`npm run produced-agent:build`) |
-| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", link to the chat) and MCP servers page with the requested tools (description, state); `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) and MCP servers page with the requested tools (description, state); `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
@@ -42,7 +42,7 @@ OpenBao and agent registry. They are in the `chat` Compose profile: `stack:up` s
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
 | `npm run landing:serve` | preview the public website on http://localhost:8090 |
-| `npm run factory-ui:e2e` | `@e2e` scenarios in a browser, fresh stack with the LLM mock |
+| `npm run factory-ui:e2e` | `@e2e` scenarios in a browser, fresh stack with the LLM mock; an epic's features must be listed in `features` of `packages/factory-ui/playwright.config.ts` (and in `paths` of `packages/dev-test-agent/cucumber.mjs` for `stack:verify`); each run replaces the browser evidence `playwright-report/epics.ndjson`, so `--grep` leaves the other scenarios without evidence |
 | `npm run ci:check` | dependencies and `npm run check`, without the stack (CI `check` job) |
 | `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job) |
 | `npm run spec:status` | progress of the epics (`design/status.md`) |
@@ -56,7 +56,7 @@ OpenBao and agent registry. They are in the `chat` Compose profile: `stack:up` s
 | Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; `.ready/<name>` keeps the fingerprint of the declared draft: a new draft puts it back to draft |
 | Published | the agent registry runs a Ready deployment of it, whether the factory published it or not |
 
-The factory relays through nginx `GET /api/agents`, `POST /api/agents/<name>/ready`, `GET /api/mcp-servers`,
+The factory relays through nginx `GET /api/agents`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/mcp-servers`,
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
 
@@ -79,6 +79,20 @@ waiting.
 
 The scenarios remove every labelled server, and every server annotated `la-fabrique.github.io/applied-by-scenario`
 (what "the company validates the MCP server" applies), before each scenario; the e2e reset removes the labelled ones.
+
+## Deleting an agent
+
+Paul deletes an agent in the factory (`DELETE /api/agents/<name>`), whatever its state. factory-api reads everything
+first, so a registry that does not respond refuses the deletion (503) and leaves the agent as it was; then:
+
+1. an agent the factory published is withdrawn: its deployment is deleted (the registry removes the container, its
+   token and its LLM key), and once the registry has purged the deployment, its Agent declaration is deleted;
+2. the agent is removed from the agents waiting for each requested tool; the request itself stays;
+3. the workspace and its ready mark are removed, and `.deleted/<name>` remembers the deletion.
+
+An agent the factory did not publish (`builder-assistant`) is refused (409). Deleting again finishes a deletion cut
+short. While `.deleted/<name>` exists, `write_workspace_file` and `submit_agent_definition` tell the assistant the
+agent was deleted rather than restarting it; `start_agent` under that name clears the mark.
 
 ## Agent workspace
 

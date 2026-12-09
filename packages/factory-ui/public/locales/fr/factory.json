@@ -43,7 +43,17 @@
         "openWorkspace": "Workspace",
         "openWorkspaceOf": "Ouvrir le workspace de l'agent « {{name}} »",
         "waitsFor": "Attend l'outil {{tools}}",
-        "blockedBy": "Bloqué : outil refusé {{tools}}"
+        "blockedBy": "Bloqué : outil refusé {{tools}}",
+        "delete": "Supprimer",
+        "deleteOf": "Supprimer l’agent « {{name}} »",
+        "deletion": {
+            "title": "Supprimer l’agent « {{name}} » ?",
+            "whatGoes": "Son espace de travail et les fichiers écrits par l’assistant disparaissent. Une suppression est définitive.",
+            "whatGoesPublished": "Son espace de travail et les fichiers écrits par l’assistant disparaissent, et il quitte la plateforme : plus personne ne le trouve dans le chat. Une suppression est définitive.",
+            "confirm": "Supprimer",
+            "cancel": "Annuler",
+            "failed": "L’agent n’a pas été supprimé :"
+        }
     },
     "workspace": {
         "title": "Workspace",

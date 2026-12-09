@@ -2,7 +2,7 @@
 export interface WorkspaceStorage {
     /** Names of the existing workspaces. */
     names(): Promise<string[]>;
-    /** Creates the workspace; false when it already exists, so two starts never share one. */
+    /** Creates the workspace; false when it already exists, so two starts never share one. A deleted name is free again. */
     create(name: string): Promise<boolean>;
     /** Every file of the workspace, by path relative to it; undefined when the workspace does not exist. */
     files(name: string): Promise<string[] | undefined>;
@@ -14,4 +14,8 @@ export interface WorkspaceStorage {
     markReady(name: string, digest: string): Promise<void>;
     /** Nothing to do when the agent was not ready. */
     eraseReady(name: string): Promise<void>;
+    /** Removes the workspace and its ready mark, and remembers that the agent was deleted; nothing to do without one. */
+    delete(name: string): Promise<void>;
+    /** Whether the agent was deleted since its name was last given. */
+    isDeleted(name: string): Promise<boolean>;
 }

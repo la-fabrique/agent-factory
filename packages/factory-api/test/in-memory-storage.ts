@@ -1,0 +1,37 @@
+import type { WorkspaceStorage } from '../src/modules/workspaces/index.ts';
+
+// In-memory storage: one map of files per workspace.
+export function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, Map<string, string>> } {
+    const workspaces = new Map<string, Map<string, string>>();
+    const marks = new Map<string, string>();
+    const deleted = new Set<string>();
+    const workspace = (name: string) => workspaces.get(name) ?? workspaces.set(name, new Map()).get(name) ?? new Map();
+    return {
+        workspaces,
+        names: async () => [...workspaces.keys()],
+        create: async name => {
+            if (workspaces.has(name)) return false;
+            workspace(name);
+            deleted.delete(name);
+            return true;
+        },
+        files: async name => (workspaces.has(name) ? [...workspace(name).keys()] : undefined),
+        read: async (name, path) => workspaces.get(name)?.get(path),
+        write: async (name, path, content) => {
+            workspace(name).set(path, content);
+        },
+        readyDigestOf: async name => marks.get(name),
+        markReady: async (name, digest) => {
+            marks.set(name, digest);
+        },
+        eraseReady: async name => {
+            marks.delete(name);
+        },
+        delete: async name => {
+            deleted.add(name);
+            marks.delete(name);
+            workspaces.delete(name);
+        },
+        isDeleted: async name => deleted.has(name)
+    };
+}

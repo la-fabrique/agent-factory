@@ -6,6 +6,8 @@ import { workspaceDir } from '../domain/agent-name.ts';
 // Outside every agent's own folder, the only part of the volume a published agent mounts: an agent never sees the
 // marks. No agent name starts with a dot.
 const READY_DIR = '.ready';
+// Kept outside the workspaces too, so that a name deleted then given again starts from an empty workspace.
+const DELETED_DIR = '.deleted';
 
 // Names and paths are checked before they get here: they cannot leave the volume.
 export class VolumeWorkspaces implements WorkspaceStorage {
@@ -24,6 +26,7 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         await mkdir(this.dir, { recursive: true });
         try {
             await mkdir(this.workspace(name));
+            await rm(this.deletedMark(name), { force: true });
             return true;
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
@@ -59,6 +62,22 @@ export class VolumeWorkspaces implements WorkspaceStorage {
 
     async eraseReady(name: string): Promise<void> {
         await rm(join(this.dir, READY_DIR, name), { force: true });
+    }
+
+    // The mark comes first: an assistant writing meanwhile is told the agent was deleted, not that it was never started.
+    async delete(name: string): Promise<void> {
+        await mkdir(join(this.dir, DELETED_DIR), { recursive: true });
+        await writeFile(this.deletedMark(name), '', 'utf8');
+        await this.eraseReady(name);
+        await rm(this.workspace(name), { recursive: true, force: true });
+    }
+
+    async isDeleted(name: string): Promise<boolean> {
+        return (await stat(this.deletedMark(name)).catch(() => undefined)) !== undefined;
+    }
+
+    private deletedMark(name: string): string {
+        return join(this.dir, DELETED_DIR, name);
     }
 
     private workspace(name: string): string {
