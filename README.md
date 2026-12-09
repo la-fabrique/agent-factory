@@ -10,7 +10,7 @@ Business experts create AI agents by chatting with an assistant. IT keeps contro
 Everything runs on your own infrastructure, with the LLM you choose.
 
 [![GitHub stars](https://img.shields.io/github/stars/la-fabrique/agent-factory?style=for-the-badge&logo=github&color=f5c36e)](https://github.com/la-fabrique/agent-factory/stargazers)
-[![Status: early stage](https://img.shields.io/badge/status-early%20stage-3c9b96?style=for-the-badge)](#roadmap)
+[![Status: under construction](https://img.shields.io/badge/status-%F0%9F%9A%A7%20under%20construction-e8590c?style=for-the-badge)](#roadmap)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2d3c4b?style=for-the-badge)](LICENSE)
 [![Website](https://img.shields.io/badge/website-agent--factory-f5c36e?style=for-the-badge)](https://la-fabrique.github.io/agent-factory/)
 [![Built on Docker Agent](https://img.shields.io/badge/built%20on-Docker%20Agent-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/docker/docker-agent)
@@ -20,8 +20,8 @@ Everything runs on your own infrastructure, with the LLM you choose.
 
 </div>
 
-> [!WARNING]
-> **Early stage.** Agent Factory is a working prototype, not a product you can run in production
+> [!CAUTION]
+> 🚧 **Under construction.** Agent Factory is a working prototype, not a product you can run in production
 > yet. APIs, formats and screens will change. We are looking for **design partners** who share the vision: see
 > [below](#become-a-design-partner).
 
