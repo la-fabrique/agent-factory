@@ -20,7 +20,11 @@ const PAGES: Record<string, unknown> = {
                 description: 'Les accords RH',
                 remote: { type: 'streamable-http', url: 'http://rh-documents.internal/mcp' }
             }),
-            mcpServer('legacy', { remote: { type: 'sse', url: 'http://legacy.internal/sse' } })
+            mcpServer('legacy', { remote: { type: 'sse', url: 'http://legacy.internal/sse' } }),
+            {
+                ...mcpServer('donnees-paie', { remote: { type: 'streamable-http', url: 'http://donnees-paie.internal/mcp' } }),
+                metadata: { name: 'donnees-paie', labels: { 'la-fabrique.github.io/tool-state': 'being-built' } }
+            }
         ],
         nextCursor: 'p2'
     },
@@ -47,7 +51,7 @@ describe('catalogue des serveurs MCP validés lu dans le registre d’agents', (
     });
     after(() => registry.close());
 
-    it('rend sur toutes les pages chaque serveur distant en HTTP streamable, avec son titre et sa description', async () => {
+    it('rend sur toutes les pages chaque serveur distant en HTTP streamable, avec son titre et sa description, sauf un outil encore demandé', async () => {
         status = 200;
         assert.deepEqual(await new RegistryMcpServers(apiUrl).list(), [
             { name: 'rh-documents', title: 'Documents RH', description: 'Les accords RH', url: 'http://rh-documents.internal/mcp' },

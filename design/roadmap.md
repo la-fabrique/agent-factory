@@ -67,6 +67,20 @@ Epics:
 
 - Check each step of the build
 
+### B3. Paul requests the tool his agent is missing
+
+Demo: Paul wants the HR support agent to give the leave balance from the payroll; no validated MCP server does it.
+The assistant writes with him the request for the "donnees-paie" tool and sends it to the factory, where it appears
+"Requested", needed by "support-rh".
+
+Requires: F6.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Request a missing tool
+
 ## Factory
 
 ### F1. The factory keeps Paul's agent until he declares it ready
@@ -135,6 +149,22 @@ Hypotheses to resolve: none.
 Epics:
 
 - Delete an agent
+
+### F6. Paul's agent waits for the tool he requested
+
+Demo: in the factory, the "donnees-paie" tool is listed "Requested" next to the validated MCP servers, and the HR
+support agent shows it waits for it and cannot be declared ready. Someone marks the tool "Being built", then
+"Refused": the agent shows it is blocked. Requested again, then validated by the company, the tool no longer holds
+the agent, which Paul declares ready.
+
+Requires: nothing.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Follow the tool requests
+- Wait for a requested tool
 
 ## Journeys
 

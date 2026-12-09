@@ -65,6 +65,18 @@
                 ]
               },
               {
+                "id": "toolRequests",
+                "name": "Tool requests",
+                "description": "Records the tools agents wait for, with their state, in the agent registry",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/tool-requests"
+                  }
+                ]
+              },
+              {
                 "id": "definitionCheck",
                 "name": "Definition check",
                 "description": "Rejects a definition outside the catalog or refused by Docker Agent, otherwise saves it",
@@ -164,7 +176,7 @@
       {
         "from": "factoryUi",
         "to": "restApi",
-        "description": "Reads agents, workspaces, MCP servers and declares ready via",
+        "description": "Reads agents and tools, declares ready, updates requests via",
         "technology": "HTTP/JSON"
       },
       {
@@ -269,6 +281,37 @@
         "to": "workspaceVolume",
         "description": "Stores the workspaces in",
         "technology": "Files"
+      },
+      {
+        "from": "mcpToolsServer",
+        "to": "toolRequests",
+        "description": "Records the assistant's tool requests with"
+      },
+      {
+        "from": "restApi",
+        "to": "toolRequests",
+        "description": "Lists and updates the tool requests with"
+      },
+      {
+        "from": "agentStates",
+        "to": "toolRequests",
+        "description": "Reads the tools each agent waits for from"
+      },
+      {
+        "from": "toolRequests",
+        "to": "registryApi",
+        "description": "Applies and reads the requested MCPServer resources",
+        "technology": "HTTP/JSON, agentregistry API"
+      },
+      {
+        "from": "toolRequests",
+        "to": "agentWorkspaces",
+        "description": "Erases the ready mark of the waiting agent with"
+      },
+      {
+        "from": "validatedMcpCatalog",
+        "to": "toolRequests",
+        "description": "Leaves out the tools still requested, as told by"
       }
     ]
   },

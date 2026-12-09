@@ -32,4 +32,8 @@ export class AgentWorkspaces {
         if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
         await this.storage.markReady(name, digest);
     }
+
+    async eraseReady(name: string): Promise<void> {
+        if (isValidAgentName(name)) await this.storage.eraseReady(name);
+    }
 }

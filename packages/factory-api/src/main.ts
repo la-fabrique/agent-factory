@@ -1,6 +1,6 @@
 import { createHttpServer } from './api/http/index.ts';
 import { createAssistantToolsHandler } from './api/mcp/index.ts';
-import { createAgentsHandler, createMcpServersHandler, createSettingsHandler, createWorkspaceHandler } from './api/rest/index.ts';
+import { createAgentsHandler, createMcpServersHandler, createSettingsHandler, createToolRequestsHandler, createWorkspaceHandler } from './api/rest/index.ts';
 import { AgentReadiness, DeclareAgentReady, ListAgents } from './modules/agents/index.ts';
 import { RegistryMcpServers } from './modules/catalog/adapters/registry-mcp-servers.ts';
 import { ListValidatedMcpServers } from './modules/catalog/index.ts';
@@ -9,8 +9,10 @@ import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-defini
 import { SubmitAgentDefinition } from './modules/definitions/index.ts';
 import { RegistryAgentDeployments } from './modules/publication/adapters/registry-agent-deployments.ts';
 import { PublishAgent } from './modules/publication/index.ts';
+import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
+import { FollowToolRequests, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
-import { AgentWorkspaces, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
+import { AgentWorkspaces, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
 
 const env = process.env;
 // No default for an address, a path or a token: a forgotten variable stops the start instead of pointing elsewhere.
@@ -37,7 +39,10 @@ const listValidatedMcpServers = new ListValidatedMcpServers(catalog);
 const storage = new VolumeWorkspaces(definitionsDir);
 const workspaces = new AgentWorkspaces(storage);
 const readiness = new AgentReadiness(workspaces);
-const declareAgentReady = new DeclareAgentReady(workspaces);
+const toolRegistry = new RegistryToolRequests(agentRegistryUrl);
+const followToolRequests = new FollowToolRequests(toolRegistry);
+const requestedTools = { list: () => followToolRequests.list() };
+const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools });
 const agentRegistry = new RegistryAgentDeployments({
     apiUrl: agentRegistryUrl,
     image: required('PUBLISHED_AGENT_IMAGE'),
@@ -74,13 +79,15 @@ const server = createHttpServer([
                 llmBaseUrl: required('LLM_BASE_URL')
             }),
             startAgent: new StartAgent(storage),
-            writeWorkspaceFile: new WriteWorkspaceFile(storage)
+            writeWorkspaceFile: new WriteWorkspaceFile(storage),
+            requestTool: new RequestTool({ registry: toolRegistry, readyMarks: { erase: name => workspaces.eraseReady(name) }, isValidAgentName })
         },
         { factoryUiUrl }
     ),
-    createAgentsHandler({ listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry }), declareAgentReady }, { chatUrl }),
+    createAgentsHandler({ listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools }), declareAgentReady }, { chatUrl }),
     createWorkspaceHandler(new ReadWorkspace(storage)),
     createMcpServersHandler(listValidatedMcpServers),
+    createToolRequestsHandler(followToolRequests),
     createSettingsHandler({ chatUrl })
 ]);
 

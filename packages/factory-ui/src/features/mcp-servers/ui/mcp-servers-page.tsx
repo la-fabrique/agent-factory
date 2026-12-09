@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'c
 import { CircleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { McpServer } from '../../../shared/api/factory.ts';
+import { ToolRequests } from '../../tool-requests/index.ts';
 import { useMcpServers } from '../model/use-mcp-servers.ts';
 
 export function McpServersPage() {
@@ -22,6 +23,7 @@ export function McpServersPage() {
                 </ErrorAlert>
             )}
             {list.status === 'listed' && <McpServersTable servers={list.servers} />}
+            <ToolRequests />
         </div>
     );
 }

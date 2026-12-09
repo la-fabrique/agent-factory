@@ -15,10 +15,10 @@ a container. Scope: `design/vision.md`.
 
 | Package | Role |
 |---|---|
-| `factory-api` | API for conversations and for reading the factory (agents and their state, validated MCP servers, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, publication), Docker Agent dry-run |
-| `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant` |
+| `factory-api` | API for conversations and for reading the factory (agents and their state, validated MCP servers, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run |
+| `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant`, and its opening message makes it speak first in each new chat conversation |
 | `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent registry, one container per agent; not built by Compose (`npm run produced-agent:build`) |
-| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, "Declare ready", link to the chat) and MCP servers page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", link to the chat) and MCP servers page with the requested tools (description, state); `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
@@ -26,7 +26,10 @@ a container. Scope: `design/vision.md`.
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, withdraws the published agents and empties the definitions volume |
 
 The chat where people talk with the agents is [Agent Chat](https://github.com/la-fabrique/agent-chat), outside this
-repository: it reads the agents and their AG-UI address from the agent registry.
+repository: it reads the agents and their AG-UI address from the agent registry. `compose.dev.yml` runs its published
+images (`chat-api`, `chat-ui`, pinned release) on http://localhost:5175, wired to the development Keycloak, PostgreSQL,
+OpenBao and agent registry. They are in the `chat` Compose profile: `stack:up` starts them, the scenario runs do not
+(`dev-test-agent` stands in for the chat). To read their logs: `docker compose --profile chat logs chat-api`.
 
 ## Commands
 
@@ -54,8 +57,25 @@ repository: it reads the agents and their AG-UI address from the agent registry.
 | Published | the agent registry runs a Ready deployment of it, whether the factory published it or not |
 
 The factory relays through nginx `GET /api/agents`, `POST /api/agents/<name>/ready`, `GET /api/mcp-servers`,
-`GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
+`GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
+
+## Requested tools
+
+When no validated MCP server provides what an agent needs, the assistant requests the tool with the MCP tool
+`request_tool {name, title?, description, agent}`. The request is an `MCPServer` of the agent registry without URL
+(`spec.source: {}`), labelled `la-fabrique.github.io/tool-state` (`requested`, `being-built`, `refused`) and annotated
+`la-fabrique.github.io/needed-by` (the agents waiting for it, comma-separated). The catalog of validated servers leaves
+out every labelled server.
+
+| Change | Who | Effect |
+|---|---|---|
+| request | the assistant | the agent waits for the tool; its ready mark is erased and it cannot be declared ready until the tool is validated |
+| `requested` → `being-built` → `refused` → `requested` | anyone, in the factory (`PATCH /api/tool-requests/<name>`) | a refused tool blocks the agents waiting for it |
+| validation | the company, by applying the server with its streamable HTTP URL and without the label | the agents stop waiting; Paul declares them ready again |
+
+The scenarios remove every labelled server, and every server annotated `la-fabrique.github.io/applied-by-scenario`
+(what "the company validates the MCP server" applies), before each scenario; the e2e reset removes the labelled ones.
 
 ## Agent workspace
 

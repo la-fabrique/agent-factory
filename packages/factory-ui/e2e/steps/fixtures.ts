@@ -12,6 +12,7 @@ export const chatUrl = process.env.CHAT_URL ?? 'http://localhost:5175';
 
 export class Paul {
     readonly page: Page;
+    private signedIn = false;
 
     constructor(page: Page) {
         this.page = page;
@@ -19,12 +20,19 @@ export class Paul {
 
     // Each scenario has its own browser context, hence its own Keycloak session: Paul signs in every time.
     async signsIn(path: string): Promise<void> {
+        this.signedIn = true;
         await this.page.goto(path);
         await this.page.waitForURL(/\/realms\/agents\/protocol\/openid-connect\/auth/);
         await this.page.locator('#username').fill('paul');
         await this.page.locator('#password').fill('paul');
         await this.page.locator('#kc-login').click();
         await expect(this.page.getByTestId('current-user')).toContainText('Paul');
+    }
+
+    /** The page, signing in first only when the scenario has not yet. */
+    async opens(path: string): Promise<void> {
+        if (this.signedIn) await this.page.goto(path);
+        else await this.signsIn(path);
     }
 
     agent(name: string) {
@@ -37,6 +45,10 @@ export class Paul {
 
     workspaceFile(path: string) {
         return this.page.locator(`[data-file="${path}"]`);
+    }
+
+    toolRequest(name: string) {
+        return this.page.locator(`[data-tool-request="${name}"]`);
     }
 
     mcpServerNames() {
@@ -85,17 +97,42 @@ export class Stack {
         expect(content.status, JSON.stringify(content)).toBe('ready');
     }
 
+    // The tool the assistant calls once Paul agrees to ask for a missing tool, called directly.
+    async requestTool(name: string, agent: string): Promise<void> {
+        const content = (await this.callAssistantTool('request_tool', { name, agent, description: `Ce dont l'agent ${agent} a besoin` })) as {
+            status?: string;
+        };
+        expect(content.status, JSON.stringify(content)).toBe('requested');
+    }
+
+    async changeToolRequestState(name: string, state: string): Promise<void> {
+        const response = await this.request.patch(`${factoryApiUrl}/api/tool-requests/${name}`, { data: { state } });
+        expect(response.status(), await response.text()).toBe(200);
+    }
+
     async publishAgent(name: string): Promise<void> {
         const content = (await this.callAssistantTool('publish_agent', { name })) as { status?: string };
         expect(content.status, JSON.stringify(content)).toBe('published');
     }
 
-    /** No draft nor ready agent, and the registry's own agents only, whatever the previous scenario left. */
+    /** No draft nor ready agent, no requested tool, and the registry's own agents only, whatever the previous scenario left. */
     async reset(): Promise<void> {
         if (definitionsDir === undefined) throw new Error('DEFINITIONS_DIR missing: the definitions volume must be mounted to reset the factory');
         const entries = await readdir(definitionsDir);
         await Promise.all(entries.map(entry => rm(join(definitionsDir, entry), { recursive: true, force: true })));
         await this.withdrawPublishedAgents();
+        await this.removeToolRequests();
+    }
+
+    // The tools requested by the factory, and only those: the company's validated MCP servers stay.
+    private async removeToolRequests(): Promise<void> {
+        const response = await this.request.get(`${agentRegistryUrl}/v0/mcpservers?latestOnly=true`);
+        expect(response.status(), await response.text()).toBe(200);
+        const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string; labels?: Record<string, string> } }[] };
+        for (const { metadata } of items) {
+            if (metadata?.labels?.['la-fabrique.github.io/tool-state'] === undefined || metadata.name === undefined) continue;
+            await this.request.delete(`${agentRegistryUrl}/v0/mcpservers/${metadata.name}/latest`);
+        }
     }
 
     // The agents the factory published, and only those: the registry's own agents stay.

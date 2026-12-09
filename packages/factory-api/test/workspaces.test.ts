@@ -26,6 +26,9 @@ function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, Map<str
         readyDigestOf: async name => marks.get(name),
         markReady: async (name, digest) => {
             marks.set(name, digest);
+        },
+        eraseReady: async name => {
+            marks.delete(name);
         }
     };
 }

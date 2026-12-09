@@ -3,7 +3,7 @@
 import { createOidcAuth } from 'core-ui/auth';
 
 const auth = createOidcAuth({
-    authority: 'http://keycloak.memeo.local:8180/realms/agents',
+    authority: 'http://keycloak.chat.local:8180/realms/agents',
     clientId: 'factory-ui',
     homePath: '/',
     scope: 'openid profile'

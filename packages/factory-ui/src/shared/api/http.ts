@@ -16,7 +16,9 @@ export async function call(path: string, init: RequestInit = {}): Promise<Respon
 export async function failureOf(response: Response): Promise<string> {
     const body = await response.text();
     try {
-        return (JSON.parse(body) as { error?: string }).error ?? body;
+        // A refusal gives its reason; any other failure, its error.
+        const { error, reason } = JSON.parse(body) as { error?: string; reason?: string };
+        return error ?? reason ?? body;
     } catch {
         return body || `HTTP ${response.status}`;
     }

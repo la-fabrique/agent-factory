@@ -3,11 +3,12 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { createAgentsHandler } from '../src/api/rest/index.ts';
-import type { PublishedAgents, Workspaces } from '../src/modules/agents/index.ts';
+import type { PublishedAgents, RequestedTools, Workspaces } from '../src/modules/agents/index.ts';
 import { AgentReadiness, DeclareAgentReady, ListAgents } from '../src/modules/agents/index.ts';
+import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
 
 // Volume en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
-function factory(options: { workspaces?: Record<string, string>; started?: string[]; published?: string[] } = {}) {
+function factory(options: { workspaces?: Record<string, string>; started?: string[]; published?: string[]; tools?: RequestedTool[] } = {}) {
     const workspaces = new Map(Object.entries(options.workspaces ?? {}));
     const marks = new Map<string, string>();
     const store: Workspaces = {
@@ -19,12 +20,13 @@ function factory(options: { workspaces?: Record<string, string>; started?: strin
         }
     };
     const published: PublishedAgents = { listPublished: async () => (options.published ?? []).map(name => ({ name })) };
+    const requestedTools: RequestedTools = { list: async () => options.tools ?? [] };
     const readiness = new AgentReadiness(store);
     return {
         workspaces,
         readiness,
-        declare: new DeclareAgentReady(store),
-        list: new ListAgents({ workspaces: store, readiness, published })
+        declare: new DeclareAgentReady({ workspaces: store, requestedTools }),
+        list: new ListAgents({ workspaces: store, readiness, published, requestedTools })
     };
 }
 
@@ -64,16 +66,16 @@ describe('états des agents', () => {
         });
         await declare.execute('notes-de-frais');
         assert.deepEqual(await list.execute(), [
-            { name: 'builder-assistant', state: 'published' },
-            { name: 'conges-paie', state: 'draft' },
-            { name: 'notes-de-frais', state: 'ready' },
-            { name: 'support-rh', state: 'published' }
+            { name: 'builder-assistant', state: 'published', waitsFor: [], blockedBy: [] },
+            { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
+            { name: 'notes-de-frais', state: 'ready', waitsFor: [], blockedBy: [] },
+            { name: 'support-rh', state: 'published', waitsFor: [], blockedBy: [] }
         ]);
     });
 
     it('shows an agent started without a definition as in progress', async () => {
         const { list } = factory({ started: ['support-rh'] });
-        assert.deepEqual(await list.execute(), [{ name: 'support-rh', state: 'in-progress' }]);
+        assert.deepEqual(await list.execute(), [{ name: 'support-rh', state: 'in-progress', waitsFor: [], blockedBy: [] }]);
     });
 });
 
@@ -91,12 +93,39 @@ async function readAgentsPage(chatUrl: string | undefined): Promise<unknown> {
     }
 }
 
+const tool = (name: string, state: RequestedTool['state'], neededBy: string[]): RequestedTool => ({ name, description: 'x', state, neededBy });
+
+describe('agents waiting for a requested tool', () => {
+    it('shows the tools the agent waits for, and blocks it on a refused one', async () => {
+        const { list } = factory({
+            workspaces: { 'support-rh': 'v1', 'conges-paie': 'v1' },
+            tools: [tool('donnees-paie', 'requested', ['support-rh']), tool('planning-sap', 'refused', ['support-rh'])]
+        });
+        assert.deepEqual(await list.execute(), [
+            { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
+            { name: 'support-rh', state: 'draft', waitsFor: ['donnees-paie', 'planning-sap'], blockedBy: ['planning-sap'] }
+        ]);
+    });
+
+    it('refuses to declare ready an agent waiting for a tool, naming the tool', async () => {
+        const { declare, readiness } = factory({ workspaces: { 'support-rh': 'v1' }, tools: [tool('donnees-paie', 'being-built', ['support-rh'])] });
+        const result = await declare.execute('support-rh');
+        assert.ok(result.status === 'refused' && result.reason.includes('« donnees-paie »'), JSON.stringify(result));
+        assert.equal(await readiness.of('support-rh'), 'draft');
+    });
+
+    it('declares ready an agent whose tool another agent waits for', async () => {
+        const { declare } = factory({ workspaces: { 'support-rh': 'v1' }, tools: [tool('donnees-paie', 'requested', ['conges-paie'])] });
+        assert.deepEqual(await declare.execute('support-rh'), { status: 'ready', name: 'support-rh' });
+    });
+});
+
 describe('page des agents', () => {
     it('donne à un agent publié le lien qui l’ouvre dans le chat', async () => {
         assert.deepEqual(await readAgentsPage('http://localhost:5175'), {
             agents: [
-                { name: 'conges-paie', state: 'draft' },
-                { name: 'support-rh', state: 'published', chatLink: 'http://localhost:5175/?agent=support-rh' }
+                { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
+                { name: 'support-rh', state: 'published', waitsFor: [], blockedBy: [], chatLink: 'http://localhost:5175/?agent=support-rh' }
             ]
         });
     });
@@ -104,8 +133,8 @@ describe('page des agents', () => {
     it('ne donne aucun lien quand aucun chat n’est configuré', async () => {
         assert.deepEqual(await readAgentsPage(undefined), {
             agents: [
-                { name: 'conges-paie', state: 'draft' },
-                { name: 'support-rh', state: 'published' }
+                { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
+                { name: 'support-rh', state: 'published', waitsFor: [], blockedBy: [] }
             ]
         });
     });

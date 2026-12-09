@@ -10,7 +10,7 @@ Given('the validated MCP servers are "{word}" and "{word}"', async ({ stack }, f
 });
 
 When('Paul browses the agents in the factory', async ({ paul }) => {
-    await paul.signsIn('/agents');
+    await paul.opens('/agents');
 });
 
 Then('the factory shows the agent "{word}" in the state "{word}"', async ({ paul }, agent: string, state: string) => {
@@ -34,7 +34,7 @@ Then('the chat opens a new conversation with the agent "{word}"', async ({ paul 
 });
 
 When('Paul browses the MCP servers in the factory', async ({ paul }) => {
-    await paul.signsIn('/mcp-servers');
+    await paul.opens('/mcp-servers');
 });
 
 Then('the factory shows the MCP servers "{word}" and "{word}"', async ({ paul }, first: string, second: string) => {

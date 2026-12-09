@@ -1,3 +1,4 @@
+import { TOOL_STATE_LABEL } from '../../tool-requests/index.ts';
 import type { ValidatedMcpCatalog } from '../application/ports.ts';
 import type { ValidatedMcpServer } from '../domain/validated-mcp-server.ts';
 
@@ -7,12 +8,13 @@ const MCP_SERVERS_PATH = '/v0/mcpservers?latestOnly=true';
 const STREAMABLE_HTTP = 'streamable-http';
 
 type McpServerResource = {
-    metadata?: { name?: unknown };
+    metadata?: { name?: unknown; labels?: Record<string, unknown> };
     spec?: { title?: unknown; description?: unknown; remote?: { type?: unknown; url?: unknown } };
 };
 
 // Reads the MCPServer resources of the agent registry. Only remote streamable HTTP servers are kept: a bundled one is
-// not running for an agent to reach.
+// not running for an agent to reach. A tool still requested is left out, even once it has a URL: the company has not
+// validated it yet.
 export class RegistryMcpServers implements ValidatedMcpCatalog {
     private readonly apiUrl: URL;
 
@@ -49,6 +51,7 @@ function toValidatedServer(item: unknown): ValidatedMcpServer[] {
     const { metadata, spec } = (typeof item === 'object' && item !== null ? item : {}) as McpServerResource;
     const name = metadata?.name;
     const remote = spec?.remote;
+    if (metadata?.labels?.[TOOL_STATE_LABEL] !== undefined) return [];
     if (typeof name !== 'string' || remote?.type !== STREAMABLE_HTTP || typeof remote.url !== 'string') return [];
     return [
         {

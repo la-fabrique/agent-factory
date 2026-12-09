@@ -41,7 +41,9 @@
         "declareReadyFailed": "The agent was not declared ready:",
         "openInChat": "Open the agent “{{name}}” in the chat",
         "openWorkspace": "Workspace",
-        "openWorkspaceOf": "Open the workspace of the agent “{{name}}”"
+        "openWorkspaceOf": "Open the workspace of the agent “{{name}}”",
+        "waitsFor": "Waits for the tool {{tools}}",
+        "blockedBy": "Blocked: refused tool {{tools}}"
     },
     "workspace": {
         "title": "Workspace",
@@ -58,6 +60,30 @@
         "unavailable": "The tool list is unavailable:",
         "name": "Tool",
         "description": "Description"
+    },
+    "toolRequests": {
+        "title": "Requested tools",
+        "lead": "The tools agents wait for: say what they must do and where their building stands. Only the company validates a tool.",
+        "none": "No requested tool.",
+        "unavailable": "The list of requested tools is unavailable:",
+        "changeFailed": "The requested tool was not changed:",
+        "name": "Tool",
+        "description": "What it must do",
+        "state": "State",
+        "neededBy": "Needed by",
+        "descriptionOf": "Description of the tool “{{name}}”",
+        "saveDescription": "Save the description",
+        "states": {
+            "requested": "Requested",
+            "being-built": "Being built",
+            "refused": "Refused",
+            "validated": "Validated"
+        },
+        "moveTo": {
+            "requested": "Request again",
+            "being-built": "Mark as being built",
+            "refused": "Mark as refused"
+        }
     },
     "session": {
         "loading": "Loading…",

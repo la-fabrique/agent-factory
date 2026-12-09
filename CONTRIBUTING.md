@@ -10,7 +10,7 @@ Requirements: Docker with the Compose plugin, and Node.js.
 ```bash
 git clone https://github.com/la-fabrique/agent-factory.git
 cd agent-factory
-echo "127.0.0.1 keycloak.memeo.local" | sudo tee -a /etc/hosts   # the demo sign-in
+echo "127.0.0.1 keycloak.chat.local" | sudo tee -a /etc/hosts   # the demo sign-in
 npm run stack:up:dev-llm-proxy   # mocked LLM, no key; console on http://localhost:8081
 ```
 

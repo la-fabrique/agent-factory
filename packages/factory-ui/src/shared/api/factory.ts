@@ -3,8 +3,22 @@ import { call, failureOf } from './http.ts';
 
 export type AgentState = 'in-progress' | 'draft' | 'ready' | 'published';
 
-/** chatLink: the chat page that opens a new conversation with the agent, for a published agent. */
-export type Agent = { name: string; state: AgentState; chatLink?: string };
+/**
+ * chatLink: the chat page that opens a new conversation with the agent, for a published agent.
+ * waitsFor: the requested tools it waits for; blockedBy: those among them that were refused.
+ */
+export type Agent = { name: string; state: AgentState; chatLink?: string; waitsFor: string[]; blockedBy: string[] };
+
+export type ToolRequestState = 'requested' | 'being-built' | 'refused' | 'validated';
+
+/** Only the company validates a tool: the factory never moves one to validated. */
+export type ToolRequestMove = Exclude<ToolRequestState, 'validated'>;
+
+/** A tool agents wait for, and what anyone can do with it: change its description, move it to one of these states. */
+export type ToolRequest = {
+    tool: { name: string; title?: string; description: string; state: ToolRequestState; neededBy: string[] };
+    offers: { description: boolean; states: ToolRequestMove[] };
+};
 
 export type McpServer = { name: string; description?: string; url: string };
 
@@ -37,6 +51,18 @@ export async function readWorkspaceFile(agent: string, path: string): Promise<st
 
 export async function listMcpServers(): Promise<McpServer[]> {
     return (await readJson<{ servers: McpServer[] }>('/api/mcp-servers')).servers;
+}
+
+export async function listToolRequests(): Promise<ToolRequest[]> {
+    return (await readJson<{ tools: ToolRequest[] }>('/api/tool-requests')).tools;
+}
+
+export async function changeToolRequest(name: string, change: { description: string } | { state: ToolRequestMove }): Promise<void> {
+    await readJson(`/api/tool-requests/${encodeURIComponent(name)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(change)
+    });
 }
 
 export async function readSettings(): Promise<FactorySettings> {

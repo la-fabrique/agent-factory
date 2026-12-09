@@ -1,7 +1,7 @@
 import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
-import { sendToAgent, withdrawPublishedAgents } from './clients/agent-registry.ts';
+import { removeScenarioMcpServers, sendToAgent, withdrawPublishedAgents } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
-import type { Factory, FactoryAgent, FactorySettings, ToolReply, ValidatedMcpServer } from './clients/factory.ts';
+import type { Factory, FactoryAgent, FactorySettings, OpenedTool, ToolReply, ValidatedMcpServer } from './clients/factory.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
 import { selectLlmKeyRegistryScenario } from './clients/llm-key-registry.ts';
 
@@ -33,6 +33,10 @@ export class ScenarioWorld extends World {
     workspace: { agent: string; files: string[]; file?: string } | undefined;
     /** The name the assistant proposed for the agent, before Paul agrees to it. */
     proposedName: string | undefined;
+    /** Why the factory refused to declare the agent ready. */
+    readyRefusal: string | undefined;
+    /** The requested tool Paul opened in the factory. */
+    openedTool: OpenedTool | undefined;
 
     openConversation(): void {
         this.threadId = undefined;
@@ -66,11 +70,13 @@ BeforeStep(function (this: ScenarioWorld, { pickleStep }) {
 });
 
 // Each scenario starts from the LLM mock's default replies, the registries' own agents and MCP servers only, no LLM
-// key, and no draft nor ready agent, whatever the previous one selected, prepared or published. The published agents
-// are withdrawn first: the registry revokes their keys and the definitions they mount are then emptied.
+// key, no requested tool, and no draft nor ready agent, whatever the previous one selected, requested, prepared or
+// published. The published agents are withdrawn first: the registry revokes their keys and the definitions they mount
+// are then emptied.
 Before(async () => {
     await expectReplies('build-support-rh');
     await withdrawPublishedAgents();
+    await removeScenarioMcpServers();
     await selectLlmKeyRegistryScenario('dev');
     await emptyDefinitions();
 });

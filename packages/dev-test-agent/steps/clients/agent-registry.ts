@@ -70,6 +70,36 @@ export async function withdrawPublishedAgents(): Promise<void> {
     }
 }
 
+// Marks what the scenarios declared in the registry, so that the next scenario finds only the dev seeds again.
+const APPLIED_BY_SCENARIO = 'la-fabrique.github.io/applied-by-scenario';
+const TOOL_STATE = 'la-fabrique.github.io/tool-state';
+
+/** As the company does once the tool is built: declares it with its URL, as a validated MCP server. */
+export async function validateMcpServer(name: string): Promise<void> {
+    const response = await fetch(new URL('/v0/apply', registryUrl), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+            apiVersion: 'ar.dev/v1alpha1',
+            kind: 'MCPServer',
+            metadata: { name, annotations: { [APPLIED_BY_SCENARIO]: 'true' } },
+            spec: { remote: { type: 'streamable-http', url: `http://${name}.dev.internal/mcp` } }
+        })
+    });
+    const body = (await response.json()) as { results?: { status?: string; error?: string }[] };
+    if (!response.ok || body.results?.some(result => result.status === 'failed'))
+        throw new Error(`agent registry: ${name} not validated: ${JSON.stringify(body)}`);
+}
+
+/** Removes the tools requested and the MCP servers validated by scenarios: the company's own servers stay. */
+export async function removeScenarioMcpServers(): Promise<void> {
+    const servers = (await readAll('/v0/mcpservers?latestOnly=true')).flatMap(server => {
+        const { name, labels, annotations } = (server.metadata ?? {}) as Resource['metadata'] & { labels?: Record<string, string> };
+        return name !== undefined && (labels?.[TOOL_STATE] !== undefined || annotations?.[APPLIED_BY_SCENARIO] !== undefined) ? [name] : [];
+    });
+    for (const name of servers) await registry('DELETE', `/v0/mcpservers/${name}/latest`);
+}
+
 async function tokenOf(agent: string): Promise<string> {
     const response = await fetch(`${vaultUrl}/v1/agent-tokens/${encodeURIComponent(agent)}`, { headers: { 'x-vault-token': vaultToken } });
     if (response.status !== 200) throw new Error(`vault: token of ${agent}: HTTP ${response.status}`);

@@ -12,4 +12,6 @@ export interface WorkspaceStorage {
     /** Fingerprint of the definition declared ready, kept outside the workspace the published agent mounts. */
     readyDigestOf(name: string): Promise<string | undefined>;
     markReady(name: string, digest: string): Promise<void>;
+    /** Nothing to do when the agent was not ready. */
+    eraseReady(name: string): Promise<void>;
 }

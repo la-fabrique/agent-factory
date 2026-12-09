@@ -1,6 +1,8 @@
 # The assistant, declared to the company's agent registry as an administrator would: it runs outside the registry
 # (External runtime), which only gives the chat its address. Its token is in the vault, at agent-tokens/builder-assistant.
 # Without the factory's published-by annotation, the factory never publishes an agent under its name.
+# The chat sends the opening message, as a hidden user message, to start every new conversation: the assistant speaks
+# first, in the person's language, and says what it does. It is sent again first on every run, hence "call no tool".
 apiVersion: ar.dev/v1alpha1
 kind: Runtime
 metadata:
@@ -14,6 +16,12 @@ metadata:
   name: builder-assistant
   annotations:
     la-fabrique.github.io/auth: static
+    la-fabrique.github.io/opening-message: >-
+      Greet the user and introduce yourself as the factory's assistant. In a few short lines, say what you do with
+      them: you build a new agent step by step, from its name and its need to the tools it may use among the
+      company's validated MCP servers; you write its definition, which the factory checks and saves as a draft; once
+      they say the agent is ready, you publish it in the chat. This message is not the user's need: call no tool.
+      End by asking what the agent they want to create will be used for.
 spec:
   title: Assistant de la factory
   description: Crée avec vous la définition d'un agent, puis le publie dans le chat.

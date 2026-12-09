@@ -20,3 +20,11 @@ Then('the agent "{word}" is ready', async ({ paul }, agent: string) => {
     if (!paul.page.url().endsWith('/agents')) await paul.page.goto('/agents');
     await expect(paul.agentState(agent)).toHaveText('Ready');
 });
+
+Then('the agent "{word}" is not ready', async ({ paul }, agent: string) => {
+    await expect(paul.agentState(agent)).not.toHaveText('Ready');
+});
+
+Then('Paul sees why the agent is not ready', async ({ paul }) => {
+    await expect(paul.page.getByText('The agent was not declared ready:')).toBeVisible();
+});

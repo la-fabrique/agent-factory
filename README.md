@@ -117,12 +117,12 @@ Requirements: Docker with Compose, Node.js, and an Anthropic API key.
 git clone https://github.com/la-fabrique/agent-factory.git
 cd agent-factory
 
-# The local identity provider answers on keycloak.memeo.local
-echo "127.0.0.1 keycloak.memeo.local" | sudo tee -a /etc/hosts
+# The local identity provider answers on keycloak.chat.local
+echo "127.0.0.1 keycloak.chat.local" | sudo tee -a /etc/hosts
 
 echo "ANTHROPIC_API_KEY=<your key>" > .env
-npm run stack:up    # factory console on http://localhost:8081
-# the chat comes from Agent Chat: https://github.com/la-fabrique/agent-chat
+npm run stack:up    # factory console on http://localhost:8081, chat on http://localhost:5175
+# the chat is Agent Chat: https://github.com/la-fabrique/agent-chat
 ```
 
 Open the chat on http://localhost:5175, sign in as `paul` / `paul` (a demo account), pick the builder assistant

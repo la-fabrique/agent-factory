@@ -33,8 +33,8 @@ When('Paul tells the assistant that the agent {quoted} is ready', async function
     await tellReady(this, agent);
 });
 
-When('Paul declares the agent {quoted} ready in the factory', async (agent: string) => {
-    await declareAgentReadyInFactory(agent);
+When('Paul declares the agent {quoted} ready in the factory', async function (this: ScenarioWorld, agent: string) {
+    this.readyRefusal = await declareAgentReadyInFactory(agent);
 });
 
 When('the assistant finishes a new definition of the HR support agent', async function (this: ScenarioWorld) {
@@ -47,8 +47,10 @@ Then('the agent {quoted} is not ready', async (agent: string) => {
     assert.notEqual(await findAgentState(agent), 'ready');
 });
 
+// In the factory, the refusal is the reason it gives; in the chat, the assistant relays it.
 Then('Paul sees why the agent is not ready', function (this: ScenarioWorld) {
-    assert.match(this.lastReply(), /Agent non déclaré prêt : \S/);
+    if (this.readyRefusal !== undefined) assert.match(this.readyRefusal, /\S/);
+    else assert.match(this.lastReply(), /Agent non déclaré prêt : \S/);
 });
 
 Then('the agent {quoted} is not a draft', async (agent: string) => {

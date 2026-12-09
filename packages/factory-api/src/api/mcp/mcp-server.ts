@@ -6,6 +6,7 @@ import type { DeclareAgentReady, ReadyDeclaration } from '../../modules/agents/i
 import type { ListValidatedMcpServers } from '../../modules/catalog/index.ts';
 import type { SubmissionResult, SubmitAgentDefinition } from '../../modules/definitions/index.ts';
 import type { PublicationResult, PublishAgent } from '../../modules/publication/index.ts';
+import type { RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
 import type { AgentStart, FileWrite, StartAgent, WriteWorkspaceFile } from '../../modules/workspaces/index.ts';
 import { pathOf, type RequestHandler } from '../http/index.ts';
 
@@ -16,6 +17,7 @@ export type AssistantToolsUseCases = {
     publishAgent: PublishAgent;
     startAgent: StartAgent;
     writeWorkspaceFile: WriteWorkspaceFile;
+    requestTool: RequestTool;
 };
 
 // Where Paul reads the workspace; unset, the assistant gets no link to give him.
@@ -43,6 +45,7 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     const { listValidatedMcpServers, submitAgentDefinition, declareAgentReady, publishAgent } = useCases;
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
+    registerRequestTool(server, useCases.requestTool);
     server.registerTool(
         'list_validated_mcp_servers',
         {
@@ -111,6 +114,31 @@ function registerWorkspaceTools(server: McpServer, { startAgent, writeWorkspaceF
         },
         async ({ agent, path, content }): Promise<CallToolResult> => toWriteResult(await writeWorkspaceFile.execute({ agent, path, content }), settings)
     );
+}
+
+function registerRequestTool(server: McpServer, requestTool: RequestTool): void {
+    server.registerTool(
+        'request_tool',
+        {
+            description:
+                "Demande à la factory un outil qu'aucun serveur MCP validé ne fournit, pour l'agent qui en a besoin, une fois que l'utilisateur est d'accord. L'agent attend l'outil et ne peut plus être déclaré prêt tant que l'entreprise ne l'a pas validé. Un outil déjà demandé n'est pas demandé deux fois : l'agent s'ajoute à ceux qui l'attendent.",
+            inputSchema: {
+                name: z.string().describe("Nom de l'outil, qu'il gardera une fois validé (exemple : donnees-paie)"),
+                title: z.string().optional().describe("Titre lisible de l'outil (exemple : Données de paie)"),
+                description: z.string().describe("Ce que l'outil doit faire, pour la personne qui le construira"),
+                agent: z.string().describe("Nom de l'agent qui en a besoin (exemple : support-rh)")
+            }
+        },
+        async (request): Promise<CallToolResult> => toRequestResult(await requestTool.execute(request))
+    );
+}
+
+function toRequestResult(result: RequestOutcome): CallToolResult {
+    if (result.status === 'requested') {
+        const text = `Outil « ${result.name} » demandé : l'agent « ${result.agent} » l'attend dans la factory.`;
+        return { content: [{ type: 'text', text }], structuredContent: result };
+    }
+    return { content: [{ type: 'text', text: `Outil non demandé : ${result.reason}` }], structuredContent: result, isError: true };
 }
 
 function toStartResult(result: AgentStart): CallToolResult {

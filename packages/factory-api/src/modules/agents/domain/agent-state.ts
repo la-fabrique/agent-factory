@@ -4,7 +4,8 @@ export type Readiness = 'none' | 'draft' | 'ready';
 
 export type AgentState = 'in-progress' | 'draft' | 'ready' | 'published';
 
-export type Agent = { name: string; state: AgentState };
+/** The tools the agent waits for keep it from being ready; a refused one blocks it, since it will never come. */
+export type Agent = { name: string; state: AgentState; waitsFor: string[]; blockedBy: string[] };
 
 // The ready mark keeps the digest of the draft Paul declared ready: a new draft no longer matches it, so the agent
 // is a draft again without anything to erase.

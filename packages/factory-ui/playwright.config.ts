@@ -9,7 +9,9 @@ const testDir = defineBddConfig({
         '../../design/epics/browse-the-factory/*.feature',
         '../../design/epics/prepare-an-agent/*.feature',
         '../../design/epics/keep-the-agent-workspace/*.feature',
-        '../../design/epics/check-each-step-of-the-build/*.feature'
+        '../../design/epics/check-each-step-of-the-build/*.feature',
+        '../../design/epics/follow-the-tool-requests/*.feature',
+        '../../design/epics/wait-for-a-requested-tool/*.feature'
     ],
     steps: 'e2e/steps/**/*.ts',
     // 'the agent "x" is ready' prepares the agent as a Given and checks it as a Then.

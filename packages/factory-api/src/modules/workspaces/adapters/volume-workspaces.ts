@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import type { WorkspaceStorage } from '../application/ports.ts';
 import { workspaceDir } from '../domain/agent-name.ts';
@@ -55,6 +55,10 @@ export class VolumeWorkspaces implements WorkspaceStorage {
     async markReady(name: string, digest: string): Promise<void> {
         await mkdir(join(this.dir, READY_DIR), { recursive: true });
         await writeFile(join(this.dir, READY_DIR, name), digest, 'utf8');
+    }
+
+    async eraseReady(name: string): Promise<void> {
+        await rm(join(this.dir, READY_DIR, name), { force: true });
     }
 
     private workspace(name: string): string {

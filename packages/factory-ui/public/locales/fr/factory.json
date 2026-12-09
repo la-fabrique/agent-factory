@@ -41,7 +41,9 @@
         "declareReadyFailed": "L'agent n'a pas été déclaré prêt :",
         "openInChat": "Ouvrir l'agent « {{name}} » dans le chat",
         "openWorkspace": "Workspace",
-        "openWorkspaceOf": "Ouvrir le workspace de l'agent « {{name}} »"
+        "openWorkspaceOf": "Ouvrir le workspace de l'agent « {{name}} »",
+        "waitsFor": "Attend l'outil {{tools}}",
+        "blockedBy": "Bloqué : outil refusé {{tools}}"
     },
     "workspace": {
         "title": "Workspace",
@@ -58,6 +60,30 @@
         "unavailable": "La liste des outils est indisponible :",
         "name": "Outil",
         "description": "Description"
+    },
+    "toolRequests": {
+        "title": "Outils demandés",
+        "lead": "Les outils que des agents attendent : précisez ce qu'ils doivent faire et dites où en est leur construction. Seule l'entreprise valide un outil.",
+        "none": "Aucun outil demandé.",
+        "unavailable": "La liste des outils demandés est indisponible :",
+        "changeFailed": "L'outil demandé n'a pas été modifié :",
+        "name": "Outil",
+        "description": "Ce qu'il doit faire",
+        "state": "État",
+        "neededBy": "Attendu par",
+        "descriptionOf": "Description de l'outil « {{name}} »",
+        "saveDescription": "Enregistrer la description",
+        "states": {
+            "requested": "Demandé",
+            "being-built": "En construction",
+            "refused": "Refusé",
+            "validated": "Validé"
+        },
+        "moveTo": {
+            "requested": "Demander à nouveau",
+            "being-built": "Marquer en construction",
+            "refused": "Marquer refusé"
+        }
     },
     "session": {
         "loading": "Chargement…",

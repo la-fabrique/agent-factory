@@ -65,7 +65,46 @@ initialize "builder-assistant" {
   }
 }
 
-# The chat's own credential: it reads the tokens to call the agents, never writes one.
+# The chat API signs in with the Keycloak token of its service account and reads the tokens, never writes one.
+initialize "chat-api" {
+  request "enable-jwt" {
+    operation = "update"
+    path      = "sys/auth/jwt"
+    data      = { type = "jwt" }
+  }
+  # Same issuer URL as the browser and the chat API. Read at initialization: OpenBao starts once Keycloak is up.
+  request "trust-keycloak" {
+    operation = "update"
+    path      = "auth/jwt/config"
+    data = {
+      oidc_discovery_url = "http://keycloak.chat.local:8180/realms/agents"
+      bound_issuer       = "http://keycloak.chat.local:8180/realms/agents"
+    }
+  }
+  request "read-agent-tokens" {
+    operation = "update"
+    path      = "sys/policies/acl/chat-api"
+    data = {
+      policy = "path \"agent-tokens/*\" { capabilities = [\"read\"] }"
+    }
+  }
+  # Only the chat API's service account: a person's token, issued for the chat API, has neither this audience
+  # nor this authorized party.
+  request "chat-api-role" {
+    operation = "update"
+    path      = "auth/jwt/role/chat-api"
+    data = {
+      role_type       = "jwt"
+      user_claim      = "azp"
+      bound_audiences = ["openbao"]
+      bound_claims    = { azp = "chat-api" }
+      token_policies  = ["chat-api"]
+      token_ttl       = "5m"
+    }
+  }
+}
+
+# A known token with the chat's read-only access, for the test scenarios that stand in for the chat.
 initialize "chat" {
   request "read-agent-tokens" {
     operation = "update"

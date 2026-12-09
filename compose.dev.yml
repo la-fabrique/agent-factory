@@ -1,4 +1,4 @@
-# Development override of compose.yml: stands in for the company's systems (registries, LLM, Keycloak, database),
+# Development override of compose.yml: stands in for the company's systems (registries, LLM, Keycloak, database, chat),
 # wires the product to them and publishes its pages on localhost.
 #   docker compose -f compose.yml -f compose.dev.yml …   (npm run stack:up)
 # By default the assistant talks to the LLM mock; compose.real-llm.yml switches it to the real LLM.
@@ -41,8 +41,52 @@ services:
       keycloak:
         condition: service_healthy
 
-  # The company's PostgreSQL engine: one database and one owner per application, none reading another's (the
-  # company's chat gets its own the same way). In memory: every start begins empty.
+  # The company's chat, Agent Chat, at a pinned release: http://localhost:5175, the only redirect URI of the Keycloak
+  # "chat-ui" client. The chat profile keeps it out of the scenario runs, which stand in for the chat themselves;
+  # npm run stack:up names its services, which turns the profile on.
+  chat-api:
+    image: ghcr.io/la-fabrique/agent-chat/chat-api:0.1.0-rc.2
+    profiles: [chat]
+    environment:
+      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      DATABASE_URL: postgres://chat:chat@postgres:5432/chat
+      AGENT_REGISTRY_URL: http://agent-registry:8080
+      # Secret of the chat-api client in the development realm.
+      CHAT_API_CLIENT_SECRET: chat-api-dev-secret
+      OPENBAO_URL: http://openbao:8200
+      OTEL_SDK_DISABLED: "true"
+    # The agents it calls, the assistant and the published ones, answer on the agents network only.
+    networks: [default, agents]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      agent-registry:
+        condition: service_healthy
+      openbao:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8400/health >/dev/null"]
+      start_period: 180s
+      start_interval: 2s
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  chat-ui:
+    image: ghcr.io/la-fabrique/agent-chat/chat-ui:0.1.0-rc.2
+    profiles: [chat]
+    environment:
+      OIDC_AUTHORITY: http://keycloak.chat.local:8180/realms/agents
+    ports:
+      - "127.0.0.1:5175:80"
+    depends_on:
+      chat-api:
+        condition: service_healthy
+
+  # The company's PostgreSQL engine: one database and one owner per application, none reading another's. In memory:
+  # every start begins empty.
   postgres:
     image: postgres:17.6-alpine
     environment:
@@ -79,6 +123,9 @@ services:
       - "127.0.0.1:${OPENBAO_PORT:-8200}:8200"
     depends_on:
       postgres:
+        condition: service_healthy
+      # Its JWT auth, for the chat API, reads Keycloak's discovery document while it initializes.
+      keycloak:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "bao", "status"]
@@ -147,7 +194,7 @@ services:
       interval: 2s
       retries: 15
 
-  # Same issuer from the host and from the Compose network: keycloak.memeo.local points to 127.0.0.1 in the host's
+  # Same issuer from the host and from the Compose network: keycloak.chat.local points to 127.0.0.1 in the host's
   # /etc/hosts and to this container inside Compose, so Keycloak also listens on 8180 in the container.
   keycloak:
     build: packages/iam-keycloak
@@ -160,7 +207,7 @@ services:
       JAVA_OPTS_APPEND: -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -Xss512k
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      KC_HOSTNAME: http://keycloak.memeo.local:8180
+      KC_HOSTNAME: http://keycloak.chat.local:8180
       KC_HTTP_PORT: "8180"
     volumes:
       - ./packages/iam-keycloak/realm-agents.json:/opt/keycloak/data/import/realm-agents.json:ro
@@ -170,11 +217,11 @@ services:
     networks:
       default:
         aliases:
-          - keycloak.memeo.local
+          - keycloak.chat.local
     healthcheck:
       # /health/ready answers UP while the realm is still being imported; the JWKS is served only once it is done.
       # No curl in the image: hand-written HTTP request.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8180 && printf 'GET /realms/agents/protocol/openid-connect/certs HTTP/1.1\\r\\nHost: keycloak.memeo.local:8180\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"keys\"' <&3"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8180 && printf 'GET /realms/agents/protocol/openid-connect/certs HTTP/1.1\\r\\nHost: keycloak.chat.local:8180\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"keys\"' <&3"]
       start_period: 150s
       start_interval: 2s
       interval: 60s
@@ -184,8 +231,10 @@ services:
 configs:
   postgres-databases:
     content: |
+      CREATE ROLE chat LOGIN PASSWORD 'chat';
+      CREATE DATABASE chat OWNER chat;
       CREATE ROLE agentregistry LOGIN PASSWORD 'agentregistry';
       CREATE DATABASE agentregistry OWNER agentregistry;
       CREATE ROLE openbao LOGIN PASSWORD 'openbao';
       CREATE DATABASE openbao OWNER openbao;
-      REVOKE CONNECT ON DATABASE agentregistry, openbao FROM PUBLIC;
+      REVOKE CONNECT ON DATABASE chat, agentregistry, openbao FROM PUBLIC;

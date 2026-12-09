@@ -1,3 +1,5 @@
+import type { RequestedTool } from '../../tool-requests/index.ts';
+
 // Errors carry a reason in French, given back as is.
 export interface Workspaces {
     /** Every agent with a workspace, with or without a definition. */
@@ -11,4 +13,9 @@ export interface Workspaces {
 // Every agent the registry offers is published, whoever published it.
 export interface PublishedAgents {
     listPublished(): Promise<{ name: string }[]>;
+}
+
+// The tools agents wait for: an agent waiting for one cannot be ready.
+export interface RequestedTools {
+    list(): Promise<RequestedTool[]>;
 }

@@ -3,7 +3,18 @@ export type ValidatedMcpServer = { name: string; title?: string; description?: s
 /** The factory of the platform, or the same one started without a chat or without its agent registry. */
 export type Factory = 'with-chat' | 'without-chat' | 'without-registry';
 
-export type FactoryAgent = { name: string; state: 'in-progress' | 'draft' | 'ready' | 'published'; chatLink?: string };
+export type FactoryAgent = {
+    name: string;
+    state: 'in-progress' | 'draft' | 'ready' | 'published';
+    chatLink?: string;
+    waitsFor: string[];
+    blockedBy: string[];
+};
+
+export type RequestedTool = { name: string; title?: string; description: string; state: string; neededBy: string[] };
+
+/** A requested tool as the factory opens it, with what it lets anyone do with it. */
+export type OpenedTool = { tool: RequestedTool; offers: { description: boolean; states: string[] } };
 
 /** What the assistant is told by a factory tool: the text it reads, and the structured reply. */
 export type ToolReply = { text: string; isError: boolean; content: Record<string, unknown> };
@@ -36,11 +47,39 @@ export async function declareAgentReady(name: string): Promise<void> {
     if ((content as { status?: string }).status !== 'ready') throw new Error(`agent not declared ready: ${JSON.stringify(content)}`);
 }
 
-// What the factory's "Declare ready" button sends.
-export async function declareAgentReadyInFactory(name: string): Promise<void> {
+// What the factory's "Declare ready" button sends: undefined once declared, otherwise the reason the factory gives.
+export async function declareAgentReadyInFactory(name: string): Promise<string | undefined> {
     const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(name)}/ready`, { method: 'POST' });
-    if (response.status !== 200) throw new Error(`declare ready: HTTP ${response.status} ${await response.text()}`);
+    if (response.status === 200) return undefined;
+    if (response.status === 409) return ((await response.json()) as { reason: string }).reason;
+    throw new Error(`declare ready: HTTP ${response.status} ${await response.text()}`);
 }
+
+// The tool the assistant calls once Paul agrees to ask for a missing tool, called directly.
+export async function requestTool(name: string, agent: string, description: string): Promise<void> {
+    const reply = replyOf(await callTool(factoryApiUrl, 'request_tool', { name, agent, description }));
+    if (reply.isError) throw new Error(`tool not requested: ${reply.text}`);
+}
+
+export async function listToolRequests(): Promise<RequestedTool[]> {
+    const response = await fetch(`${factoryApiUrl}/api/tool-requests`);
+    if (response.status !== 200) throw new Error(`tool requests: HTTP ${response.status} ${await response.text()}`);
+    return ((await response.json()) as { tools: OpenedTool[] }).tools.map(({ tool }) => tool);
+}
+
+export async function openToolRequest(name: string): Promise<OpenedTool> {
+    const response = await fetch(toolRequestUrl(name));
+    if (response.status !== 200) throw new Error(`tool request ${name}: HTTP ${response.status} ${await response.text()}`);
+    return (await response.json()) as OpenedTool;
+}
+
+/** What the factory's buttons and description field send for a requested tool. */
+export async function changeToolRequest(name: string, change: { description: string } | { state: string }): Promise<void> {
+    const response = await fetch(toolRequestUrl(name), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) });
+    if (response.status !== 200) throw new Error(`change of tool request ${name}: HTTP ${response.status} ${await response.text()}`);
+}
+
+const toolRequestUrl = (name: string): string => `${factoryApiUrl}/api/tool-requests/${encodeURIComponent(name)}`;
 
 export async function listAgents(): Promise<FactoryAgent[]> {
     const response = await fetch(`${factoryApiUrl}/api/agents`);

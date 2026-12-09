@@ -63,10 +63,11 @@ function AgentsTable({ agents, onDeclareReady }: { agents: Agent[]; onDeclareRea
                                 agent.name
                             )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="space-x-2">
                             <ToneBadge tone={TONES[agent.state]} data-role="agent-state">
                                 {t(`agents.states.${agent.state}`)}
                             </ToneBadge>
+                            <WaitingMarks agent={agent} />
                         </TableCell>
                         <TableCell className="space-x-2 text-right">
                             <a className="text-sm underline" href={workspaceLinkOf(agent.name)} aria-label={t('agents.openWorkspaceOf', { name: agent.name })}>
@@ -82,5 +83,25 @@ function AgentsTable({ agents, onDeclareReady }: { agents: Agent[]; onDeclareRea
                 ))}
             </TableBody>
         </Table>
+    );
+}
+
+// Waiting and blocked are marks next to the state, not states: the agent stays a draft while it waits.
+function WaitingMarks({ agent }: { agent: Agent }) {
+    const { t } = useTranslation();
+    const waiting = agent.waitsFor.filter(tool => !agent.blockedBy.includes(tool));
+    return (
+        <>
+            {waiting.length > 0 && (
+                <ToneBadge tone="warn" data-role="waits-for">
+                    {t('agents.waitsFor', { tools: waiting.join(', ') })}
+                </ToneBadge>
+            )}
+            {agent.blockedBy.length > 0 && (
+                <ToneBadge tone="danger" data-role="blocked-by">
+                    {t('agents.blockedBy', { tools: agent.blockedBy.join(', ') })}
+                </ToneBadge>
+            )}
+        </>
     );
 }
