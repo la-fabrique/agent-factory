@@ -53,7 +53,10 @@
             "confirm": "Delete",
             "cancel": "Cancel",
             "failed": "The agent was not deleted:"
-        }
+        },
+        "openEvaluationOf": "Open the evaluation of the agent “{{name}}”",
+        "evaluation": "{{passed}} of {{total}} examples pass",
+        "evaluationOutOfDate": "{{passed}} of {{total}} examples passed (out of date)"
     },
     "workspace": {
         "title": "Workspace",
@@ -101,5 +104,20 @@
         "signInAgain": "Sign in again",
         "expired": "session expired",
         "unavailable": "Factory unavailable: {{reason}}"
+    },
+    "evaluation": {
+        "title": "Evaluation",
+        "lead": "The examples of the agent “{{name}}”: the question asked, what the answer must say, and whether its last definition does.",
+        "unavailable": "The evaluation is unavailable:",
+        "none": "No example yet: give some to the assistant.",
+        "examples": "Examples",
+        "question": "Question",
+        "expected": "The answer must say",
+        "result": "Result",
+        "summary": "{{passed}} of {{total}} examples pass.",
+        "notEvaluated": "Not evaluated yet.",
+        "outOfDate": "Out of date: the definition or an example changed since the last evaluation",
+        "passes": "Passes",
+        "fails": "Fails"
     }
 }

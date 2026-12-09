@@ -9,6 +9,7 @@ import type { PublicationResult, PublishAgent } from '../../modules/publication/
 import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
 import type { AgentStart, FileWrite, StartAgent, WriteWorkspaceFile } from '../../modules/workspaces/index.ts';
 import { pathOf, type RequestHandler } from '../http/index.ts';
+import { type EvaluationToolsUseCases, registerEvaluationTools } from './evaluation-tools.ts';
 
 export type AssistantToolsUseCases = {
     listValidatedMcpServers: ListValidatedMcpServers;
@@ -19,7 +20,7 @@ export type AssistantToolsUseCases = {
     writeWorkspaceFile: WriteWorkspaceFile;
     requestTool: RequestTool;
     followToolRequests: FollowToolRequests;
-};
+} & EvaluationToolsUseCases;
 
 // Where Paul reads the workspace; unset, the assistant gets no link to give him.
 export type AssistantToolsSettings = { factoryUiUrl?: string };
@@ -47,6 +48,7 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
     registerRequestTools(server, useCases);
+    registerEvaluationTools(server, useCases);
     server.registerTool(
         'list_validated_mcp_servers',
         {
@@ -106,7 +108,7 @@ function registerWorkspaceTools(server: McpServer, { startAgent, writeWorkspaceF
         'write_workspace_file',
         {
             description:
-                "Écrit un fichier du workspace de l'agent démarré (exemple : need.md, evals/solde-conges.md), en remplaçant le précédent. La définition YAML ne s'écrit pas ainsi : elle se soumet avec submit_agent_definition. Rend l'adresse où l'utilisateur lit le fichier dans la factory.",
+                "Écrit un fichier du workspace de l'agent démarré (exemple : need.md), en remplaçant le précédent. La définition YAML ne s'écrit pas ainsi : elle se soumet avec submit_agent_definition. Rend l'adresse où l'utilisateur lit le fichier dans la factory.",
             inputSchema: {
                 agent: z.string().describe("Nom de l'agent démarré (exemple : support-rh)"),
                 path: z.string().describe('Chemin du fichier, relatif au workspace (exemple : need.md)'),

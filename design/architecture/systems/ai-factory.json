@@ -31,7 +31,7 @@
               {
                 "id": "restApi",
                 "name": "Factory REST API",
-                "description": "Exposes the agents' states, readiness and deletion, the validated MCP servers and the factory settings to the factory UI",
+                "description": "Exposes the agents' states, readiness and deletion, their evaluations, the validated MCP servers and the factory settings to the factory UI",
                 "technology": "HTTP/JSON",
                 "properties": [
                   {
@@ -43,7 +43,7 @@
               {
                 "id": "mcpToolsServer",
                 "name": "Assistant MCP tools",
-                "description": "Exposes to the assistant the tools that start, write, check and publish an agent",
+                "description": "Exposes to the assistant the tools that start, write, check, evaluate and publish an agent",
                 "technology": "MCP, HTTP streamable",
                 "properties": [
                   {
@@ -96,7 +96,7 @@
                 "properties": [
                   {
                     "name": "code",
-                    "value": "src/modules/definitions/adapters/docker-agent-dry-run.ts"
+                    "value": "src/modules/definitions/adapters/docker-agent-dry-run.ts, src/modules/evaluations/adapters, bin"
                   }
                 ]
               },
@@ -121,6 +121,18 @@
                   {
                     "name": "code",
                     "value": "src/modules/agents"
+                  }
+                ]
+              },
+              {
+                "id": "agentEvaluations",
+                "name": "Agent evaluations",
+                "description": "Keeps each agent's examples, has the agent evaluated on them and tells which pass and whether the result is out of date",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/evaluations"
                   }
                 ]
               },
@@ -151,7 +163,7 @@
           {
             "id": "workspaceVolume",
             "name": "Agent workspaces volume",
-            "description": "Holds one workspace per agent, with its files and validated definition, and the ready marks",
+            "description": "Holds one workspace per agent, with its files and validated definition, the ready marks, and each agent's examples and evaluation reports, never published",
             "technology": "Docker volume",
             "tags": [
               "Database"
@@ -216,14 +228,64 @@
       },
       {
         "from": "mcpToolsServer",
-        "to": "dockerAgentCli",
-        "description": "Has the agent evaluated on its examples by"
+        "to": "agentEvaluations",
+        "description": "Records the examples and has the agent evaluated with"
       },
       {
         "from": "dockerAgentCli",
-        "to": "dockerProxy",
+        "to": "factoryDockerProxy",
         "description": "Builds and runs the evaluation containers via",
         "technology": "API Docker"
+      },
+      {
+        "from": "agentEvaluations",
+        "to": "dockerAgentCli",
+        "description": "Evaluates the agent on its examples with"
+      },
+      {
+        "from": "agentEvaluations",
+        "to": "agentWorkspaces",
+        "description": "Reads the definition, stores the examples and reports with"
+      },
+      {
+        "from": "restApi",
+        "to": "agentEvaluations",
+        "description": "Reads the examples and the evaluation results from"
+      },
+      {
+        "from": "agentStates",
+        "to": "agentEvaluations",
+        "description": "Reads whether examples fail on the last definition with"
+      },
+      {
+        "from": "factoryDockerProxy",
+        "to": "dockerEngine",
+        "description": "Relays build, image and container calls to",
+        "technology": "Socket Docker"
+      },
+      {
+        "from": "dockerEngine",
+        "to": "evaluatedAgent",
+        "description": "Runs",
+        "technology": "Container"
+      },
+      {
+        "from": "evaluatedAgent",
+        "to": "llm",
+        "description": "Calls",
+        "technology": "API Anthropic/OpenAI"
+      },
+      {
+        "from": "evaluatedAgent",
+        "to": "validatedMcpServers",
+        "description": "Calls the tools via",
+        "technology": "MCP"
+      },
+      {
+        "from": "evaluatedAgent",
+        "to": "workspaceVolume",
+        "description": "Reads its workspace, its only mounted folder, from",
+        "technology": "Files, read-only"
       },
       {
         "from": "dockerAgentCli",

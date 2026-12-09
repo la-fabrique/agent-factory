@@ -1,16 +1,21 @@
-import { createHash } from 'node:crypto';
+import { digestOf } from '../../../shared/digest.ts';
 
 export type Readiness = 'none' | 'draft' | 'ready';
 
 export type AgentState = 'in-progress' | 'draft' | 'ready' | 'published';
 
 /** The tools the agent waits for keep it from being ready; a refused one blocks it, since it will never come. */
-export type Agent = { name: string; state: AgentState; waitsFor: string[]; blockedBy: string[] };
+export type Agent = {
+    name: string;
+    state: AgentState;
+    waitsFor: string[];
+    blockedBy: string[];
+    /** Absent for an agent never evaluated. */
+    evaluation?: { passed: number; total: number; outOfDate: boolean };
+};
 
 // The ready mark keeps the digest of the draft Paul declared ready: a new draft no longer matches it, so the agent
 // is a draft again without anything to erase.
-export const digestOf = (draft: string): string => createHash('sha256').update(draft).digest('hex');
-
 export function readinessOf(draft: string | undefined, readyDigest: string | undefined): Readiness {
     if (draft === undefined) return 'none';
     return readyDigest === digestOf(draft) ? 'ready' : 'draft';

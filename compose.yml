@@ -17,12 +17,44 @@ services:
       - CHAT_URL
       # Base address of the factory UI: the assistant gives Paul <FACTORY_UI_URL>/agents/<name>?file=<path> to read a file.
       - FACTORY_UI_URL
+      # Evaluation: each of Paul's examples runs in a container built from the base image and the Docker Agent image,
+      # on the published agents' network, with the factory's one evaluation key; the judge model grades the answers.
+      - DOCKER_HOST=tcp://factory-docker-proxy:2375
+      - EVALUATION_AGENT_IMAGE
+      - EVALUATION_BASE_IMAGE
+      - EVALUATION_JUDGE_MODEL
+      - EVALUATION_LLM_KEY
+      - EVALUATION_NETWORK=${COMPOSE_PROJECT_NAME}-runtime_agents
     volumes:
       - definitions:/definitions
+    networks: [default, factory-docker]
+    depends_on:
+      factory-docker-proxy:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
       interval: 2s
       retries: 15
+
+  # Docker Engine API for the evaluations: containers, images and builds. Only factory-api reaches it, on its own
+  # network: the evaluated agents run on the agents network, from where they must not start any container on the host.
+  factory-docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    environment:
+      BUILD: 1
+      CONTAINERS: 1
+      IMAGES: 1
+      POST: 1
+      DELETE: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [factory-docker]
 
   # Lists the company's agents and deploys the published ones on the runtime (compose.runtime.yml), whose Docker proxy
   # it alone reaches, on the control network.
@@ -96,6 +128,9 @@ networks:
   control:
     external: true
     name: ${COMPOSE_PROJECT_NAME}-runtime_control
+  # factory-api and its Docker proxy only.
+  factory-docker:
+    internal: true
 
 volumes:
   # Only factory-api writes here, so every definition in it has passed the checks.

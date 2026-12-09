@@ -1,7 +1,7 @@
 {
   "model": "design/architecture/workspace.json",
   "scope": {
-    "request": "containers of factory-api, factory-ui and agent-registry, with every relationship touching them",
+    "request": "containers of factory-api and factory-ui (epic evaluate-an-agent), with every relationship touching them",
     "elements": [
       "factoryUi",
       "factoryApi",
@@ -13,8 +13,7 @@
       "dockerAgentCli",
       "agentPublication",
       "agentStates",
-      "agentWorkspaces",
-      "registryApi"
+      "agentWorkspaces"
     ],
     "notAssessed": [
       "agentCreator->factoryUi"
@@ -198,7 +197,7 @@
       "to": "agentWorkspaces",
       "external": false,
       "code": "packages/factory-api/src/api/rest/workspace-routes.ts:1",
-      "model": "/model/relationships/21 (systems/ai-factory.json)",
+      "model": "/model/relationships/24 (systems/ai-factory.json)",
       "summary": "workspace files routes"
     },
     {
@@ -207,7 +206,7 @@
       "to": "toolRequests",
       "external": false,
       "code": "packages/factory-api/src/api/rest/tool-requests-routes.ts:1",
-      "model": "/model/relationships/24 (systems/ai-factory.json)",
+      "model": "/model/relationships/27 (systems/ai-factory.json)",
       "summary": "tool requests routes"
     },
     {
@@ -234,7 +233,7 @@
       "to": "agentPublication",
       "external": false,
       "code": "packages/factory-api/src/api/mcp/mcp-server.ts:8",
-      "model": "/model/relationships/11 (systems/ai-factory.json)",
+      "model": "/model/relationships/14 (systems/ai-factory.json)",
       "summary": "publish_agent"
     },
     {
@@ -243,7 +242,7 @@
       "to": "agentStates",
       "external": false,
       "code": "packages/factory-api/src/api/mcp/mcp-server.ts:5",
-      "model": "/model/relationships/13 (systems/ai-factory.json)",
+      "model": "/model/relationships/16 (systems/ai-factory.json)",
       "summary": "declare_agent_ready"
     },
     {
@@ -252,7 +251,7 @@
       "to": "agentWorkspaces",
       "external": false,
       "code": "packages/factory-api/src/api/mcp/mcp-server.ts:10",
-      "model": "/model/relationships/20 (systems/ai-factory.json)",
+      "model": "/model/relationships/23 (systems/ai-factory.json)",
       "summary": "start_agent and write_workspace_file"
     },
     {
@@ -261,7 +260,7 @@
       "to": "toolRequests",
       "external": false,
       "code": "packages/factory-api/src/api/mcp/mcp-server.ts:9",
-      "model": "/model/relationships/23 (systems/ai-factory.json)",
+      "model": "/model/relationships/26 (systems/ai-factory.json)",
       "summary": "list_requested_tools and request_tool"
     },
     {
@@ -297,7 +296,7 @@
       "to": "registryApi",
       "external": false,
       "code": "packages/factory-api/src/modules/catalog/adapters/registry-mcp-servers.ts:38",
-      "model": "/model/relationships/10 (systems/ai-factory.json)",
+      "model": "/model/relationships/13 (systems/ai-factory.json)",
       "summary": "GET /v0/mcpservers"
     },
     {
@@ -306,7 +305,7 @@
       "to": "toolRequests",
       "external": false,
       "code": "packages/factory-api/src/modules/catalog/adapters/registry-mcp-servers.ts:1",
-      "model": "/model/relationships/28 (systems/ai-factory.json)",
+      "model": "/model/relationships/31 (systems/ai-factory.json)",
       "summary": "leaves out tools carrying the tool-state label"
     },
     {
@@ -315,7 +314,7 @@
       "to": "registryApi",
       "external": false,
       "code": "packages/factory-api/src/modules/publication/adapters/registry-agent-deployments.ts:125",
-      "model": "/model/relationships/12 (systems/ai-factory.json)",
+      "model": "/model/relationships/15 (systems/ai-factory.json)",
       "summary": "apply Agent and Deployment, list deployments"
     },
     {
@@ -324,7 +323,7 @@
       "to": "agentStates",
       "external": false,
       "code": "packages/factory-api/src/main.ts:68",
-      "model": "/model/relationships/14 (systems/ai-factory.json)",
+      "model": "/model/relationships/17 (systems/ai-factory.json)",
       "summary": "readiness given to PublishAgent"
     },
     {
@@ -333,7 +332,7 @@
       "to": "validatedMcpCatalog",
       "external": false,
       "code": "packages/factory-api/src/modules/publication/application/publish-agent.ts:2",
-      "model": "/model/relationships/15 (systems/ai-factory.json)",
+      "model": "/model/relationships/18 (systems/ai-factory.json)",
       "summary": "catalog finds the MCP server of each toolset URL"
     },
     {
@@ -342,7 +341,7 @@
       "to": "definitionCheck",
       "external": false,
       "code": "packages/factory-api/src/modules/publication/application/publish-agent.ts:3",
-      "model": "/model/relationships/16 (systems/ai-factory.json)",
+      "model": "/model/relationships/19 (systems/ai-factory.json)",
       "summary": "extractMcpToolsets from definitions"
     },
     {
@@ -351,7 +350,7 @@
       "to": "agentWorkspaces",
       "external": false,
       "code": "packages/factory-api/src/main.ts:72",
-      "model": "/model/relationships/17 (systems/ai-factory.json)",
+      "model": "/model/relationships/20 (systems/ai-factory.json)",
       "summary": "draft and ready digest from workspaces"
     },
     {
@@ -360,7 +359,7 @@
       "to": "agentWorkspaces",
       "external": false,
       "code": "packages/factory-api/src/main.ts:41",
-      "model": "/model/relationships/18 (systems/ai-factory.json)",
+      "model": "/model/relationships/21 (systems/ai-factory.json)",
       "summary": "AgentReadiness and DeclareAgentReady use workspaces"
     },
     {
@@ -369,7 +368,7 @@
       "to": "agentPublication",
       "external": false,
       "code": "packages/factory-api/src/main.ts:88",
-      "model": "/model/relationships/19 (systems/ai-factory.json)",
+      "model": "/model/relationships/22 (systems/ai-factory.json)",
       "summary": "ListAgents reads published agents from the registry adapter"
     },
     {
@@ -378,7 +377,7 @@
       "to": "toolRequests",
       "external": false,
       "code": "packages/factory-api/src/modules/agents/application/list-agents.ts:1",
-      "model": "/model/relationships/25 (systems/ai-factory.json)",
+      "model": "/model/relationships/28 (systems/ai-factory.json)",
       "summary": "awaitedBy from tool-requests"
     },
     {
@@ -387,7 +386,7 @@
       "to": "workspaceVolume",
       "external": false,
       "code": "packages/factory-api/src/modules/workspaces/adapters/volume-workspaces.ts:48",
-      "model": "/model/relationships/22 (systems/ai-factory.json)",
+      "model": "/model/relationships/25 (systems/ai-factory.json)",
       "summary": "files under DEFINITIONS_DIR"
     },
     {
@@ -396,7 +395,7 @@
       "to": "registryApi",
       "external": false,
       "code": "packages/factory-api/src/modules/tool-requests/adapters/registry-tool-requests.ts:59",
-      "model": "/model/relationships/26 (systems/ai-factory.json)",
+      "model": "/model/relationships/29 (systems/ai-factory.json)",
       "summary": "apply and read MCPServer resources"
     },
     {
@@ -405,7 +404,7 @@
       "to": "agentWorkspaces",
       "external": false,
       "code": "packages/factory-api/src/main.ts:83",
-      "model": "/model/relationships/27 (systems/ai-factory.json)",
+      "model": "/model/relationships/30 (systems/ai-factory.json)",
       "summary": "readyMarks.erase wired to workspaces.eraseReady"
     },
     {
@@ -443,6 +442,33 @@
       "code": "packages/agent-registry/internal/secrets/vault.go:44",
       "model": "/model/relationships/9 (systems/agent-registry.json)",
       "summary": "writes and deletes agent-tokens/<agent>"
+    },
+    {
+      "status": "missing",
+      "from": "mcpToolsServer",
+      "to": "dockerAgentCli",
+      "external": false,
+      "code": null,
+      "model": "/model/relationships/10 (systems/ai-factory.json)",
+      "summary": "no MCP tool has the agent evaluated"
+    },
+    {
+      "status": "missing",
+      "from": "dockerAgentCli",
+      "to": "dockerProxy",
+      "external": false,
+      "code": null,
+      "model": "/model/relationships/11 (systems/ai-factory.json)",
+      "summary": "the factory API runs no docker agent eval and has no access to the Docker proxy"
+    },
+    {
+      "status": "missing",
+      "from": "dockerAgentCli",
+      "to": "llm",
+      "external": true,
+      "code": null,
+      "model": "/model/relationships/12 (systems/ai-factory.json)",
+      "summary": "no judge model is passed to docker agent eval"
     }
   ],
   "decisions": [
@@ -496,14 +522,14 @@
       "summary": "consistent"
     },
     {
-      "status": "contradicts",
+      "status": "consistent",
       "adr": "design/architecture/decisions/0010-factory-ui-without-conversation.md",
       "elements": [
         "factoryUi",
         "restApi"
       ],
-      "model": "/model/relationships/2 (systems/ai-factory.json)",
-      "summary": "the ADR has the factory UI relay the deletion of an agent to the factory API; the model's factory UI to REST API relationship (and the REST API) covers only reads, the ready declaration and request updates"
+      "model": null,
+      "summary": "the model's Factory UI → Factory REST API relationship now covers the deletion"
     },
     {
       "status": "consistent",
@@ -525,6 +551,18 @@
       "elements": [],
       "model": null,
       "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0014-evaluations-run-with-docker-agent-eval-as-is.md",
+      "elements": [
+        "dockerAgentCli",
+        "dockerProxy",
+        "dockerEngine",
+        "llm"
+      ],
+      "model": null,
+      "summary": "the model runs the evaluation through the Docker Agent CLI, the Docker proxy and the LLM"
     }
   ]
 }

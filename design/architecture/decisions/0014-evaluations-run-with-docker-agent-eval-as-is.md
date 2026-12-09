@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-09
 elements: [dockerAgentCli, dockerProxy, dockerEngine, llm]
 supersedes: null
-superseded-by: null
+superseded-by: "0016"
 ---
 # 0014. Evaluations run with Docker Agent's `eval`, as is
 

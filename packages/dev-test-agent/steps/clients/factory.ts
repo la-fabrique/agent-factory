@@ -9,7 +9,13 @@ export type FactoryAgent = {
     chatLink?: string;
     waitsFor: string[];
     blockedBy: string[];
+    evaluation?: { passed: number; total: number; outOfDate: boolean };
 };
+
+/** One of Paul's examples, with its result once evaluated. */
+export type EvaluatedExample = { question: string; expected: string; result?: { passed: boolean; reason?: string } };
+
+export type Evaluation = { examples: EvaluatedExample[]; evaluated: boolean; outOfDate: boolean; passed: number; total: number };
 
 export type RequestedTool = { name: string; title?: string; description: string; state: string; neededBy: string[] };
 
@@ -146,6 +152,20 @@ export async function readWorkspaceFile(agent: string, path: string): Promise<st
     const response = await fetch(workspaceFileUrl(agent, path));
     if (response.status !== 200) throw new Error(`workspace file: HTTP ${response.status} ${await response.text()}`);
     return ((await response.json()) as { content: string }).content;
+}
+
+export async function addExample(agent: string, question: string, expected: string): Promise<ToolReply> {
+    return replyOf(await callTool(factoryApiUrl, 'add_example', { agent, question, expected }));
+}
+
+export async function evaluateAgent(agent: string): Promise<ToolReply> {
+    return replyOf(await callTool(factoryApiUrl, 'evaluate_agent', { agent }));
+}
+
+export async function readEvaluation(agent: string): Promise<Evaluation> {
+    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/evaluation`);
+    if (response.status !== 200) throw new Error(`evaluation: HTTP ${response.status} ${await response.text()}`);
+    return (await response.json()) as Evaluation;
 }
 
 /** The HTTP statuses the factory answers to each way of changing a file: replacing, deleting, sending to it. */
