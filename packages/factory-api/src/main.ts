@@ -8,7 +8,7 @@ import {
     createToolRequestsHandler,
     createWorkspaceHandler
 } from './api/rest/index.ts';
-import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents } from './modules/agents/index.ts';
+import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from './modules/agents/index.ts';
 import { RegistryMcpServers } from './modules/catalog/adapters/registry-mcp-servers.ts';
 import { ListValidatedMcpServers } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
@@ -94,6 +94,7 @@ const agentRegistry = new RegistryAgentDeployments({
     readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 180_000)
 });
 const parser = new YamlDefinitionParser();
+const listAgents = new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools, evaluations });
 
 const server = createHttpServer(
     [
@@ -137,7 +138,8 @@ const server = createHttpServer(
         ),
         createAgentsHandler(
             {
-                listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools, evaluations }),
+                listAgents,
+                listToDo: new ListToDo(listAgents),
                 declareAgentReady,
                 deleteAgent: new DeleteAgent({
                     platform: agentRegistry,

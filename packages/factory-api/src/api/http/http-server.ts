@@ -37,7 +37,11 @@ export async function readJson(request: IncomingMessage): Promise<unknown> {
     }
 }
 
-export const pathOf = (request: IncomingMessage): string => new URL(request.url ?? '/', 'http://factory-api').pathname;
+const urlOf = (request: IncomingMessage): URL => new URL(request.url ?? '/', 'http://factory-api');
+
+export const pathOf = (request: IncomingMessage): string => urlOf(request).pathname;
+
+export const queryOf = (request: IncomingMessage): URLSearchParams => urlOf(request).searchParams;
 
 const isApi = (path: string): boolean => path === '/api' || path.startsWith('/api/');
 

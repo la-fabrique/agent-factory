@@ -1,5 +1,5 @@
 import { awaitedBy } from '../../tool-requests/index.ts';
-import { type Agent, stateOf } from '../domain/agent-state.ts';
+import { type Agent, type AgentState, stateOf } from '../domain/agent-state.ts';
 import type { AgentReadiness } from './agent-readiness.ts';
 import type { Evaluations, PublishedAgents, RequestedTools, Workspaces } from './ports.ts';
 
@@ -18,7 +18,8 @@ export class ListAgents {
         this.deps = deps;
     }
 
-    async execute(): Promise<Agent[]> {
+    /** All the agents, or only those in the given state. */
+    async execute(filter: { state?: AgentState } = {}): Promise<Agent[]> {
         const [kept, published, tools] = await Promise.all([
             this.deps.workspaces.names(),
             this.deps.published.listPublished(),
@@ -26,7 +27,7 @@ export class ListAgents {
         ]);
         const publishedNames = new Set(published.map(agent => agent.name));
         const names = [...new Set([...kept, ...publishedNames])].sort();
-        return Promise.all(
+        const agents = await Promise.all(
             names.map(async name => {
                 const evaluation = await this.deps.evaluations.markOf(name);
                 return {
@@ -37,5 +38,6 @@ export class ListAgents {
                 };
             })
         );
+        return filter.state === undefined ? agents : agents.filter(agent => agent.state === filter.state);
     }
 }

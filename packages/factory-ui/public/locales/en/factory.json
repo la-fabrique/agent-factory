@@ -11,15 +11,39 @@
     },
     "home": {
         "title": "Home",
-        "lead": "Your agents and the tools they can use, at a glance.",
+        "lead": "What you have to do, your agents from the first draft to the chat, and the tools they can use.",
         "createWithAssistant": "Create an agent with the assistant",
-        "agentsByState": {
-            "in-progress": "In progress",
-            "draft": "Drafts",
-            "ready": "Ready",
-            "published": "Published"
+        "toDo": {
+            "title": "To do",
+            "none": "Nothing to do: your agents are not waiting for you.",
+            "unavailable": "What you have to do is unavailable:",
+            "change": "“{{agent}}” is blocked: the tool {{tools}} was refused. Change the agent with the assistant.",
+            "follow": "“{{agent}}” waits for the tool {{tools}}.",
+            "check": "“{{agent}}” is a draft: check it on its examples, then declare it ready.",
+            "checkWithMark": "“{{agent}}” is a draft: {{passed}} of {{total}} examples pass. Check it, then declare it ready.",
+            "openAgent": "See the agent",
+            "followRequest": "Follow the request",
+            "openEvaluation": "Open the evaluation",
+            "tool": "“{{name}}”"
         },
-        "toolsCount": "Validated tools",
+        "journey": {
+            "title": "My agents",
+            "lead": "Each agent goes from the first draft to the chat. Open a state to see its agents.",
+            "explains": {
+                "in-progress": "The assistant writes it with you",
+                "draft": "Check it on your examples",
+                "ready": "Publish it from the chat",
+                "published": "Your colleagues use it in the chat"
+            },
+            "openState": "Open the agents in the state “{{state}}”"
+        },
+        "tools": {
+            "title": "Tools",
+            "validated": "Validated",
+            "requested": "Requested",
+            "validatedExplains": "Your agents can use them",
+            "requestedExplains": "Requested or being built"
+        },
         "countUnavailable": "Unavailable"
     },
     "describeNewAgent": "Describe a new agent",
@@ -56,7 +80,9 @@
         },
         "openEvaluationOf": "Open the evaluation of the agent “{{name}}”",
         "evaluation": "{{passed}} of {{total}} examples pass",
-        "evaluationOutOfDate": "{{passed}} of {{total}} examples passed (out of date)"
+        "evaluationOutOfDate": "{{passed}} of {{total}} examples passed (out of date)",
+        "showAll": "Show all the agents",
+        "onlyIn": "Only the agents in the state “{{state}}”."
     },
     "workspace": {
         "title": "Workspace",

@@ -1,6 +1,6 @@
 ---
 name: Browse the factory
-status: done
+status: in progress
 milestone: F3
 priority: 3
 adr: [3, 5, 10]
@@ -14,7 +14,7 @@ packages: [factory-ui, factory-api, agent-registry]
 Paul, agent creator, opens the factory to see what exists on the platform: the MCP servers that
 his agents can use, and all the agents, in progress or published. From there, he goes to the chat, where he
 describes a new agent with the assistant or chats with a published agent. The home page explains
-this journey to him.
+this journey to him: first what he has to do, then his agents along their states, then the tools apart.
 
 ## Out of scope
 
@@ -22,6 +22,7 @@ this journey to him.
 - Declaring an agent ready: epic "Prepare an agent".
 - An agent's environments (development, production…): later.
 - Adding or removing an MCP server from the registry.
+- What a tool builder has to do with a request (build or refuse it): epic "Follow the tool requests".
 
 ## Business rules
 
@@ -30,9 +31,23 @@ this journey to him.
 - The factory lists the validated MCP servers
 - The factory lists all the agents, with their state
 - A published agent opens in the chat
+- The home page shows first what Paul has to do
+- The home page chains the agent states, each leading to its agents
+- The home page counts the tools apart from the agents
+
+## Decisions
+
+- Paul's to-do, one line per agent, in this order: an agent blocked by a refused tool (change it with the
+  assistant), an agent waiting for a requested tool (follow the request), a draft agent to check on its examples.
+  A blocked agent is not also listed as waiting.
+- Each agent state on the home page says in one line what happens there: the journey is always explained, since
+  the platform always has at least one agent (the assistant).
+- Requested tools are those requested or being built: a refused tool will never come, a validated one is counted
+  with the validated MCP servers.
 
 ## Open questions
 
 - Click on a draft or ready agent: open the chat with the assistant to resume the conversation
   where it was created? The factory does not keep conversations today.
 - Who sees the factory: any signed-in person, or only agent creators?
+- Should a ready agent appear in Paul's to-do, as an invitation to publish it in the chat?

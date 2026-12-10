@@ -12,6 +12,11 @@ Given('the tool "{word}" is being built for the agent "{word}"', async ({ stack 
     await stack.changeToolRequestState(tool, 'being-built');
 });
 
+Given('the tool "{word}" is refused for the agent "{word}"', async ({ stack }, tool: string, agent: string) => {
+    await stack.requestTool(tool, agent);
+    await stack.changeToolRequestState(tool, 'refused');
+});
+
 When(/^someone marks the requested tool "([^"]+)" as (being built|refused) in the factory$/, async ({ paul }, tool: string, move: string) => {
     await paul.opens('/mcp-servers');
     await paul.toolRequest(tool).getByRole('button', { name: MOVES[move] }).click();

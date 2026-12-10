@@ -11,15 +11,39 @@
     },
     "home": {
         "title": "Accueil",
-        "lead": "Vos agents et les outils à leur disposition, en un coup d’œil.",
+        "lead": "Ce que vous avez à faire, vos agents du premier brouillon jusqu’au chat, et les outils à leur disposition.",
         "createWithAssistant": "Créer un agent avec l'assistant",
-        "agentsByState": {
-            "in-progress": "En cours",
-            "draft": "Brouillons",
-            "ready": "Prêts",
-            "published": "Publiés"
+        "toDo": {
+            "title": "À faire",
+            "none": "Rien à faire : vos agents ne vous attendent pas.",
+            "unavailable": "Ce que vous avez à faire est indisponible :",
+            "change": "« {{agent}} » est bloqué : l’outil {{tools}} a été refusé. Modifiez l’agent avec l’assistant.",
+            "follow": "« {{agent}} » attend l’outil {{tools}}.",
+            "check": "« {{agent}} » est un brouillon : vérifiez-le sur ses exemples, puis déclarez-le prêt.",
+            "checkWithMark": "« {{agent}} » est un brouillon : {{passed}} exemples sur {{total}} passent. Vérifiez-le, puis déclarez-le prêt.",
+            "openAgent": "Voir l’agent",
+            "followRequest": "Suivre la demande",
+            "openEvaluation": "Ouvrir l’évaluation",
+            "tool": "« {{name}} »"
         },
-        "toolsCount": "Outils validés",
+        "journey": {
+            "title": "Mes agents",
+            "lead": "Chaque agent va du premier brouillon jusqu’au chat. Ouvrez un état pour voir ses agents.",
+            "explains": {
+                "in-progress": "L’assistant l’écrit avec vous",
+                "draft": "Vérifiez-le sur vos exemples",
+                "ready": "Publiez-le depuis le chat",
+                "published": "Vos collègues l’utilisent dans le chat"
+            },
+            "openState": "Ouvrir les agents à l’état « {{state}} »"
+        },
+        "tools": {
+            "title": "Outils",
+            "validated": "Validés",
+            "requested": "Demandés",
+            "validatedExplains": "Vos agents peuvent les utiliser",
+            "requestedExplains": "Demandés ou en construction"
+        },
         "countUnavailable": "Indisponible"
     },
     "describeNewAgent": "Décrire un nouvel agent",
@@ -56,7 +80,9 @@
         },
         "openEvaluationOf": "Ouvrir l’évaluation de l’agent « {{name}} »",
         "evaluation": "{{passed}} exemples sur {{total}} passent",
-        "evaluationOutOfDate": "{{passed}} exemples sur {{total}} passaient (obsolète)"
+        "evaluationOutOfDate": "{{passed}} exemples sur {{total}} passaient (obsolète)",
+        "showAll": "Voir tous les agents",
+        "onlyIn": "Seulement les agents à l’état « {{state}} »."
     },
     "workspace": {
         "title": "Workspace",

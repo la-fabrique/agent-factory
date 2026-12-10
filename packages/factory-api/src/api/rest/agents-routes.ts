@@ -1,12 +1,13 @@
-import type { DeclareAgentReady, DeleteAgent, ListAgents } from '../../modules/agents/index.ts';
-import { pathOf, type RequestHandler, sendJson } from '../http/index.ts';
+import { type AgentState, type DeclareAgentReady, type DeleteAgent, isAgentState, type ListAgents, type ListToDo } from '../../modules/agents/index.ts';
+import { pathOf, queryOf, type RequestHandler, sendJson } from '../http/index.ts';
 
-export type AgentsUseCases = { listAgents: ListAgents; declareAgentReady: DeclareAgentReady; deleteAgent: DeleteAgent };
+export type AgentsUseCases = { listAgents: ListAgents; listToDo: ListToDo; declareAgentReady: DeclareAgentReady; deleteAgent: DeleteAgent };
 
 // The company's chat opens a new conversation with the agent its link names; unset, no agent opens in the chat.
 type ChatSettings = { chatUrl?: string };
 
 const AGENTS = '/api/agents';
+const TO_DO = '/api/to-do';
 const READY = /^\/api\/agents\/([^/]+)\/ready$/;
 const AGENT = /^\/api\/agents\/([^/]+)$/;
 
@@ -14,7 +15,16 @@ export function createAgentsHandler(useCases: AgentsUseCases, settings: ChatSett
     return async (request, response) => {
         const path = pathOf(request);
         if (request.method === 'GET' && path === AGENTS) {
-            await listAgents(useCases.listAgents, settings, response);
+            const state = queryOf(request).get('state') ?? undefined;
+            if (state !== undefined && !isAgentState(state)) {
+                sendJson(response, 400, { error: `unknown agent state: ${state}` });
+                return true;
+            }
+            await listAgents(useCases.listAgents, settings, response, state);
+            return true;
+        }
+        if (request.method === 'GET' && path === TO_DO) {
+            await listToDo(useCases.listToDo, response);
             return true;
         }
         const deletion = request.method === 'DELETE' ? AGENT.exec(path) : null;
@@ -39,12 +49,25 @@ async function deleteAgent(useCase: DeleteAgent, name: string, response: Paramet
     }
 }
 
-async function listAgents(useCase: ListAgents, { chatUrl }: ChatSettings, response: Parameters<RequestHandler>[1]): Promise<void> {
+async function listAgents(
+    useCase: ListAgents,
+    { chatUrl }: ChatSettings,
+    response: Parameters<RequestHandler>[1],
+    state: AgentState | undefined
+): Promise<void> {
     try {
-        const agents = (await useCase.execute()).map(agent =>
+        const agents = (await useCase.execute({ state })).map(agent =>
             agent.state === 'published' && chatUrl !== undefined ? { ...agent, chatLink: chatLinkOf(chatUrl, agent.name) } : agent
         );
         sendJson(response, 200, { agents });
+    } catch (error) {
+        sendJson(response, 503, { error: error instanceof Error ? error.message : String(error) });
+    }
+}
+
+async function listToDo(useCase: ListToDo, response: Parameters<RequestHandler>[1]): Promise<void> {
+    try {
+        sendJson(response, 200, { toDo: await useCase.execute() });
     } catch (error) {
         sendJson(response, 503, { error: error instanceof Error ? error.message : String(error) });
     }

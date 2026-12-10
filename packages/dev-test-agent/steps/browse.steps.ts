@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { listOfferedAgents } from './clients/agent-registry.ts';
 import { chatLinkTo, chatUrl } from './clients/chat.ts';
-import { listAgents, listMcpServersInFactory, readSettings } from './clients/factory.ts';
+import { listAgents, listMcpServersInFactory, readSettings, STATE_LABELS } from './clients/factory.ts';
 import type { ScenarioWorld } from './world.ts';
-
-const STATE_LABELS: Record<string, string> = { 'In progress': 'in-progress', Draft: 'draft', Ready: 'ready', Published: 'published' };
 
 When('Paul browses the agents in the factory', async function (this: ScenarioWorld) {
     this.agents = await listAgents();

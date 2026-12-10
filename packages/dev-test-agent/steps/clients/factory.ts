@@ -5,6 +5,9 @@ export type ValidatedMcpServer = { name: string; title?: string; description?: s
 /** The factory of the platform, or the same one started without a chat or without its agent registry. */
 export type Factory = 'with-chat' | 'without-chat' | 'without-registry';
 
+/** The agent state the factory shows under each label of the scenarios. */
+export const STATE_LABELS: Record<string, FactoryAgent['state']> = { 'In progress': 'in-progress', Draft: 'draft', Ready: 'ready', Published: 'published' };
+
 export type FactoryAgent = {
     name: string;
     state: 'in-progress' | 'draft' | 'ready' | 'published';
@@ -19,7 +22,13 @@ export type EvaluatedExample = { question: string; expected: string; result?: { 
 
 export type Evaluation = { examples: EvaluatedExample[]; evaluated: boolean; outOfDate: boolean; passed: number; total: number };
 
-export type RequestedTool = { name: string; title?: string; description: string; state: string; neededBy: string[] };
+export type RequestedTool = {
+    name: string;
+    title?: string;
+    description: string;
+    state: 'requested' | 'being-built' | 'refused' | 'validated';
+    neededBy: string[];
+};
 
 /** A requested tool as the factory opens it, with what it lets anyone do with it. */
 export type OpenedTool = { tool: RequestedTool; offers: { description: boolean; states: string[] } };
@@ -28,6 +37,9 @@ export type OpenedTool = { tool: RequestedTool; offers: { description: boolean; 
 export type ToolReply = { text: string; isError: boolean; content: Record<string, unknown> };
 
 export type FactorySettings = { chatUrl?: string };
+
+/** What an agent asks of Paul: change it, follow the tools it waits for, or check it on its examples. */
+export type ToDo = { agent: string; action: 'change' | 'follow' | 'check'; tools?: string[] };
 
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 const FACTORY_URLS: Record<Factory, string> = {
@@ -110,10 +122,18 @@ export async function changeToolRequest(name: string, change: { description: str
 
 const toolRequestUrl = (name: string): string => `${factoryApiUrl}/api/tool-requests/${encodeURIComponent(name)}`;
 
-export async function listAgents(): Promise<FactoryAgent[]> {
-    const response = await fetch(`${factoryApiUrl}/api/agents`, await asPaul());
+/** All the agents, or only those in one state. */
+export async function listAgents(state?: FactoryAgent['state']): Promise<FactoryAgent[]> {
+    const response = await fetch(`${factoryApiUrl}/api/agents${state === undefined ? '' : `?state=${state}`}`, await asPaul());
     if (response.status !== 200) throw new Error(`agents: HTTP ${response.status} ${await response.text()}`);
     return ((await response.json()) as { agents: FactoryAgent[] }).agents;
+}
+
+/** What the factory asks Paul to do, one line per agent. */
+export async function listToDo(): Promise<ToDo[]> {
+    const response = await fetch(`${factoryApiUrl}/api/to-do`, await asPaul());
+    if (response.status !== 200) throw new Error(`to-do: HTTP ${response.status} ${await response.text()}`);
+    return ((await response.json()) as { toDo: ToDo[] }).toDo;
 }
 
 /** The state the factory shows for the agent, undefined when it does not list it. */

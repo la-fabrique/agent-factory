@@ -2,7 +2,11 @@ import { digestOf } from '../../../shared/digest.ts';
 
 export type Readiness = 'none' | 'draft' | 'ready';
 
-export type AgentState = 'in-progress' | 'draft' | 'ready' | 'published';
+export const AGENT_STATES = ['in-progress', 'draft', 'ready', 'published'] as const;
+
+export type AgentState = (typeof AGENT_STATES)[number];
+
+export const isAgentState = (state: unknown): state is AgentState => AGENT_STATES.some(known => known === state);
 
 /** The tools the agent waits for keep it from being ready; a refused one blocks it, since it will never come. */
 export type Agent = {
