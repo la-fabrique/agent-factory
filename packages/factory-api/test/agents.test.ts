@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { createAgentsHandler } from '../src/api/rest/index.ts';
 import type { Evaluations, PublishedAgents, RequestedTools, Workspaces } from '../src/modules/agents/index.ts';
-import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents } from '../src/modules/agents/index.ts';
+import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from '../src/modules/agents/index.ts';
 import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
 
 // Volume en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
@@ -87,19 +87,20 @@ describe('états des agents', () => {
 });
 
 // The factory's agents page, read through its HTTP route.
-async function readAgentsPage(chatUrl: string | undefined): Promise<unknown> {
+async function readAgentsPage(chatUrl: string | undefined, path = '/api/agents'): Promise<{ status: number; body: unknown }> {
     const { list, declare } = factory({ workspaces: { 'conges-paie': 'a' }, published: ['support-rh'] });
     const deleteAgent = new DeleteAgent({
         platform: { ownerOf: async () => undefined, withdraw: async () => undefined },
         requestedTools: { forget: async () => undefined },
         workspaces: { delete: async () => undefined }
     });
-    const handler = createAgentsHandler({ listAgents: list, declareAgentReady: declare, deleteAgent }, { chatUrl });
+    const handler = createAgentsHandler({ listAgents: list, listToDo: new ListToDo(list), declareAgentReady: declare, deleteAgent }, { chatUrl });
     const server = createServer((request, response) => void handler(request, response));
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     try {
         const { port } = server.address() as AddressInfo;
-        return await (await fetch(`http://127.0.0.1:${port}/api/agents`)).json();
+        const response = await fetch(`http://127.0.0.1:${port}${path}`);
+        return { status: response.status, body: await response.json() };
     } finally {
         server.close();
     }
@@ -156,7 +157,7 @@ describe('agents evaluated on their examples', () => {
 
 describe('page des agents', () => {
     it('donne à un agent publié le lien qui l’ouvre dans le chat', async () => {
-        assert.deepEqual(await readAgentsPage('http://localhost:5175'), {
+        assert.deepEqual((await readAgentsPage('http://localhost:5175')).body, {
             agents: [
                 { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
                 { name: 'support-rh', state: 'published', waitsFor: [], blockedBy: [], chatLink: 'http://localhost:5175/?agent=support-rh' }
@@ -165,11 +166,25 @@ describe('page des agents', () => {
     });
 
     it('ne donne aucun lien quand aucun chat n’est configuré', async () => {
-        assert.deepEqual(await readAgentsPage(undefined), {
+        assert.deepEqual((await readAgentsPage(undefined)).body, {
             agents: [
                 { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
                 { name: 'support-rh', state: 'published', waitsFor: [], blockedBy: [] }
             ]
         });
+    });
+
+    it('ne liste que les agents de l’état demandé', async () => {
+        assert.deepEqual((await readAgentsPage(undefined, '/api/agents?state=draft')).body, {
+            agents: [{ name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] }]
+        });
+    });
+
+    it('refuse un état inconnu', async () => {
+        assert.equal((await readAgentsPage(undefined, '/api/agents?state=archived')).status, 400);
+    });
+
+    it('donne ce que Paul a à faire', async () => {
+        assert.deepEqual((await readAgentsPage(undefined, '/api/to-do')).body, { toDo: [{ agent: 'conges-paie', action: 'check' }] });
     });
 });

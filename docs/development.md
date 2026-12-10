@@ -73,7 +73,7 @@ and sees every agent. `dev-test-agent` reads the registry as a person (`paul` by
 | Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; `.ready/<name>` keeps the fingerprint of the declared draft: a new draft puts it back to draft |
 | Published | the agent registry runs a Ready deployment of it, whether the factory published it or not |
 
-The factory relays through nginx `GET /api/agents`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/mcp-servers`,
+The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/mcp-servers`,
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
 

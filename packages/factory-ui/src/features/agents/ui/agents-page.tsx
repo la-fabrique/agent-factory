@@ -7,22 +7,38 @@ import { type Tone, ToneBadge } from 'core-ui/ToneBadge';
 import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Agent, AgentState } from '../../../shared/api/factory.ts';
+import { AGENT_STATES, type Agent, type AgentState } from '../../../shared/api/factory.ts';
+import { evaluationLinkOf, workspaceLinkOf } from '../model/links.ts';
 import { useAgents } from '../model/use-agents.ts';
 import { DeleteAgentDialog } from './delete-agent-dialog.tsx';
 
-const workspaceLinkOf = (name: string) => `/agents/${encodeURIComponent(name)}`;
-const evaluationLinkOf = (name: string) => `/agents/${encodeURIComponent(name)}/evaluation`;
-
 const TONES: Record<AgentState, Tone> = { 'in-progress': 'neutral', draft: 'neutral', ready: 'warn', published: 'ok' };
+
+// The home page links each agent state to this page; an unknown state shows all the agents.
+function stateInAddress(): AgentState | undefined {
+    const state = new URLSearchParams(window.location.search).get('state');
+    return AGENT_STATES.find(known => known === state);
+}
 
 export function AgentsPage() {
     const { t } = useTranslation();
-    const { list, refusal, declareReady, remove } = useAgents();
+    const state = stateInAddress();
+    const { list, refusal, declareReady, remove } = useAgents(state);
     const [toDelete, setToDelete] = useState<Agent>();
     return (
         <div className="h-full space-y-4 overflow-y-auto p-1">
-            <PageHeading title={t('agents.title')} lead={t('agents.lead')} />
+            <PageHeading title={t('agents.title')} lead={t('agents.lead')}>
+                {state && (
+                    <Button variant="outline" render={<a href="/agents" />} nativeButton={false}>
+                        {t('agents.showAll')}
+                    </Button>
+                )}
+            </PageHeading>
+            {state && (
+                <p className="text-muted-foreground" data-role="state-filter">
+                    {t('agents.onlyIn', { state: t(`agents.states.${state}`) })}
+                </p>
+            )}
             {refusal && (
                 <ErrorAlert>
                     <CircleAlert />

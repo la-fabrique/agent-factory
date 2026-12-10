@@ -1,7 +1,9 @@
 // Copy of the factory-api read contract: a package does not import another package.
 import { call, failureOf } from './http.ts';
 
-export type AgentState = 'in-progress' | 'draft' | 'ready' | 'published';
+export const AGENT_STATES = ['in-progress', 'draft', 'ready', 'published'] as const;
+
+export type AgentState = (typeof AGENT_STATES)[number];
 
 /** How many of the agent's examples passed its last evaluation; out of date once its definition or an example changed. */
 export type EvaluationMark = { passed: number; total: number; outOfDate: boolean };
@@ -40,8 +42,16 @@ async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
     return (await response.json()) as T;
 }
 
-export async function listAgents(): Promise<Agent[]> {
-    return (await readJson<{ agents: Agent[] }>('/api/agents')).agents;
+/** All the agents, or only those in one state. */
+export async function listAgents(state?: AgentState): Promise<Agent[]> {
+    return (await readJson<{ agents: Agent[] }>(state === undefined ? '/api/agents' : `/api/agents?state=${state}`)).agents;
+}
+
+/** What an agent asks of its creator: change it, follow the tools it waits for, or check it on its examples. */
+export type ToDo = { agent: string; action: 'change' | 'follow'; tools: string[] } | { agent: string; action: 'check'; evaluation?: EvaluationMark };
+
+export async function listToDo(): Promise<ToDo[]> {
+    return (await readJson<{ toDo: ToDo[] }>('/api/to-do')).toDo;
 }
 
 export async function declareAgentReady(name: string): Promise<void> {

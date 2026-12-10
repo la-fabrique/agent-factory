@@ -116,6 +116,14 @@ export class Paul {
         return this.page.locator(`[data-tool-request="${name}"]`);
     }
 
+    toDo(agent: string) {
+        return this.page.locator(`[data-to-do="${agent}"]`);
+    }
+
+    toolCount(kind: 'validated' | 'requested') {
+        return this.page.locator(`[data-tool-count="${kind}"] [data-slot="stat-tile-value"]`);
+    }
+
     mcpServerNames() {
         return this.page.locator('[data-mcp-server]');
     }
