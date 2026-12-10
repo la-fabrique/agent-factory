@@ -22,6 +22,7 @@ import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
 import { AgentWorkspaces, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
+import { keycloakAccessTokens } from './shared/keycloak-access-token.ts';
 import { clientCredentialsToken } from './shared/keycloak-client-credentials.ts';
 
 const env = process.env;
@@ -42,12 +43,14 @@ const chatUrl = env.CHAT_URL || undefined;
 // Address of the factory UI, where Paul reads what the assistant wrote; unset, the assistant gets no link to give him.
 const factoryUiUrl = env.FACTORY_UI_URL || undefined;
 
+const keycloakIssuer = required('KEYCLOAK_ISSUER');
+
 // The factory publishes, withdraws and requests tools as the agent registry's publisher, with its own Keycloak client:
 // what Paul does goes through the factory's rules, never straight to the registry.
 const agentRegistryAccess = {
     url: new URL(required('AGENT_REGISTRY_URL')),
     token: clientCredentialsToken({
-        issuer: required('KEYCLOAK_ISSUER'),
+        issuer: keycloakIssuer,
         clientId: required('FACTORY_API_CLIENT_ID'),
         clientSecret: required('FACTORY_API_CLIENT_SECRET'),
         scope: env.AGENT_REGISTRY_SCOPE || 'agent-registry'
@@ -92,62 +95,68 @@ const agentRegistry = new RegistryAgentDeployments({
 });
 const parser = new YamlDefinitionParser();
 
-const server = createHttpServer([
-    createAssistantToolsHandler(
-        {
-            listValidatedMcpServers,
-            submitAgentDefinition: new SubmitAgentDefinition({
-                catalog,
-                parser,
-                loader: new DockerAgentDryRun({ binary: dockerAgentBinary, timeoutMs: dryRunTimeoutMs, env }),
-                store: { save: (name, yaml) => workspaces.saveDefinition(name, yaml) }
-            }),
-            declareAgentReady,
-            publishAgent: new PublishAgent({
-                readiness,
-                // Only a ready agent is published, and its draft is then the definition declared ready.
-                definitions: {
-                    of: async name => {
-                        const [yaml, digest] = await Promise.all([workspaces.draftOf(name), workspaces.readyDigestOf(name)]);
-                        const parsed = yaml === undefined ? undefined : parser.parse(yaml);
-                        return parsed?.ok && digest !== undefined ? { definition: parsed.value, digest } : undefined;
-                    }
-                },
-                registry: agentRegistry,
-                catalog,
-                llmBaseUrl,
-                // Unset: the company names no group, and every agent is offered to everyone.
-                knownGroups: (env.AGENT_GROUPS ?? '')
-                    .split(',')
-                    .map(group => group.trim())
-                    .filter(group => group !== '')
-            }),
-            startAgent: new StartAgent(storage),
-            writeWorkspaceFile: new WriteWorkspaceFile(storage),
-            requestTool: new RequestTool({ registry: toolRegistry, readyMarks: { erase: name => workspaces.eraseReady(name) }, isValidAgentName }),
-            followToolRequests,
-            recordExample: new RecordExample(workspaces),
-            evaluateAgent
-        },
-        { factoryUiUrl }
-    ),
-    createAgentsHandler(
-        {
-            listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools, evaluations }),
-            declareAgentReady,
-            deleteAgent: new DeleteAgent({
-                platform: agentRegistry,
-                requestedTools: { forget: agent => forgetDeletedAgent.execute(agent) },
-                workspaces
-            })
-        },
-        { chatUrl }
-    ),
-    createWorkspaceHandler(new ReadWorkspace(storage)),
-    createEvaluationHandler(evaluations),
-    createMcpServersHandler(listValidatedMcpServers),
-    createToolRequestsHandler(followToolRequests),
-    createSettingsHandler({ chatUrl })
-]);
+const server = createHttpServer(
+    [
+        createAssistantToolsHandler(
+            {
+                listValidatedMcpServers,
+                submitAgentDefinition: new SubmitAgentDefinition({
+                    catalog,
+                    parser,
+                    loader: new DockerAgentDryRun({ binary: dockerAgentBinary, timeoutMs: dryRunTimeoutMs, env }),
+                    store: { save: (name, yaml) => workspaces.saveDefinition(name, yaml) }
+                }),
+                declareAgentReady,
+                publishAgent: new PublishAgent({
+                    readiness,
+                    // Only a ready agent is published, and its draft is then the definition declared ready.
+                    definitions: {
+                        of: async name => {
+                            const [yaml, digest] = await Promise.all([workspaces.draftOf(name), workspaces.readyDigestOf(name)]);
+                            const parsed = yaml === undefined ? undefined : parser.parse(yaml);
+                            return parsed?.ok && digest !== undefined ? { definition: parsed.value, digest } : undefined;
+                        }
+                    },
+                    registry: agentRegistry,
+                    catalog,
+                    llmBaseUrl,
+                    // Unset: the company names no group, and every agent is offered to everyone.
+                    knownGroups: (env.AGENT_GROUPS ?? '')
+                        .split(',')
+                        .map(group => group.trim())
+                        .filter(group => group !== '')
+                }),
+                startAgent: new StartAgent(storage),
+                writeWorkspaceFile: new WriteWorkspaceFile(storage),
+                requestTool: new RequestTool({ registry: toolRegistry, readyMarks: { erase: name => workspaces.eraseReady(name) }, isValidAgentName }),
+                followToolRequests,
+                recordExample: new RecordExample(workspaces),
+                evaluateAgent
+            },
+            { factoryUiUrl }
+        ),
+        createAgentsHandler(
+            {
+                listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools, evaluations }),
+                declareAgentReady,
+                deleteAgent: new DeleteAgent({
+                    platform: agentRegistry,
+                    requestedTools: { forget: agent => forgetDeletedAgent.execute(agent) },
+                    workspaces
+                })
+            },
+            { chatUrl }
+        ),
+        createWorkspaceHandler(new ReadWorkspace(storage)),
+        createEvaluationHandler(evaluations),
+        createMcpServersHandler(listValidatedMcpServers),
+        createToolRequestsHandler(followToolRequests),
+        createSettingsHandler({ chatUrl })
+    ],
+    {
+        // The factory UI signs Paul in; his token names factory-api (FACTORY_API_AUDIENCE) among its audiences.
+        checkAccessToken: keycloakAccessTokens({ issuer: keycloakIssuer, audience: env.FACTORY_API_AUDIENCE || 'factory-api' })
+    }
+);
 
 server.listen(port, () => console.log(`factory-api : outils MCP de l'assistant sur :${port}/mcp, factory sur :${port}/api`));

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
@@ -27,6 +28,44 @@ async function publisherToken(): Promise<string> {
 }
 
 const asPublisher = async () => ({ headers: { authorization: `Bearer ${await publisherToken()}` } });
+
+// Paul's token as the factory's web app gets it (authorization code with PKCE), for the calls a scenario makes to
+// the factory API outside the page: the API refuses any call without one.
+async function paulFactoryToken(): Promise<string> {
+    const redirect = 'http://factory-ui:8080/';
+    const verifier = randomBytes(32).toString('base64url');
+    const authorize = new URL(`${oidcIssuer}/protocol/openid-connect/auth`);
+    authorize.search = new URLSearchParams({
+        client_id: 'factory-ui',
+        redirect_uri: redirect,
+        response_type: 'code',
+        scope: 'openid',
+        code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method: 'S256'
+    }).toString();
+    const loginPage = await fetch(authorize, { redirect: 'manual' });
+    const cookie = loginPage.headers
+        .getSetCookie()
+        .map(value => value.split(';')[0])
+        .join('; ');
+    const action = /<form[^>]*action="([^"]+)"/.exec(await loginPage.text())?.[1];
+    if (action === undefined) throw new Error(`Keycloak: no login form for paul (status ${loginPage.status})`);
+    const login = await fetch(action.replaceAll('&amp;', '&'), {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', cookie },
+        body: new URLSearchParams({ username: 'paul', password: 'paul', credentialId: '' })
+    });
+    const code = new URL(login.headers.get('location') ?? '', redirect).searchParams.get('code');
+    if (code === null) throw new Error(`Keycloak: sign-in refused for paul (status ${login.status})`);
+    const response = await fetch(`${oidcIssuer}/protocol/openid-connect/token`, {
+        method: 'POST',
+        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: 'factory-ui', redirect_uri: redirect, code, code_verifier: verifier })
+    });
+    const { access_token } = (await response.json()) as { access_token?: string };
+    if (access_token === undefined) throw new Error(`Keycloak: no factory token for paul (status ${response.status})`);
+    return access_token;
+}
 // The volume factory-api keeps the drafts and the ready marks in, mounted in the test container.
 const definitionsDir = process.env.DEFINITIONS_DIR;
 /** The company's chat the factory leads to; the test container cannot reach it, only see the browser leave for it. */
@@ -132,7 +171,10 @@ export class Stack {
     }
 
     async changeToolRequestState(name: string, state: string): Promise<void> {
-        const response = await this.request.patch(`${factoryApiUrl}/api/tool-requests/${name}`, { data: { state } });
+        const response = await this.request.patch(`${factoryApiUrl}/api/tool-requests/${name}`, {
+            data: { state },
+            headers: { authorization: `Bearer ${await paulFactoryToken()}` }
+        });
         expect(response.status(), await response.text()).toBe(200);
     }
 

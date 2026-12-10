@@ -1,11 +1,13 @@
 // Tokens of the development realm. A person signs in as in the chat's web app (authorization code with PKCE, public
 // client): the realm grants no password shortcut, so the runner fills in Keycloak's login form like a browser would.
-// The chat then exchanges that token for one the agent registry accepts; a publisher uses its service account.
+// The chat then exchanges that token for one the agent registry accepts; a publisher uses its service account. Paul
+// signs in to the factory through its own web app's client, whose token the factory API requires.
 import { createHash, randomBytes } from 'node:crypto';
 
 const issuer = process.env.OIDC_ISSUER ?? 'http://keycloak.chat.local:8180/realms/agents';
-const CHAT_UI = 'chat-ui';
-const CHAT_UI_REDIRECT = 'http://localhost:5175/';
+type WebApp = { id: string; redirect: string };
+const CHAT_UI: WebApp = { id: 'chat-ui', redirect: 'http://localhost:5175/' };
+const FACTORY_UI: WebApp = { id: 'factory-ui', redirect: 'http://factory-ui:8080/' };
 const CHAT_API = { id: 'chat-api', secret: process.env.CHAT_API_CLIENT_SECRET ?? 'chat-api-dev-secret' };
 const PUBLISHER = { id: 'agent-publisher', secret: process.env.AGENT_PUBLISHER_SECRET ?? 'agent-publisher-dev-secret' };
 const REGISTRY_SCOPE = 'agent-registry';
@@ -32,13 +34,13 @@ function cachedBy<K>(fetchToken: (key: K) => Promise<string>): (key: K) => Promi
     };
 }
 
-/** The person's token, as the chat's web app gets it; the password of each development person is their username. */
-async function signIn(username: string): Promise<string> {
+/** The person's token, as a web app gets it; the password of each development person is their username. */
+async function signIn(username: string, app: WebApp): Promise<string> {
     const verifier = randomBytes(32).toString('base64url');
     const authorize = new URL(`${issuer}/protocol/openid-connect/auth`);
     authorize.search = new URLSearchParams({
-        client_id: CHAT_UI,
-        redirect_uri: CHAT_UI_REDIRECT,
+        client_id: app.id,
+        redirect_uri: app.redirect,
         response_type: 'code',
         scope: 'openid',
         code_challenge: createHash('sha256').update(verifier).digest('base64url'),
@@ -57,9 +59,9 @@ async function signIn(username: string): Promise<string> {
         headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: cookies },
         body: new URLSearchParams({ username, password: username, credentialId: '' })
     });
-    const code = new URL(login.headers.get('location') ?? '', CHAT_UI_REDIRECT).searchParams.get('code');
+    const code = new URL(login.headers.get('location') ?? '', app.redirect).searchParams.get('code');
     if (!code) throw new Error(`Keycloak: sign-in refused for ${username} (status ${login.status})`);
-    return token({ grant_type: 'authorization_code', client_id: CHAT_UI, redirect_uri: CHAT_UI_REDIRECT, code, code_verifier: verifier }, username);
+    return token({ grant_type: 'authorization_code', client_id: app.id, redirect_uri: app.redirect, code, code_verifier: verifier }, username);
 }
 
 /** What the chat reads the agent registry with on the person's behalf: their token, exchanged for the registry. */
@@ -69,7 +71,7 @@ export const registryTokenOf = cachedBy(async (username: string) =>
             grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
             client_id: CHAT_API.id,
             client_secret: CHAT_API.secret,
-            subject_token: await signIn(username),
+            subject_token: await signIn(username, CHAT_UI),
             subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
             scope: REGISTRY_SCOPE
         },
@@ -81,3 +83,6 @@ export const registryTokenOf = cachedBy(async (username: string) =>
 export const publisherToken = cachedBy(async (_: 'publisher') =>
     token({ grant_type: 'client_credentials', client_id: PUBLISHER.id, client_secret: PUBLISHER.secret, scope: REGISTRY_SCOPE }, PUBLISHER.id)
 );
+
+/** What the factory's web app calls the factory API with once the person has signed in. */
+export const factoryTokenOf = cachedBy((username: string) => signIn(username, FACTORY_UI));
