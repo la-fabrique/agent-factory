@@ -126,6 +126,9 @@ The words used across the vision, the roadmap, the epics and the architecture. U
 | Tool         | Something an agent can use to act or read data, e.g. the "HR documents" tool.    |
 | MCP server   | A tool offered over MCP.                                                         |
 | Validated MCP server | An `MCPServer` of the agent registry: the only MCP servers an agent may use. |
+| Company setting | A variable or a secret the IT declares for the agents; a secret has a destination, its value is never shown. |
+| Agent variable | A plain value of one agent, such as its repository's name, given by the assistant; never a secret. |
+| Secret destination | Where a secret may be sent, such as "github.com"; the agent never holds the secret's value. |
 
 ### Design
 

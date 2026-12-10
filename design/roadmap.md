@@ -95,6 +95,21 @@ Epics:
 
 - Check an agent on examples
 
+### B5. Paul picks the company settings his agent needs
+
+Demo: Paul describes the product documentation agent, linked to the "acme/doc-produit" repository. The assistant
+offers him the token "GITHUB_TOKEN_DOC" the IT declared for the documentation repositories, saying it gives write
+access to them; Paul agrees. The assistant turns the repository's name into the agent's variable "REPO_NAME", and never
+asks Paul for a secret.
+
+Requires: F9.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Choose the agent settings
+
 ## Factory
 
 ### F1. The factory keeps Paul's agent until he declares it ready
@@ -209,6 +224,24 @@ Hypotheses to resolve: none.
 Epics:
 
 - Choose who uses an agent
+
+### F9. Paul's agent uses the company's variables and secrets
+
+Demo: the IT has declared the variable "STAGING_BASE_URL" and the secret "GITHUB_TOKEN_DOC", sent to "github.com";
+Paul sees both in the factory, without the token's value. The factory refuses the product documentation agent's
+definition that uses "JIRA_API_KEY", which the IT has not declared, or that sends the token to "rh-documents", and
+accepts the one that uses "GITHUB_TOKEN_DOC" and its own variable "REPO_NAME". Paul reads them on the agent's page.
+Published, the agent reaches "github.com" with the token; Marie asks it to show its environment and does not get the
+token's value.
+
+Requires: nothing.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Use the company settings
+- Give the settings to a published agent
 
 ## Journeys
 
