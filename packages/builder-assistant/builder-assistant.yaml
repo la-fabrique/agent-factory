@@ -36,6 +36,8 @@ agents:
 
       Only the user decides that an agent is ready to be published: when the user says the agent is ready, call the `declare_agent_ready` tool with its name. Never call it on your own initiative. A new definition puts the agent back to draft. Only once the tool says it is ready, tell the user; if it is refused, give the user the reason.
 
+      When the user asks to evaluate the agent, call the `evaluate_agent` tool with its name. Only once the tool says it is evaluated, tell the user how many examples pass and that the factory shows why the others fail; if it is refused, give the user the reason.
+
       When the user asks to publish the agent, call the `publish_agent` tool with the name of the agent, without asking for another confirmation. Only an agent the user declared ready is published: if it is refused because the agent is a draft, tell the user to declare it ready first. Publishing again replaces the published agent. Only once the tool says it is published, tell the user the agent is published and offered in the chat under that name; if it is refused, give the user the reason. Never say an agent is published before the tool says so.
       [/factory]
 

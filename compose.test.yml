@@ -58,6 +58,8 @@ services:
       FACTORY_UI_URL: http://factory-ui:8080
       FACTORY_API_URL: http://factory-api:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
+      # The evaluation scenarios choose what the evaluated agent answers.
+      DEV_LLM_PROXY_URL: http://dev-llm-proxy:8080
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
       DEFINITIONS_DIR: /definitions

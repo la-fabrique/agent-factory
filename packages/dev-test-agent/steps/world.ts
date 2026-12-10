@@ -1,7 +1,7 @@
 import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
 import { removeScenarioMcpServers, sendToAgent, withdrawPublishedAgents } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
-import type { Factory, FactoryAgent, FactorySettings, OpenedTool, ToolReply, ValidatedMcpServer } from './clients/factory.ts';
+import type { Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToolReply, ValidatedMcpServer } from './clients/factory.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
 import { selectLlmKeyRegistryScenario } from './clients/llm-key-registry.ts';
 
@@ -37,6 +37,8 @@ export class ScenarioWorld extends World {
     readyRefusal: string | undefined;
     /** Why the factory did not delete the agent. */
     deletionRefusal: string | undefined;
+    /** The evaluation of an agent Paul opened in the factory. */
+    evaluation: Evaluation | undefined;
     /** The requested tool Paul opened in the factory. */
     openedTool: OpenedTool | undefined;
 

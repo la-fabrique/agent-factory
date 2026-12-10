@@ -1,3 +1,5 @@
+import { slugOf } from '../../../shared/slug.ts';
+
 // Used as a folder name in the storage and as the agent's name in the registry: no path or special character may get
 // through.
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -13,13 +15,7 @@ export const deletedAgentReason = (name: string): string =>
 
 /** "Congés RH" becomes "conges-rh"; undefined when nothing readable is left. */
 export function normalizeAgentName(requested: string): string | undefined {
-    const name = requested
-        .normalize('NFD')
-        .replace(/\p{M}/gu, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .slice(0, MAX_LENGTH)
-        .replace(/^-+|-+$/g, '');
+    const name = slugOf(requested, MAX_LENGTH);
     return isValidAgentName(name) ? name : undefined;
 }
 
@@ -37,3 +33,9 @@ export const workspaceDir = (name: string): string => name;
 
 /** The definition's path inside the agent's workspace: Docker Agent runs it under this name. */
 export const definitionPath = (name: string): string => `${name}.yaml`;
+
+// Beside the workspaces, never in them: a published or evaluated agent mounts only its own folder, so it cannot read
+// what its answers must say. No agent name starts with a dot.
+export const EVALUATIONS_DIR = '.evaluations';
+/** The folder Docker Agent's eval reads the cases from, relative to the volume. */
+export const examplesDir = (name: string): string => `${EVALUATIONS_DIR}/${name}/cases`;

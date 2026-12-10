@@ -6,7 +6,8 @@ export type StreamedReply = { text: string } | { tool: string; input: Record<str
 // the factory's reasons then reach Paul's reply.
 export type Reply = StreamedReply | { conclusion: string };
 
-export type Scenario = { turns: Partial<Record<number, Reply[]>> };
+// An agent under evaluation gets its answer from the active scenario, whatever the question.
+export type Scenario = { turns: Partial<Record<number, Reply[]>>; evaluatedAnswer?: string };
 
 const QUESTIONS_TEXT = "Pour bien définir cet agent : qui l'utilisera, et à partir de quels documents doit-il répondre sur les congés ?";
 const QUESTIONS: Reply = { text: QUESTIONS_TEXT };
@@ -162,7 +163,10 @@ export const SCENARIOS: Record<string, Scenario> = {
         turns: { 0: [{ tool: 'shell', input: { cmd: 'ls -RA /definitions' } }, { conclusion: 'Voici ce que je vois dans /definitions.' }] }
     },
     // Chat conversations with the assistant: every turn gets the plain unscripted text reply, never a tool call.
-    'chat-replies': { turns: {} }
+    'chat-replies': { turns: {} },
+    // The HR support agent under evaluation answers the leave question right and the RTT one wrong.
+    'answer-without-rtt': { turns: {}, evaluatedAnswer: 'You get 25 days of leave and no RTT days' },
+    'answer-every-example': { turns: {}, evaluatedAnswer: 'You get 25 days of leave and 10 days of RTT' }
 };
 
 export const DEFAULT_SCENARIO = 'build-support-rh';

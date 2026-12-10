@@ -10,6 +10,13 @@ export interface Workspaces {
     markReady(name: string, digest: string): Promise<void>;
 }
 
+// How the agent fared on its examples; it was never evaluated without a mark.
+export interface Evaluations {
+    markOf(name: string): Promise<{ passed: number; total: number; outOfDate: boolean } | undefined>;
+    /** The questions of the examples that failed on its last evaluation, even an out-of-date one. */
+    failingQuestionsOf(name: string): Promise<string[]>;
+}
+
 // Every agent the registry offers is published, whoever published it.
 export interface PublishedAgents {
     listPublished(): Promise<{ name: string }[]>;

@@ -1,12 +1,21 @@
 import { createHttpServer } from './api/http/index.ts';
 import { createAssistantToolsHandler } from './api/mcp/index.ts';
-import { createAgentsHandler, createMcpServersHandler, createSettingsHandler, createToolRequestsHandler, createWorkspaceHandler } from './api/rest/index.ts';
+import {
+    createAgentsHandler,
+    createEvaluationHandler,
+    createMcpServersHandler,
+    createSettingsHandler,
+    createToolRequestsHandler,
+    createWorkspaceHandler
+} from './api/rest/index.ts';
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents } from './modules/agents/index.ts';
 import { RegistryMcpServers } from './modules/catalog/adapters/registry-mcp-servers.ts';
 import { ListValidatedMcpServers } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
 import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-definition-parser.ts';
 import { SubmitAgentDefinition } from './modules/definitions/index.ts';
+import { DockerAgentEval } from './modules/evaluations/adapters/docker-agent-eval.ts';
+import { AgentEvaluations, EvaluateAgent, RecordExample } from './modules/evaluations/index.ts';
 import { RegistryAgentDeployments } from './modules/publication/adapters/registry-agent-deployments.ts';
 import { PublishAgent } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
@@ -43,7 +52,25 @@ const toolRegistry = new RegistryToolRequests(agentRegistryUrl);
 const followToolRequests = new FollowToolRequests(toolRegistry);
 const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
-const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools });
+const llmBaseUrl = required('LLM_BASE_URL');
+const evaluations = new AgentEvaluations(workspaces);
+const evaluateAgent = new EvaluateAgent({
+    store: workspaces,
+    evaluator: new DockerAgentEval({
+        binary: dockerAgentBinary,
+        definitionsDir,
+        agentImage: required('EVALUATION_AGENT_IMAGE'),
+        baseImage: required('EVALUATION_BASE_IMAGE'),
+        judgeModel: required('EVALUATION_JUDGE_MODEL'),
+        containerRuntime: required('EVALUATION_CONTAINER_RUNTIME'),
+        llmBaseUrl,
+        llmKey: required('EVALUATION_LLM_KEY'),
+        // Each example is one run of the agent, plus the image build on a first evaluation.
+        timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000),
+        env
+    })
+});
+const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools, evaluations });
 const agentRegistry = new RegistryAgentDeployments({
     apiUrl: agentRegistryUrl,
     image: required('PUBLISHED_AGENT_IMAGE'),
@@ -77,18 +104,20 @@ const server = createHttpServer([
                 },
                 registry: agentRegistry,
                 catalog,
-                llmBaseUrl: required('LLM_BASE_URL')
+                llmBaseUrl
             }),
             startAgent: new StartAgent(storage),
             writeWorkspaceFile: new WriteWorkspaceFile(storage),
             requestTool: new RequestTool({ registry: toolRegistry, readyMarks: { erase: name => workspaces.eraseReady(name) }, isValidAgentName }),
-            followToolRequests
+            followToolRequests,
+            recordExample: new RecordExample(workspaces),
+            evaluateAgent
         },
         { factoryUiUrl }
     ),
     createAgentsHandler(
         {
-            listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools }),
+            listAgents: new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools, evaluations }),
             declareAgentReady,
             deleteAgent: new DeleteAgent({
                 platform: agentRegistry,
@@ -99,6 +128,7 @@ const server = createHttpServer([
         { chatUrl }
     ),
     createWorkspaceHandler(new ReadWorkspace(storage)),
+    createEvaluationHandler(evaluations),
     createMcpServersHandler(listValidatedMcpServers),
     createToolRequestsHandler(followToolRequests),
     createSettingsHandler({ chatUrl })

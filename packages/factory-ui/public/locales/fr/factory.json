@@ -53,7 +53,10 @@
             "confirm": "Supprimer",
             "cancel": "Annuler",
             "failed": "L’agent n’a pas été supprimé :"
-        }
+        },
+        "openEvaluationOf": "Ouvrir l’évaluation de l’agent « {{name}} »",
+        "evaluation": "{{passed}} exemples sur {{total}} passent",
+        "evaluationOutOfDate": "{{passed}} exemples sur {{total}} passaient (obsolète)"
     },
     "workspace": {
         "title": "Workspace",
@@ -101,5 +104,20 @@
         "signInAgain": "Se reconnecter",
         "expired": "session expirée",
         "unavailable": "Factory indisponible : {{reason}}"
+    },
+    "evaluation": {
+        "title": "Évaluation",
+        "lead": "Les exemples de l’agent « {{name}} » : la question posée, ce que la réponse doit dire, et si sa dernière définition le dit.",
+        "unavailable": "L’évaluation est indisponible :",
+        "none": "Aucun exemple pour l’instant : donnez-en à l’assistant.",
+        "examples": "Exemples",
+        "question": "Question",
+        "expected": "La réponse doit dire",
+        "result": "Résultat",
+        "summary": "{{passed}} exemples sur {{total}} passent.",
+        "notEvaluated": "Pas encore évalué.",
+        "outOfDate": "Obsolète : la définition ou un exemple a changé depuis la dernière évaluation",
+        "passes": "Passe",
+        "fails": "Échoue"
     }
 }
