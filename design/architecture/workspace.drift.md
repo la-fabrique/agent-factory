@@ -1,6 +1,5 @@
-# C4 drift — Factory UI, Factory API, Agent registry
+# C4 drift — Keycloak access to the registry, chat link to the factory
 
-Scope: Factory UI, Factory API and its components (Factory REST API, Assistant MCP tools, Validated MCP servers access, Tool requests, Definition check, Docker Agent CLI, Publication, Agent states, Agent workspaces), Agent registry.
+Scope: Agent registry API, Factory API and its Publication, Validated MCP servers access, Tool requests and Assistant MCP tools components, Factory UI, Agent Chat, Keycloak.
 
-## Decisions
-- 0010 Factory UI without conversation, signed in through Keycloak: the ADR has the factory UI relay the deletion of an agent to the factory API; the model's Factory UI → Factory REST API relationship covers only reads, the ready declaration and request updates
+No drift.

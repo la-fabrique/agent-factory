@@ -10,8 +10,10 @@
 ## Choix techniques
 
 - Point d'entrée : `design/vision.md`. Un besoin hors de son périmètre se signale avant d'écrire.
-- La vision reste fonctionnelle : ce que vivent les personnes, jamais une technologie, un format ou un
-  protocole (ni YAML, ni MCP, ni Docker Agent). Le technique va dans `design/architecture/`.
+- La vision reste fonctionnelle et générale : ce que fait la plateforme et chacun de ses outils (assistant,
+  factory, évaluation, déploiement), jamais un détail de fonctionnement (règle de publication, choix de
+  groupes…) ni une technologie, un format ou un protocole (ni YAML, ni MCP, ni Docker Agent). Le détail
+  va dans la roadmap et les épiques, le technique dans `design/architecture/`.
 - Runtime : Docker Agent seul. Capacités natives d'abord, en citant la page de sa documentation ; version épinglée.
 - Systèmes extérieurs par standards seulement : LLM par API compatible Anthropic (Messages) ou OpenAI (Chat Completions), outils MCP (HTTP streamable) choisis dans le registre MCP.
 - Outils natifs de Docker Agent (`shell`, `filesystem`…) autorisés par défaut dans un YAML produit ; un agent produit ne tourne que dans un conteneur isolé (sandbox), jamais sur l'hôte.

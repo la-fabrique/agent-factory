@@ -1,3 +1,4 @@
+import { type AgentRegistryAccess, callAgentRegistry } from '../../../shared/agent-registry-access.ts';
 import { TOOL_STATE_LABEL } from '../../tool-requests/index.ts';
 import type { ValidatedMcpCatalog } from '../application/ports.ts';
 import type { ValidatedMcpServer } from '../domain/validated-mcp-server.ts';
@@ -16,10 +17,10 @@ type McpServerResource = {
 // not running for an agent to reach. A tool still requested is left out, even once it has a URL: the company has not
 // validated it yet.
 export class RegistryMcpServers implements ValidatedMcpCatalog {
-    private readonly apiUrl: URL;
+    private readonly registry: AgentRegistryAccess;
 
-    constructor(apiUrl: URL) {
-        this.apiUrl = apiUrl;
+    constructor(registry: AgentRegistryAccess) {
+        this.registry = registry;
     }
 
     async list(): Promise<ValidatedMcpServer[]> {
@@ -35,7 +36,7 @@ export class RegistryMcpServers implements ValidatedMcpCatalog {
     }
 
     private async page(path: string): Promise<{ items: unknown[]; nextCursor?: string }> {
-        const response = await fetch(new URL(path, this.apiUrl)).catch(() => undefined);
+        const response = await callAgentRegistry(this.registry, path);
         if (response === undefined) throw new Error("registre d'agents injoignable");
         if (!response.ok) throw new Error(`registre d'agents indisponible (HTTP ${response.status})`);
         const body: unknown = await response.json();

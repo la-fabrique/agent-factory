@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { type AgentRegistryAccess, callAgentRegistry } from '../../../shared/agent-registry-access.ts';
 import { workspaceDir } from '../../workspaces/index.ts';
 import type { AgentDeployment, AgentRegistry } from '../application/ports.ts';
 
 export type RegistryAgentDeploymentsConfig = {
-    apiUrl: URL;
+    registry: AgentRegistryAccess;
     image: string;
     /** Runtime of the registry where the published agents run. */
     runtime: string;
@@ -13,6 +14,8 @@ export type RegistryAgentDeploymentsConfig = {
 };
 
 const PUBLISHED_BY = 'la-fabrique.github.io/published-by';
+// The registry offers the agent only to the members of these groups, comma-separated; without it, to everyone.
+const GROUPS = 'la-fabrique.github.io/groups';
 const FACTORY = 'factory';
 const POLL_MS = 1000;
 const UNREACHABLE = "registre d'agents injoignable";
@@ -96,11 +99,12 @@ export class RegistryAgentDeployments implements AgentRegistry {
     }
 
     // The registry refuses an agent that names an unknown MCP server, and blocks its deployment once the server is gone.
-    private agentOf({ name, mcpServers }: AgentDeployment): Record<string, unknown> {
+    private agentOf({ name, mcpServers, groups }: AgentDeployment): Record<string, unknown> {
+        const annotations = { 'la-fabrique.github.io/auth': 'static', [PUBLISHED_BY]: FACTORY, ...(groups.length > 0 ? { [GROUPS]: groups.join(',') } : {}) };
         return {
             apiVersion: 'ar.dev/v1alpha1',
             kind: 'Agent',
-            metadata: { name, annotations: { 'la-fabrique.github.io/auth': 'static', [PUBLISHED_BY]: FACTORY } },
+            metadata: { name, annotations },
             spec: { source: { image: this.config.image, endpoints: [AG_UI] }, mcpServers: mcpServers.map(server => ({ kind: 'MCPServer', name: server })) }
         };
     }
@@ -146,11 +150,11 @@ export class RegistryAgentDeployments implements AgentRegistry {
 
     // undefined for a tolerated status.
     private async call(method: string, path: string, body?: unknown, tolerated: number[] = []): Promise<unknown> {
-        const response = await fetch(new URL(path, this.config.apiUrl), {
+        const response = await callAgentRegistry(this.config.registry, path, {
             method,
             body: body === undefined ? undefined : JSON.stringify(body),
             headers: body === undefined ? undefined : { 'content-type': 'application/yaml' }
-        }).catch(() => undefined);
+        });
         if (response === undefined) throw new Error(UNREACHABLE);
         if (tolerated.includes(response.status)) return undefined;
         if (!response.ok) throw new Error(`registre d'agents : réponse ${response.status} à ${method} ${path}`);

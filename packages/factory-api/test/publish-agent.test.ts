@@ -44,7 +44,17 @@ function platform(
         }
     };
     const catalog = { list: async () => options.validated ?? [{ name: 'rh-documents', url: RH_DOCUMENTS }] };
-    return { deployed, publish: new PublishAgent({ readiness, definitions, registry, catalog, llmBaseUrl: LLM_URL }) };
+    return {
+        deployed,
+        publish: new PublishAgent({
+            readiness,
+            definitions,
+            registry,
+            catalog,
+            llmBaseUrl: LLM_URL,
+            knownGroups: ['human-resources', 'it', 'executive-committee']
+        })
+    };
 }
 
 describe('publier un agent', () => {
@@ -52,6 +62,30 @@ describe('publier un agent', () => {
         const { publish, deployed } = platform();
         assert.deepEqual(await publish.execute('support-rh'), { status: 'published', name: 'support-rh' });
         assert.equal(deployed.get('support-rh')?.digest, 'sha256:d1');
+    });
+
+    it('publie l’agent pour tout le monde quand aucun groupe n’est choisi', async () => {
+        const { publish, deployed } = platform();
+        await publish.execute('support-rh');
+        assert.deepEqual(deployed.get('support-rh')?.groups, []);
+    });
+
+    it('publie l’agent pour les seuls groupes choisis, sans doublon', async () => {
+        const { publish, deployed } = platform();
+        await publish.execute('support-rh', ['human-resources', 'it', 'it']);
+        assert.deepEqual(deployed.get('support-rh')?.groups, ['human-resources', 'it']);
+    });
+
+    it('refuse un groupe que la factory ne connaît pas, en donnant les groupes possibles, sans rien déployer', async () => {
+        const { publish, deployed } = platform();
+        const result = await publish.execute('support-rh', ['human-resources', 'finance']);
+        assert.ok(result.status === 'refused' && result.reason.includes('finance') && result.reason.includes('executive-committee'));
+        assert.doesNotMatch(result.status === 'refused' ? result.reason : '', /human-resources,.*finance/);
+        assert.equal(deployed.size, 0);
+    });
+
+    it('rend les groupes pour lesquels un agent peut être publié', () => {
+        assert.deepEqual(platform().publish.knownGroups(), ['human-resources', 'it', 'executive-committee']);
     });
 
     it('refuse un agent sans définition acceptée, sans rien déployer', async () => {

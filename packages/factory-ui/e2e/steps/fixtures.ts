@@ -5,6 +5,26 @@ import { test as base, createBdd } from 'playwright-bdd';
 
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 const agentRegistryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
+const oidcIssuer = process.env.OIDC_ISSUER ?? 'http://keycloak.chat.local:8180/realms/agents';
+
+// The scenarios clean the registry up as the company's pipelines would: with the agent-publisher service account, the
+// only role that changes the registry, and that sees all of it.
+async function publisherToken(): Promise<string> {
+    const response = await fetch(`${oidcIssuer}/protocol/openid-connect/token`, {
+        method: 'POST',
+        body: new URLSearchParams({
+            grant_type: 'client_credentials',
+            client_id: 'agent-publisher',
+            client_secret: process.env.AGENT_PUBLISHER_SECRET ?? 'agent-publisher-dev-secret',
+            scope: 'agent-registry'
+        })
+    });
+    const { access_token } = (await response.json()) as { access_token?: string };
+    if (access_token === undefined) throw new Error(`Keycloak: no agent-publisher token (status ${response.status})`);
+    return access_token;
+}
+
+const asPublisher = async () => ({ headers: { authorization: `Bearer ${await publisherToken()}` } });
 // The volume factory-api keeps the drafts and the ready marks in, mounted in the test container.
 const definitionsDir = process.env.DEFINITIONS_DIR;
 /** The company's chat the factory leads to; the test container cannot reach it, only see the browser leave for it. */
@@ -126,32 +146,32 @@ export class Stack {
 
     // The tools requested by the factory, and only those: the company's validated MCP servers stay.
     private async removeToolRequests(): Promise<void> {
-        const response = await this.request.get(`${agentRegistryUrl}/v0/mcpservers?latestOnly=true`);
+        const response = await this.request.get(`${agentRegistryUrl}/v0/mcpservers?latestOnly=true`, await asPublisher());
         expect(response.status(), await response.text()).toBe(200);
         const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string; labels?: Record<string, string> } }[] };
         for (const { metadata } of items) {
             if (metadata?.labels?.['la-fabrique.github.io/tool-state'] === undefined || metadata.name === undefined) continue;
-            await this.request.delete(`${agentRegistryUrl}/v0/mcpservers/${metadata.name}/latest`);
+            await this.request.delete(`${agentRegistryUrl}/v0/mcpservers/${metadata.name}/latest`, await asPublisher());
         }
     }
 
     // The agents the factory published, and only those: the registry's own agents stay.
     private async withdrawPublishedAgents(): Promise<void> {
-        const response = await this.request.get(`${agentRegistryUrl}/v0/agents`);
+        const response = await this.request.get(`${agentRegistryUrl}/v0/agents`, await asPublisher());
         expect(response.status(), await response.text()).toBe(200);
         const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string; annotations?: Record<string, string> } }[] };
         for (const { metadata } of items) {
             if (metadata?.annotations?.['la-fabrique.github.io/published-by'] !== 'factory' || metadata.name === undefined) continue;
-            await this.request.delete(`${agentRegistryUrl}/v0/deployments/${metadata.name}`);
+            await this.request.delete(`${agentRegistryUrl}/v0/deployments/${metadata.name}`, await asPublisher());
             // A deleted deployment answers 404 at once but keeps its name until the registry purges it.
             await expect.poll(async () => this.isDeployed(metadata.name ?? ''), { timeout: 60_000 }).toBe(false);
-            await this.request.delete(`${agentRegistryUrl}/v0/agents/${metadata.name}/latest`);
+            await this.request.delete(`${agentRegistryUrl}/v0/agents/${metadata.name}/latest`, await asPublisher());
         }
     }
 
     /** The agents the chat offers: those the registry runs, ready. */
     async offeredAgents(): Promise<string[]> {
-        const response = await this.request.get(`${agentRegistryUrl}/v0/deployments`);
+        const response = await this.request.get(`${agentRegistryUrl}/v0/deployments`, await asPublisher());
         expect(response.status(), await response.text()).toBe(200);
         const { items = [] } = (await response.json()) as {
             items?: { spec?: { targetRef?: { kind?: string; name?: string } }; status?: { conditions?: { type?: string; status?: string }[] } }[];
@@ -165,7 +185,7 @@ export class Stack {
 
     /** Whether the registry still has a deployment of the agent, one it is removing included. */
     async isDeployed(name: string): Promise<boolean> {
-        const response = await this.request.get(`${agentRegistryUrl}/v0/deployments?includeTerminating=true`);
+        const response = await this.request.get(`${agentRegistryUrl}/v0/deployments?includeTerminating=true`, await asPublisher());
         const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string } }[] };
         return items.some(({ metadata }) => metadata?.name === name);
     }

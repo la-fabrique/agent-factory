@@ -196,6 +196,20 @@ Epics:
 
 - Evaluate an agent
 
+### F8. Paul chooses who uses his agent
+
+Demo: Paul asks the assistant to publish the HR support agent; the assistant offers the groups the factory knows,
+"human-resources", "it" and "executive-committee", and Paul picks "human-resources". In the chat, Marie, in human
+resources, finds the agent; Jean, in IT, does not. Paul republishes it for "it": Jean finds it, Marie no longer does.
+
+Requires: nothing.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Choose who uses an agent
+
 ## Journeys
 
 ### D1. Paul creates and publishes his agent, which Marie uses in the chat

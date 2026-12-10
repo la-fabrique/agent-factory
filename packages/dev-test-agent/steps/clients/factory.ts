@@ -120,8 +120,8 @@ export async function readSettings(factory: Factory): Promise<FactorySettings> {
 
 // The tool the assistant calls when Paul asks to publish, called directly on a factory the assistant does not reach:
 // gives back the text the assistant would relay.
-export async function publishAgentIn(factory: Factory, name: string): Promise<string> {
-    const result = await callTool(FACTORY_URLS[factory], 'publish_agent', { name });
+export async function publishAgentIn(factory: Factory, name: string, groups: string[] = []): Promise<string> {
+    const result = await callTool(FACTORY_URLS[factory], 'publish_agent', groups.length > 0 ? { name, groups } : { name });
     return (result.content ?? []).map(item => item.text ?? '').join('\n');
 }
 
@@ -174,7 +174,7 @@ async function callAssistantTool(name: string, args: Record<string, string>): Pr
 
 type ToolResult = { structuredContent?: unknown; content?: { text?: string }[]; isError?: boolean };
 
-async function callTool(baseUrl: string, name: string, args: Record<string, string>): Promise<ToolResult> {
+async function callTool(baseUrl: string, name: string, args: Record<string, string | string[]>): Promise<ToolResult> {
     const response = await fetch(`${baseUrl}/mcp`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },

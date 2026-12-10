@@ -11,8 +11,10 @@ import (
 )
 
 const (
-	AuthAnnotation     = "la-fabrique.github.io/auth"
-	AudienceAnnotation = "la-fabrique.github.io/audience"
+	// Prefix of every annotation the chat reads on an agent.
+	Prefix             = "la-fabrique.github.io/"
+	AuthAnnotation     = Prefix + "auth"
+	AudienceAnnotation = Prefix + "audience"
 )
 
 // Check is a Prepare hook for agents: it runs after the registry's own validation, before the agent is stored.

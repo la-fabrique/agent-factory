@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
@@ -13,6 +15,9 @@ import (
 	"github.com/agentregistry-dev/agentregistry/pkg/registry"
 	"github.com/agentregistry-dev/agentregistry/pkg/types"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/deka/ai-build/agent-registry/internal/access"
 	"github.com/deka/ai-build/agent-registry/internal/agentauth"
 	"github.com/deka/ai-build/agent-registry/internal/docker"
 	"github.com/deka/ai-build/agent-registry/internal/external"
@@ -28,22 +33,54 @@ func main() {
 		}
 		return
 	}
-	vault, llmKeys, err := secretKeepers()
-	if err != nil {
-		slog.Error("invalid secrets configuration", "error", err)
+	if err := run(context.Background()); err != nil {
+		slog.Error("failed to start the agent registry", "error", err)
 		os.Exit(1)
 	}
+}
+
+func run(ctx context.Context) error {
+	issuer := os.Getenv("AGENT_REGISTRY_OIDC_ISSUER")
+	if issuer == "" {
+		return errors.New("AGENT_REGISTRY_OIDC_ISSUER is required: every call to the registry carries a Keycloak token")
+	}
+	audience := os.Getenv("AGENT_REGISTRY_OIDC_AUDIENCE")
+	if audience == "" {
+		audience = "agent-registry"
+	}
+	vault, llmKeys, err := secretKeepers()
+	if err != nil {
+		return fmt.Errorf("invalid secrets configuration: %w", err)
+	}
+	// The same database as agentregistry's: the access rules read who each agent is meant for.
+	db, err := pgxpool.New(ctx, os.Getenv("AGENT_REGISTRY_DATABASE_URL"))
+	if err != nil {
+		return fmt.Errorf("open the registry database: %w", err)
+	}
+	defer db.Close()
+	rules := access.NewRules(db)
 	externalRuntime, dockerRuntime := external.New(), docker.New(vault, llmKeys)
-	err = registry.App(context.Background(), types.AppOptions{
+	return registry.App(ctx, types.AppOptions{
 		DeploymentAdapters: map[string]types.DeploymentAdapter{
 			externalRuntime.Type(): externalRuntime,
 			dockerRuntime.Type():   dockerRuntime,
 		},
-		Prepares: map[string]types.Prepare{v1alpha1.KindAgent: agentauth.Check},
+		Prepares:      map[string]types.Prepare{v1alpha1.KindAgent: allOf(agentauth.Check, access.CheckGroups)},
+		AuthnProvider: access.NewAuthn(ctx, issuer, audience),
+		Authorizers:   rules.Authorizers(),
+		ListFilters:   rules.ListFilters(),
 	})
-	if err != nil {
-		slog.Error("failed to start the agent registry", "error", err)
-		os.Exit(1)
+}
+
+// allOf runs the checks of an agent in order: the first refusal wins.
+func allOf(checks ...types.Prepare) types.Prepare {
+	return func(ctx context.Context, obj v1alpha1.Object) error {
+		for _, check := range checks {
+			if err := check(ctx, obj); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 }
 

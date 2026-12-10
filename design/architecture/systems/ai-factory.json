@@ -329,6 +329,12 @@
         "from": "validatedMcpCatalog",
         "to": "toolRequests",
         "description": "Leaves out the tools still requested, as told by"
+      },
+      {
+        "from": "factoryApi",
+        "to": "keycloak",
+        "description": "Gets its publisher token from",
+        "technology": "OIDC client credentials"
       }
     ]
   },

@@ -31,6 +31,23 @@ images (`chat-api`, `chat-ui`, pinned release) on http://localhost:5175, wired t
 OpenBao and agent registry. They are in the `chat` Compose profile: `stack:up` starts them, the scenario runs do not
 (`dev-test-agent` stands in for the chat). To read their logs: `docker compose --profile chat logs chat-api`.
 
+### Who sees what (development realm `agents`)
+
+Each person signs in with their username as password. The chat offers an agent only to the members of the groups
+of its `la-fabrique.github.io/groups` annotation (to everyone without it), and shows the link to the factory
+(`chat-app-links` config, labels in `chat-company-locale-*`) to `agent-creators` only.
+
+| Person | Group | Sees in the chat |
+|---|---|---|
+| `paul` | `agent-creators` | the assistant, the link to the factory, the agents for everyone |
+| `marie`, `jeanne` | `human-resources` | the agents for `human-resources` or everyone |
+| `jean` | `it` | the agents for `it` or everyone |
+
+The agent registry requires a Keycloak token on every call (audience `agent-registry`). The chat exchanges the
+person's token for it; factory-api gets one by client credentials with its client `factory-api`, and
+`scripts/agent-runtime.sh` with `agent-publisher`: both hold the realm role `agent-publisher`, which applies, deletes
+and sees every agent. `dev-test-agent` reads the registry as a person (`paul` by default) or as `agent-publisher`.
+
 ## Commands
 
 | Command | Effect |
@@ -132,6 +149,10 @@ Paul asks the assistant to publish the agent he declared ready. The `publish_age
 declares to the agent registry (`AGENT_REGISTRY_URL`) an Agent (image `PUBLISHED_AGENT_IMAGE`, AG-UI on port 8084,
 annotation `la-fabrique.github.io/published-by: factory`) and its Deployment on the runtime `AGENT_REGISTRY_RUNTIME`, then
 waits until the registry reports it Ready: the agent is then offered in the chat.
+
+- Paul chooses who uses the agent among the groups of `AGENT_GROUPS` (comma-separated; the `list_agent_groups`
+  tool gives them): `publish_agent {name, groups?}` writes them in the `la-fabrique.github.io/groups` annotation,
+  and leaves it out for everyone. Another group is refused; republishing replaces the groups.
 
 - The registry's Docker runtime starts the container `<project>-agent-<name>` (hardened, read-only root) with only
   the agent's own directory of the definitions volume (`DEFINITIONS_VOLUME`), read-only.

@@ -1,3 +1,4 @@
+import { type AgentRegistryAccess, callAgentRegistry } from '../../../shared/agent-registry-access.ts';
 import type { ToolRegistry } from '../application/ports.ts';
 import { isRequestState, type RequestedTool } from '../domain/requested-tool.ts';
 
@@ -15,10 +16,10 @@ type McpServerResource = {
 
 // The tools requested by the factory, kept as MCPServer resources of the agent registry.
 export class RegistryToolRequests implements ToolRegistry {
-    private readonly apiUrl: URL;
+    private readonly registry: AgentRegistryAccess;
 
-    constructor(apiUrl: URL) {
-        this.apiUrl = apiUrl;
+    constructor(registry: AgentRegistryAccess) {
+        this.registry = registry;
     }
 
     async listRequested(): Promise<RequestedTool[]> {
@@ -56,10 +57,10 @@ export class RegistryToolRequests implements ToolRegistry {
 
     /** undefined: the registry has nothing at that path. */
     private async call(method: string, path: string, body?: unknown): Promise<unknown> {
-        const response = await fetch(new URL(path, this.apiUrl), {
+        const response = await callAgentRegistry(this.registry, path, {
             method,
             ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-        }).catch(() => undefined);
+        });
         if (response === undefined) throw new Error("registre d'agents injoignable");
         if (method === 'GET' && response.status === 404) return undefined;
         if (!response.ok) throw new Error(`registre d'agents indisponible (HTTP ${response.status})`);
