@@ -83,13 +83,33 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
         async ({ name }): Promise<CallToolResult> => toReadyResult(await declareAgentReady.execute(name))
     );
     server.registerTool(
+        'list_agent_groups',
+        {
+            description:
+                "Liste les groupes de l'entreprise pour lesquels un agent peut être publié : l'utilisateur choisit parmi eux qui peut utiliser son agent dans le chat (aucun, un ou plusieurs ; aucun : tout le monde).",
+            annotations: { readOnlyHint: true }
+        },
+        async (): Promise<CallToolResult> => {
+            const groups = publishAgent.knownGroups();
+            return { content: [{ type: 'text', text: JSON.stringify(groups) }], structuredContent: { groups } };
+        }
+    );
+    server.registerTool(
         'publish_agent',
         {
             description:
-                "Publie l'agent que l'utilisateur a déclaré prêt : il tourne sur la plateforme et il est proposé dans le chat sous ce nom. Republier remplace l'agent publié. Le motif d'un refus est rendu.",
-            inputSchema: { name: z.string().describe("Nom de l'agent prêt (exemple : support-rh)") }
+                "Publie l'agent que l'utilisateur a déclaré prêt, pour les groupes qu'il a choisis : il tourne sur la plateforme et il est proposé dans le chat sous ce nom aux membres de ces groupes, ou à tout le monde sans groupe. Republier remplace l'agent publié et ses groupes. Le motif d'un refus est rendu.",
+            inputSchema: {
+                name: z.string().describe("Nom de l'agent prêt (exemple : support-rh)"),
+                groups: z
+                    .array(z.string())
+                    .optional()
+                    .describe(
+                        'Groupes choisis par l\'utilisateur parmi ceux de list_agent_groups (exemple : ["human-resources"]) ; absent ou vide : tout le monde'
+                    )
+            }
         },
-        async ({ name }): Promise<CallToolResult> => toPublicationResult(await publishAgent.execute(name))
+        async ({ name, groups }): Promise<CallToolResult> => toPublicationResult(await publishAgent.execute(name, groups ?? []))
     );
     return server;
 }

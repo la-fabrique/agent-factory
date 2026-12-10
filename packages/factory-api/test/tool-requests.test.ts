@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { RegistryToolRequests } from '../src/modules/tool-requests/adapters/registry-tool-requests.ts';
 import { awaitedBy, FollowToolRequests, type RequestedTool, RequestTool, type ToolRegistry } from '../src/modules/tool-requests/index.ts';
+import { access } from './agent-registry-access.ts';
 
 const payroll = (state: RequestedTool['state'], neededBy = ['support-rh']): RequestedTool => ({
     name: 'donnees-paie',
@@ -159,7 +160,7 @@ describe('requested tools kept in the agent registry', () => {
 
     it('writes a request back without URL, and reads it again with the agents that wait for it', async () => {
         resources.clear();
-        const tools = new RegistryToolRequests(apiUrl);
+        const tools = new RegistryToolRequests(access(apiUrl));
         await tools.save(payroll('being-built', ['support-rh', 'conges-paie']));
         assert.deepEqual(await tools.find('donnees-paie'), payroll('being-built', ['support-rh', 'conges-paie']));
     });
@@ -168,14 +169,14 @@ describe('requested tools kept in the agent registry', () => {
         resources.clear();
         resources.set('rh-documents', resource('rh-documents', {}, { remote: { type: 'streamable-http', url: 'http://rh/mcp' } }));
         resources.set('bundled', resource('bundled', {}, { source: {} }));
-        await new RegistryToolRequests(apiUrl).save(payroll('requested'));
-        assert.deepEqual(await new RegistryToolRequests(apiUrl).listRequested(), [payroll('requested')]);
+        await new RegistryToolRequests(access(apiUrl)).save(payroll('requested'));
+        assert.deepEqual(await new RegistryToolRequests(access(apiUrl)).listRequested(), [payroll('requested')]);
     });
 
     it('reads the tool the company declared with its URL as validated', async () => {
         resources.clear();
         resources.set('donnees-paie', resource('donnees-paie', {}, { description: 'Paie', remote: { type: 'streamable-http', url: 'http://paie/mcp' } }));
-        assert.deepEqual(await new RegistryToolRequests(apiUrl).find('donnees-paie'), {
+        assert.deepEqual(await new RegistryToolRequests(access(apiUrl)).find('donnees-paie'), {
             name: 'donnees-paie',
             description: 'Paie',
             state: 'validated',
@@ -185,13 +186,13 @@ describe('requested tools kept in the agent registry', () => {
 
     it('finds no tool the registry does not know', async () => {
         resources.clear();
-        assert.equal(await new RegistryToolRequests(apiUrl).find('inconnu'), undefined);
+        assert.equal(await new RegistryToolRequests(access(apiUrl)).find('inconnu'), undefined);
     });
 
     it('fails when the registry refuses the request in its results', async () => {
         applyResult = { results: [{ status: 'failed', error: 'invalid' }] };
         try {
-            await assert.rejects(new RegistryToolRequests(apiUrl).save(payroll('requested')), /refusé \(invalid\)/);
+            await assert.rejects(new RegistryToolRequests(access(apiUrl)).save(payroll('requested')), /refusé \(invalid\)/);
         } finally {
             applyResult = { results: [{ status: 'created' }] };
         }

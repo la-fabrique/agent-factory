@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { RegistryAgentDeployments } from '../src/modules/publication/adapters/registry-agent-deployments.ts';
+import { access } from './agent-registry-access.ts';
 
 type Resource = { kind: string; metadata: { name: string; annotations?: Record<string, string> }; spec: Record<string, unknown> };
 
@@ -72,7 +73,8 @@ const SUPPORT_RH = {
     digest: 'sha256:d1',
     env: { ANTHROPIC_BASE_URL: 'http://llm' },
     llmKey: { env: ['ANTHROPIC_API_KEY'], models: ['m'] },
-    mcpServers: ['rh-documents']
+    mcpServers: ['rh-documents'],
+    groups: [] as string[]
 };
 
 describe('déployer un agent par le registre d’agents', () => {
@@ -87,7 +89,13 @@ describe('déployer un agent par le registre d’agents', () => {
         });
         await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
         const apiUrl = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-        deployments = new RegistryAgentDeployments({ apiUrl, image: 'produced-agent:1', runtime: 'docker', definitionsVolume: 'defs', readyTimeoutMs: 2500 });
+        deployments = new RegistryAgentDeployments({
+            registry: access(apiUrl),
+            image: 'produced-agent:1',
+            runtime: 'docker',
+            definitionsVolume: 'defs',
+            readyTimeoutMs: 2500
+        });
     });
     after(() => server.close());
     beforeEach(() => {
@@ -112,6 +120,13 @@ describe('déployer un agent par le registre d’agents', () => {
     it('nomme dans l’agent déclaré les serveurs MCP qu’il utilise', async () => {
         await deployments.deploy(SUPPORT_RH);
         assert.deepEqual(registry.agents.get('support-rh')?.spec.mcpServers, [{ kind: 'MCPServer', name: 'rh-documents' }]);
+    });
+
+    it('déclare l’agent pour tout le monde sans groupe, et pour ses seuls groupes sinon', async () => {
+        await deployments.deploy(SUPPORT_RH);
+        assert.equal(registry.agents.get('support-rh')?.metadata.annotations?.['la-fabrique.github.io/groups'], undefined);
+        await deployments.deploy({ ...SUPPORT_RH, groups: ['human-resources', 'it'] });
+        assert.equal(registry.agents.get('support-rh')?.metadata.annotations?.['la-fabrique.github.io/groups'], 'human-resources,it');
     });
 
     it('attend le nouveau conteneur à la republication, malgré l’état prêt du précédent', async () => {

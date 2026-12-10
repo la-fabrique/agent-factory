@@ -9,6 +9,14 @@ services:
       # at a pinned tag, with the agent's own directory of the definitions volume; it gives the agent its token and
       # its own LLM key, and the agent reaches the LLM at LLM_BASE_URL.
       - AGENT_REGISTRY_URL
+      # The factory calls the registry as its publisher: a token of its own Keycloak client, for the agent-registry
+      # scope (AGENT_REGISTRY_SCOPE, agent-registry by default).
+      - KEYCLOAK_ISSUER
+      - FACTORY_API_CLIENT_ID
+      - FACTORY_API_CLIENT_SECRET
+      - AGENT_REGISTRY_SCOPE
+      # The company's groups Paul may publish an agent for, comma-separated; unset, every agent is for everyone.
+      - AGENT_GROUPS
       - AGENT_REGISTRY_RUNTIME
       - PUBLISHED_AGENT_IMAGE
       - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
@@ -65,6 +73,9 @@ services:
       - AGENT_REGISTRY_DATABASE_URL
       - AGENT_REGISTRY_SERVER_ADDRESS=:8080
       - AGENT_REGISTRY_ENABLE_REGISTRY_VALIDATION=false
+      # Every call carries a Keycloak token of this realm for the agent-registry audience: a person sees only the
+      # agents meant for their groups; only the agent-publisher role changes the registry.
+      - AGENT_REGISTRY_OIDC_ISSUER
       - OPENBAO_URL
       - OPENBAO_TOKEN
       - LLM_KEY_REGISTRY_URL

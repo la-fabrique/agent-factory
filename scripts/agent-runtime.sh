@@ -11,10 +11,19 @@ platform=$(docker compose config --format json | node -e 'let s="";process.stdin
 runtime=(docker compose -p "$platform-runtime" -f compose.runtime.yml)
 agents="$platform-runtime_agents"
 
+# Declares as the company's pipelines do: with the service account of the development realm's agent-publisher client,
+# the only role the registry lets change it.
+publisher_token() {
+  curl -fsS "http://localhost:8180/realms/agents/protocol/openid-connect/token" \
+    -d grant_type=client_credentials -d client_id=agent-publisher -d client_secret=agent-publisher-dev-secret \
+    -d scope=agent-registry | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).access_token))'
+}
+
 # The registry answers 200 even when it refuses a document: the refusal is in its results.
 apply() {
   local response
-  response=$(curl -fsS -H 'content-type: application/yaml' --data-binary @- "http://localhost:${AGENT_REGISTRY_PORT:-12122}/v0/apply")
+  response=$(curl -fsS -H 'content-type: application/yaml' -H "authorization: Bearer $token" --data-binary @- \
+    "http://localhost:${AGENT_REGISTRY_PORT:-12122}/v0/apply")
   if grep -q '"status":"failed"' <<<"$response"; then
     echo "agent registry refused: $response" >&2
     return 1
@@ -31,6 +40,7 @@ down)
   docker network rm "$agents" >/dev/null 2>&1 || true
   ;;
 apply)
+  token=$(publisher_token)
   # project labels the agents' containers: scripts/remove-published-agents.sh removes them by this label.
   apply <<YAML
 apiVersion: ar.dev/v1alpha1

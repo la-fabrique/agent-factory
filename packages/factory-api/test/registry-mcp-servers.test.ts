@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { RegistryMcpServers } from '../src/modules/catalog/adapters/registry-mcp-servers.ts';
+import { access, REGISTRY_TOKEN } from './agent-registry-access.ts';
 
 const mcpServer = (name: string, spec: Record<string, unknown>) => ({
     apiVersion: 'ar.dev/v1alpha1',
@@ -40,6 +41,10 @@ describe('catalogue des serveurs MCP validés lu dans le registre d’agents', (
 
     before(async () => {
         registry = createServer((request, response) => {
+            if (request.headers.authorization !== `Bearer ${REGISTRY_TOKEN}`) {
+                response.writeHead(401).end();
+                return;
+            }
             const url = new URL(request.url ?? '/', 'http://registry');
             const page =
                 url.pathname === '/v0/mcpservers' && url.searchParams.get('latestOnly') === 'true' ? PAGES[url.searchParams.get('cursor') ?? ''] : undefined;
@@ -53,18 +58,26 @@ describe('catalogue des serveurs MCP validés lu dans le registre d’agents', (
 
     it('rend sur toutes les pages chaque serveur distant en HTTP streamable, avec son titre et sa description, sauf un outil encore demandé', async () => {
         status = 200;
-        assert.deepEqual(await new RegistryMcpServers(apiUrl).list(), [
+        assert.deepEqual(await new RegistryMcpServers(access(apiUrl)).list(), [
             { name: 'rh-documents', title: 'Documents RH', description: 'Les accords RH', url: 'http://rh-documents.internal/mcp' },
             { name: 'calendrier', url: 'http://calendrier.internal/mcp' }
         ]);
     });
 
+    it('échoue quand le jeton du registre ne peut être obtenu, sans appeler le registre', async () => {
+        const refused = {
+            url: apiUrl,
+            token: () => Promise.reject(new Error('Keycloak injoignable'))
+        };
+        await assert.rejects(new RegistryMcpServers(refused).list(), /Keycloak injoignable/);
+    });
+
     it('échoue quand le registre ne répond pas la liste', async () => {
         status = 503;
-        await assert.rejects(new RegistryMcpServers(apiUrl).list(), /registre d'agents indisponible \(HTTP 503\)/);
+        await assert.rejects(new RegistryMcpServers(access(apiUrl)).list(), /registre d'agents indisponible \(HTTP 503\)/);
     });
 
     it('échoue quand le registre est injoignable', async () => {
-        await assert.rejects(new RegistryMcpServers(new URL('http://127.0.0.1:1')).list(), /registre d'agents injoignable/);
+        await assert.rejects(new RegistryMcpServers(access(new URL('http://127.0.0.1:1'))).list(), /registre d'agents injoignable/);
     });
 });

@@ -14,6 +14,8 @@ type Dependencies = {
     catalog: ValidatedMcpCatalog;
     /** Address of the platform's LLM, given to every published agent. */
     llmBaseUrl: string;
+    /** The company's groups an agent may be published for. */
+    knownGroups: string[];
 };
 
 // Everything is checked before the registry deploys anything; the registry gives the agent its secrets.
@@ -24,17 +26,30 @@ export class PublishAgent {
         this.deps = deps;
     }
 
-    async execute(name: string): Promise<PublicationResult> {
-        const refusal = (await this.readinessRefusal(name)) ?? (await this.registryRefusal(name));
+    /** The groups the agent may be published for, in the order the company lists them. */
+    knownGroups(): string[] {
+        return [...this.deps.knownGroups];
+    }
+
+    /** Without groups, the agent is offered to everyone; republishing replaces its groups. */
+    async execute(name: string, groups: string[] = []): Promise<PublicationResult> {
+        const refusal = this.groupsRefusal(groups) ?? (await this.readinessRefusal(name)) ?? (await this.registryRefusal(name));
         if (refusal !== undefined) return { status: 'refused', reason: refusal };
         const deployment = await this.deploymentOf(name);
         if (typeof deployment === 'string') return { status: 'refused', reason: deployment };
         try {
-            await this.deps.registry.deploy(deployment);
+            await this.deps.registry.deploy({ ...deployment, groups: [...new Set(groups)] });
             return { status: 'published', name };
         } catch (error) {
             return { status: 'refused', reason: `l'agent n'a pas démarré : ${reasonOf(error)}` };
         }
+    }
+
+    private groupsRefusal(groups: string[]): string | undefined {
+        const unknown = groups.filter(group => !this.deps.knownGroups.includes(group));
+        if (unknown.length === 0) return undefined;
+        const known = this.deps.knownGroups.length === 0 ? "aucun, l'agent est alors proposé à tout le monde" : this.deps.knownGroups.join(', ');
+        return `groupe inconnu de la factory : ${unknown.join(', ')} (groupes possibles : ${known})`;
     }
 
     // Only a person decides that an agent can be published: the assistant cannot publish a draft.
@@ -58,7 +73,7 @@ export class PublishAgent {
         }
     }
 
-    private async deploymentOf(name: string): Promise<AgentDeployment | string> {
+    private async deploymentOf(name: string): Promise<Omit<AgentDeployment, 'groups'> | string> {
         const ready = await this.deps.definitions.of(name);
         if (ready === undefined) return `définition de l'agent « ${name} » illisible`;
         const outcome = llmAccessOf(ready.definition);

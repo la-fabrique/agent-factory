@@ -26,16 +26,17 @@ models:
     model: claude-haiku-5-5
 `;
 
-async function askToPublish(world: ScenarioWorld, agent: string): Promise<void> {
+/** Without groups, Paul publishes the agent for everyone. */
+export async function askToPublish(world: ScenarioWorld, agent: string, groups: string[] = []): Promise<void> {
     // The assistant only reaches the platform's factory: the one without a registry gets the tool call directly.
     if (world.factory === 'without-registry') {
         world.openConversation();
-        world.receivesReply(await publishAgentIn(world.factory, agent));
+        world.receivesReply(await publishAgentIn(world.factory, agent, groups));
         return;
     }
-    await expectReplies(`publish-${agent}`);
+    await expectReplies(groups.length > 0 ? `publish-${agent}-for-${groups.join('-and-')}` : `publish-${agent}`);
     world.openConversation();
-    await world.paulWrites(`Publie l'agent ${agent}.`);
+    await world.paulWrites(groups.length > 0 ? `Publie l'agent ${agent} pour ${groups.join(' et ')}.` : `Publie l'agent ${agent}.`);
 }
 
 // A valid definition, then Paul's word: the tools the assistant calls, called directly.
@@ -51,9 +52,9 @@ Given('the HR support agent is ready', async () => {
 // Only factory-api writes the definitions, and no step submits one under that name.
 Given('no definition of the agent {quoted} has been accepted', (_agent: string) => undefined);
 
-async function publishReadyAgent(world: ScenarioWorld, agent: string): Promise<void> {
+export async function publishReadyAgent(world: ScenarioWorld, agent: string, groups: string[] = []): Promise<void> {
     await prepareReadyAgent(agent);
-    await askToPublish(world, agent);
+    await askToPublish(world, agent, groups);
     assert.equal(await findAgentState(agent), 'published', `assistant's reply: ${world.lastReply()}`);
     // The opposite check, "no agent runs", only holds if this one can see a running agent.
     assert.ok(await isPublishedAgentRunning(agent), 'the published agent does not respond on the platform');

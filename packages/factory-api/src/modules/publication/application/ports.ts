@@ -19,6 +19,8 @@ export type AgentDeployment = {
     llmKey: { env: string[]; models: string[] };
     /** Names of the agent registry's MCP servers the agent uses. */
     mcpServers: string[];
+    /** The company's groups the chat offers the agent to; none: everyone. */
+    groups: string[];
 };
 
 // Errors carry a reason in French, given back to the assistant as is.

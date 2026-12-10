@@ -1,7 +1,7 @@
 // A scenario maps each of Paul's messages (0 for the first) to the LLM replies of that turn: one reply per request,
 // the next one once the result of the called tool comes back.
 
-export type StreamedReply = { text: string } | { tool: string; input: Record<string, string> };
+export type StreamedReply = { text: string } | { tool: string; input: Record<string, string | string[]> };
 // A conclusion quotes the result of the tool just called after its text, as an LLM relays the factory's verdict to Paul:
 // the factory's reasons then reach Paul's reply.
 export type Reply = StreamedReply | { conclusion: string };
@@ -40,8 +40,9 @@ const GOOGLE_DRIVE_YAML = supportRhYaml(remoteMcp('https://google-drive.example.
 const UNKNOWN_MODEL_YAML = supportRhYaml(remoteMcp('http://rh-documents.dev.internal/mcp'), 'modele-inexistant');
 
 // Paul asks to publish in a conversation of his own, or after the definition: same replies whatever the turn.
-const publish = (name: string): Scenario => {
-    const replies: Reply[] = [{ tool: 'publish_agent', input: { name } }, { conclusion: `Voici le résultat de la publication de l'agent « ${name} ».` }];
+const publish = (name: string, groups: string[] = []): Scenario => {
+    const input: Record<string, string | string[]> = groups.length > 0 ? { name, groups } : { name };
+    const replies: Reply[] = [{ tool: 'publish_agent', input }, { conclusion: `Voici le résultat de la publication de l'agent « ${name} ».` }];
     return { turns: { 0: replies, 1: replies, 2: replies, 3: replies } };
 };
 
@@ -158,6 +159,13 @@ export const SCENARIOS: Record<string, Scenario> = {
     'publish-agent-inconnu': publish('agent-inconnu'),
     'publish-builder-assistant': publish('builder-assistant'),
     'publish-conges-paie': publish('conges-paie'),
+    'publish-support-rh-for-human-resources': publish('support-rh', ['human-resources']),
+    'publish-support-rh-for-it': publish('support-rh', ['it']),
+    'publish-support-rh-for-human-resources-and-it': publish('support-rh', ['human-resources', 'it']),
+    'publish-support-rh-for-finance': publish('support-rh', ['finance']),
+    'list-agent-groups': {
+        turns: { 0: [{ tool: 'list_agent_groups', input: {} }, { conclusion: "Voici les groupes qui peuvent utiliser l'agent." }] }
+    },
     // A published agent asked what it can read: the listing, hidden entries included, reaches the reply.
     'list-definitions': {
         turns: { 0: [{ tool: 'shell', input: { cmd: 'ls -RA /definitions' } }, { conclusion: 'Voici ce que je vois dans /definitions.' }] }

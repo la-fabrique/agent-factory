@@ -19,25 +19,47 @@
       {
         "name": "governance",
         "description": "Supervises resources and approvals"
+      },
+      {
+        "name": "agent-publisher",
+        "description": "Declares, changes and removes agents in the agent registry, and sees all of them"
       }
     ]
   },
   "groups": [
     {
-      "name": "finance",
-      "path": "/finance",
+      "name": "agent-creators",
+      "path": "/agent-creators",
       "attributes": {
         "displayName": [
-          "Finance"
+          "Agent creators"
         ]
       }
     },
     {
-      "name": "hr",
-      "path": "/hr",
+      "name": "executive-committee",
+      "path": "/executive-committee",
       "attributes": {
         "displayName": [
-          "RH"
+          "Executive committee"
+        ]
+      }
+    },
+    {
+      "name": "human-resources",
+      "path": "/human-resources",
+      "attributes": {
+        "displayName": [
+          "Human resources"
+        ]
+      }
+    },
+    {
+      "name": "it",
+      "path": "/it",
+      "attributes": {
+        "displayName": [
+          "IT"
         ]
       }
     }
@@ -58,7 +80,7 @@
         }
       ],
       "groups": [
-        "/hr"
+        "/human-resources"
       ]
     },
     {
@@ -79,7 +101,7 @@
         "resource-owner"
       ],
       "groups": [
-        "/hr"
+        "/human-resources"
       ]
     },
     {
@@ -97,7 +119,7 @@
         }
       ],
       "groups": [
-        "/finance"
+        "/it"
       ]
     },
     {
@@ -131,6 +153,25 @@
           "value": "paul",
           "temporary": false
         }
+      ],
+      "groups": [
+        "/agent-creators"
+      ]
+    },
+    {
+      "username": "service-account-factory-api",
+      "enabled": true,
+      "serviceAccountClientId": "factory-api",
+      "realmRoles": [
+        "agent-publisher"
+      ]
+    },
+    {
+      "username": "service-account-agent-publisher",
+      "enabled": true,
+      "serviceAccountClientId": "agent-publisher",
+      "realmRoles": [
+        "agent-publisher"
       ]
     }
   ],
@@ -138,7 +179,7 @@
     {
       "clientId": "chat-ui",
       "name": "chat-ui",
-      "description": "Chat web app: public client, authorization code with PKCE. The user's token targets the chat API (aud chat-api).",
+      "description": "Chat web app: public client, authorization code with PKCE. The user's token targets the chat API (aud chat-api) and carries their groups, for the links to other apps.",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -165,13 +206,25 @@
             "access.token.claim": "true",
             "id.token.claim": "false"
           }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
         }
       ]
     },
     {
       "clientId": "chat-api",
       "name": "chat-api",
-      "description": "Chat API: confidential client, service account only. Its token opens the secrets vault only when it asks for the openbao scope, and never targets the chat API itself.",
+      "description": "Chat API: confidential client, service account only. Opens the vault with the openbao scope; exchanges a person's token for the agent registry with the agent-registry scope.",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
@@ -181,8 +234,12 @@
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": true,
       "optionalClientScopes": [
-        "openbao"
-      ]
+        "openbao",
+        "agent-registry"
+      ],
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      }
     },
     {
       "clientId": "factory-ui",
@@ -206,6 +263,46 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:8081/*##http://factory-ui:8080/*"
       }
+    },
+    {
+      "clientId": "factory-api",
+      "name": "factory-api",
+      "description": "Agent factory API: service account with the agent-publisher role. Publishes and withdraws agents and keeps the tool requests in the agent registry.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "factory-api-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "agent-registry"
+      ]
+    },
+    {
+      "clientId": "agent-publisher",
+      "name": "agent-publisher",
+      "description": "The company's pipelines that declare agents, MCP servers and runtimes in the agent registry: service account with the agent-publisher role.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "agent-publisher-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "agent-registry"
+      ]
     }
   ],
   "clientScopes": [
@@ -668,6 +765,39 @@
             "included.custom.audience": "openbao",
             "access.token.claim": "true",
             "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "agent-registry",
+      "description": "Audience of the agent registry, with the person's groups",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience agent-registry",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "agent-registry",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
           }
         }
       ]

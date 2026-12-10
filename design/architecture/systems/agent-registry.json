@@ -91,6 +91,12 @@
         "to": "vault",
         "description": "Writes and deletes the deployed agent token in",
         "technology": "HTTP/JSON, KV API"
+      },
+      {
+        "from": "registryApi",
+        "to": "keycloak",
+        "description": "Checks callers' tokens and groups against",
+        "technology": "OIDC, JWKS"
       }
     ]
   },

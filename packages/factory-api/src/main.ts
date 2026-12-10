@@ -22,6 +22,7 @@ import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
 import { AgentWorkspaces, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
+import { clientCredentialsToken } from './shared/keycloak-client-credentials.ts';
 
 const env = process.env;
 // No default for an address, a path or a token: a forgotten variable stops the start instead of pointing elsewhere.
@@ -41,14 +42,24 @@ const chatUrl = env.CHAT_URL || undefined;
 // Address of the factory UI, where Paul reads what the assistant wrote; unset, the assistant gets no link to give him.
 const factoryUiUrl = env.FACTORY_UI_URL || undefined;
 
-const agentRegistryUrl = new URL(required('AGENT_REGISTRY_URL'));
-const catalog = new RegistryMcpServers(agentRegistryUrl);
+// The factory publishes, withdraws and requests tools as the agent registry's publisher, with its own Keycloak client:
+// what Paul does goes through the factory's rules, never straight to the registry.
+const agentRegistryAccess = {
+    url: new URL(required('AGENT_REGISTRY_URL')),
+    token: clientCredentialsToken({
+        issuer: required('KEYCLOAK_ISSUER'),
+        clientId: required('FACTORY_API_CLIENT_ID'),
+        clientSecret: required('FACTORY_API_CLIENT_SECRET'),
+        scope: env.AGENT_REGISTRY_SCOPE || 'agent-registry'
+    })
+};
+const catalog = new RegistryMcpServers(agentRegistryAccess);
 
 const listValidatedMcpServers = new ListValidatedMcpServers(catalog);
 const storage = new VolumeWorkspaces(definitionsDir);
 const workspaces = new AgentWorkspaces(storage);
 const readiness = new AgentReadiness(workspaces);
-const toolRegistry = new RegistryToolRequests(agentRegistryUrl);
+const toolRegistry = new RegistryToolRequests(agentRegistryAccess);
 const followToolRequests = new FollowToolRequests(toolRegistry);
 const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
@@ -72,7 +83,7 @@ const evaluateAgent = new EvaluateAgent({
 });
 const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools, evaluations });
 const agentRegistry = new RegistryAgentDeployments({
-    apiUrl: agentRegistryUrl,
+    registry: agentRegistryAccess,
     image: required('PUBLISHED_AGENT_IMAGE'),
     runtime: required('AGENT_REGISTRY_RUNTIME'),
     definitionsVolume: required('DEFINITIONS_VOLUME'),
@@ -104,7 +115,12 @@ const server = createHttpServer([
                 },
                 registry: agentRegistry,
                 catalog,
-                llmBaseUrl
+                llmBaseUrl,
+                // Unset: the company names no group, and every agent is offered to everyone.
+                knownGroups: (env.AGENT_GROUPS ?? '')
+                    .split(',')
+                    .map(group => group.trim())
+                    .filter(group => group !== '')
             }),
             startAgent: new StartAgent(storage),
             writeWorkspaceFile: new WriteWorkspaceFile(storage),

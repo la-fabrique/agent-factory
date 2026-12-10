@@ -130,7 +130,7 @@
       {
         "from": "agentChat",
         "to": "keycloak",
-        "description": "Checks people's tokens and gets its own token from",
+        "description": "Checks and exchanges people's tokens with",
         "technology": "OIDC, JWKS"
       },
       {
@@ -149,6 +149,12 @@
         "from": "factoryUi",
         "to": "agentChat",
         "description": "Opens a published agent in",
+        "technology": "Browser link"
+      },
+      {
+        "from": "agentChat",
+        "to": "factoryUi",
+        "description": "Links agent creators to",
         "technology": "Browser link"
       }
     ]

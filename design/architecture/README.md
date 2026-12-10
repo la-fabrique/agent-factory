@@ -75,7 +75,7 @@ None for now.
 - **P2.** Move to Docker Sandboxes when `serve` supports them ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
 - **P3.** What Paul sees: the prompt, the YAML, or both.
 - **P4.** Workspace storage and versions: volume only, object storage, or database ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md)).
-- **P5.** The management API of the agent and LLM key registries has no authentication: how to expose it to the factory and the chat outside development ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md), [ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md))?
+- **P5.** The management API of the LLM key registry has no authentication, while the agent registry's requires a Keycloak token: how to expose it to the agent registry outside development ([ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md), [ADR 15](decisions/0015-the-agent-registry-requires-a-keycloak-token.md))?
 - **P8.** Paul's access to the evaluation assistant: in the builder's conversation (a Docker Agent sub-agent), or in a separate conversation opened on a published agent? To be settled on technical capabilities and UX.
 - **P9.** The chat reaches each agent at the address of its deployment, plain http on the runtime network, while outside development only https is allowed. How does the chat get an https address for the agent ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md))?
 - **P10.** Pulling the produced agent's image from a private image registry: how the registry's runtime gets the credentials ([ADR 6](decisions/0006-publication-through-the-agent-registry.md))?

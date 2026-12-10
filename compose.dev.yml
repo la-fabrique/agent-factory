@@ -8,6 +8,12 @@ services:
     extends: { file: compose.yml, service: factory-api }
     environment:
       AGENT_REGISTRY_URL: http://agent-registry:8080
+      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      # Client of the development realm, with the agent-publisher role.
+      FACTORY_API_CLIENT_ID: factory-api
+      FACTORY_API_CLIENT_SECRET: factory-api-dev-secret
+      # Groups of the development realm; agent-creators is left out: only the assistant is for them.
+      AGENT_GROUPS: human-resources,it,executive-committee
       # Declared by scripts/agent-runtime.sh apply.
       AGENT_REGISTRY_RUNTIME: docker
       # Built locally by npm run produced-agent:build, never pushed to a registry.
@@ -22,6 +28,8 @@ services:
       EVALUATION_LLM_KEY: dev-llm-proxy-evaluation-key
     depends_on:
       agent-registry:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
 
   builder-assistant:
@@ -50,7 +58,7 @@ services:
   # "chat-ui" client. The chat profile keeps it out of the scenario runs, which stand in for the chat themselves;
   # npm run stack:up names its services, which turns the profile on.
   chat-api:
-    image: ghcr.io/la-fabrique/agent-chat/chat-api:0.1.0-rc.2
+    image: ghcr.io/la-fabrique/agent-chat/chat-api:0.1.0-rc.4
     profiles: [chat]
     environment:
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
@@ -60,6 +68,10 @@ services:
       CHAT_API_CLIENT_SECRET: chat-api-dev-secret
       OPENBAO_URL: http://openbao:8200
       OTEL_SDK_DISABLED: "true"
+      APP_LINKS_FILE: /etc/chat-api/app-links.json
+    configs:
+      - source: chat-app-links
+        target: /etc/chat-api/app-links.json
     # The agents it calls, the assistant and the published ones, answer on the agents network only.
     networks: [default, agents]
     depends_on:
@@ -80,12 +92,18 @@ services:
       retries: 3
 
   chat-ui:
-    image: ghcr.io/la-fabrique/agent-chat/chat-ui:0.1.0-rc.2
+    image: ghcr.io/la-fabrique/agent-chat/chat-ui:0.1.0-rc.4
     profiles: [chat]
     environment:
       OIDC_AUTHORITY: http://keycloak.chat.local:8180/realms/agents
     ports:
       - "127.0.0.1:5175:80"
+    # The company's texts: the name of its link to the factory.
+    configs:
+      - source: chat-company-locale-en
+        target: /usr/share/nginx/html/company-locales/en.json
+      - source: chat-company-locale-fr
+        target: /usr/share/nginx/html/company-locales/fr.json
     depends_on:
       chat-api:
         condition: service_healthy
@@ -144,6 +162,7 @@ services:
   agent-registry:
     environment:
       AGENT_REGISTRY_DATABASE_URL: postgres://agentregistry:agentregistry@postgres:5432/agentregistry?sslmode=disable
+      AGENT_REGISTRY_OIDC_ISSUER: http://keycloak.chat.local:8180/realms/agents
       OPENBAO_URL: http://openbao:8200
       OPENBAO_TOKEN: dev-agent-registry-vault-token
       LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
@@ -236,6 +255,24 @@ services:
       retries: 3
 
 configs:
+  # The chat's link to the factory, for the agent creators only: they alone see the assistant in the chat too.
+  chat-app-links:
+    content: |
+      [
+        {
+          "label": { "key": "appLinks.factory", "fallback": "Agent factory" },
+          "url": "${FACTORY_UI_URL:-http://localhost:8081}/",
+          "icon": "factory",
+          "newTab": true,
+          "groups": ["agent-creators"]
+        }
+      ]
+  chat-company-locale-en:
+    content: |
+      { "appLinks": { "factory": "Agent factory" } }
+  chat-company-locale-fr:
+    content: |
+      { "appLinks": { "factory": "Fabrique d'agents" } }
   postgres-databases:
     content: |
       CREATE ROLE chat LOGIN PASSWORD 'chat';
