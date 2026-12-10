@@ -10,7 +10,13 @@
           {
             "id": "dockerProxy",
             "name": "Docker proxy",
-            "description": "Opens only the Docker API's container and image endpoints to the registry and the factory",
+            "description": "Opens only the Docker API's container and image endpoints to the agent registry",
+            "technology": "docker-socket-proxy"
+          },
+          {
+            "id": "factoryDockerProxy",
+            "name": "Factory Docker proxy",
+            "description": "Opens the Docker API's build, image and container endpoints to the factory, for the evaluations",
             "technology": "docker-socket-proxy"
           },
           {
@@ -30,6 +36,12 @@
                 "value": "packages/produced-agent"
               }
             ]
+          },
+          {
+            "id": "evaluatedAgent",
+            "name": "Evaluated agent",
+            "description": "The creator's agent answering one example, one hardened container per case, never published",
+            "technology": "Docker Agent run --exec"
           }
         ]
       }

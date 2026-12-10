@@ -3,12 +3,14 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { createAgentsHandler } from '../src/api/rest/index.ts';
-import type { PublishedAgents, RequestedTools, Workspaces } from '../src/modules/agents/index.ts';
+import type { Evaluations, PublishedAgents, RequestedTools, Workspaces } from '../src/modules/agents/index.ts';
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents } from '../src/modules/agents/index.ts';
 import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
 
 // Volume en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
-function factory(options: { workspaces?: Record<string, string>; started?: string[]; published?: string[]; tools?: RequestedTool[] } = {}) {
+function factory(
+    options: { workspaces?: Record<string, string>; started?: string[]; published?: string[]; tools?: RequestedTool[]; failing?: Record<string, string[]> } = {}
+) {
     const workspaces = new Map(Object.entries(options.workspaces ?? {}));
     const marks = new Map<string, string>();
     const store: Workspaces = {
@@ -21,12 +23,17 @@ function factory(options: { workspaces?: Record<string, string>; started?: strin
     };
     const published: PublishedAgents = { listPublished: async () => (options.published ?? []).map(name => ({ name })) };
     const requestedTools: RequestedTools = { list: async () => options.tools ?? [] };
+    const failing = options.failing ?? {};
+    const evaluations: Evaluations = {
+        markOf: async name => (name in failing ? { passed: 1, total: 1 + (failing[name]?.length ?? 0), outOfDate: false } : undefined),
+        failingQuestionsOf: async name => failing[name] ?? []
+    };
     const readiness = new AgentReadiness(store);
     return {
         workspaces,
         readiness,
-        declare: new DeclareAgentReady({ workspaces: store, requestedTools }),
-        list: new ListAgents({ workspaces: store, readiness, published, requestedTools })
+        declare: new DeclareAgentReady({ workspaces: store, requestedTools, evaluations }),
+        list: new ListAgents({ workspaces: store, readiness, published, requestedTools, evaluations })
     };
 }
 
@@ -122,6 +129,28 @@ describe('agents waiting for a requested tool', () => {
     it('declares ready an agent whose tool another agent waits for', async () => {
         const { declare } = factory({ workspaces: { 'support-rh': 'v1' }, tools: [tool('donnees-paie', 'requested', ['conges-paie'])] });
         assert.deepEqual(await declare.execute('support-rh'), { status: 'ready', name: 'support-rh' });
+    });
+});
+
+describe('agents evaluated on their examples', () => {
+    it('refuses to declare ready an agent whose example fails, naming the example', async () => {
+        const { declare, readiness } = factory({ workspaces: { 'support-rh': 'v1' }, failing: { 'support-rh': ['How many RTT days do I get?'] } });
+        const result = await declare.execute('support-rh');
+        assert.ok(result.status === 'refused' && result.reason.includes('« How many RTT days do I get? »'), JSON.stringify(result));
+        assert.equal(await readiness.of('support-rh'), 'draft');
+    });
+
+    it('declares ready an agent whose examples all pass', async () => {
+        const { declare } = factory({ workspaces: { 'support-rh': 'v1' }, failing: { 'support-rh': [] } });
+        assert.deepEqual(await declare.execute('support-rh'), { status: 'ready', name: 'support-rh' });
+    });
+
+    it('shows how many examples pass next to the state of an evaluated agent only', async () => {
+        const { list } = factory({ workspaces: { 'support-rh': 'v1', 'conges-paie': 'v1' }, failing: { 'support-rh': ['How many RTT days do I get?'] } });
+        assert.deepEqual(await list.execute(), [
+            { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
+            { name: 'support-rh', state: 'draft', waitsFor: [], blockedBy: [], evaluation: { passed: 1, total: 2, outOfDate: false } }
+        ]);
     });
 });
 

@@ -1,6 +1,6 @@
 ---
 name: Evaluate an agent
-status: todo
+status: done
 milestone: F7
 priority: 11
 adr: [2, 5, 10, 14]
@@ -39,8 +39,5 @@ its examples fails on its last definition.
 - During an evaluation the agent uses its real tools, including those that change data.
 - The evaluation is a mark next to the agent's state, like waiting for a tool, not a state of its own: evaluating
   is optional.
-
-## Open questions
-
-- An evaluation that failed, made out of date by a new definition: does it still keep the agent from being ready
-  until it is evaluated again, or can Paul declare it ready without evaluating it again?
+- An evaluation that failed still keeps the agent from being ready once a new definition makes it out of date, until
+  it is evaluated again; an out-of-date evaluation where every example passed does not.

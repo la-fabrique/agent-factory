@@ -5,6 +5,8 @@ import { test as base, createBdd } from 'playwright-bdd';
 
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 const agentRegistryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
+const devLlmProxyUrl = process.env.DEV_LLM_PROXY_URL ?? 'http://localhost:8082';
+
 const oidcIssuer = process.env.OIDC_ISSUER ?? 'http://keycloak.chat.local:8180/realms/agents';
 
 // The scenarios clean the registry up as the company's pipelines would: with the agent-publisher service account, the
@@ -67,6 +69,10 @@ export class Paul {
         return this.page.locator(`[data-file="${path}"]`);
     }
 
+    example(question: string) {
+        return this.page.locator(`[data-example="${question}"]`);
+    }
+
     toolRequest(name: string) {
         return this.page.locator(`[data-tool-request="${name}"]`);
     }
@@ -127,6 +133,22 @@ export class Stack {
 
     async changeToolRequestState(name: string, state: string): Promise<void> {
         const response = await this.request.patch(`${factoryApiUrl}/api/tool-requests/${name}`, { data: { state } });
+        expect(response.status(), await response.text()).toBe(200);
+    }
+
+    async addExample(agent: string, question: string, expected: string): Promise<void> {
+        const content = (await this.callAssistantTool('add_example', { agent, question, expected })) as { status?: string };
+        expect(content.status, JSON.stringify(content)).toBe('recorded');
+    }
+
+    async evaluateAgent(agent: string): Promise<void> {
+        const content = (await this.callAssistantTool('evaluate_agent', { agent })) as { status?: string };
+        expect(content.status, JSON.stringify(content)).toBe('evaluated');
+    }
+
+    /** The replies the LLM mock gives, the evaluated agent's answer among them. */
+    async selectLlmScenario(name: string): Promise<void> {
+        const response = await this.request.put(`${devLlmProxyUrl}/scenario`, { data: { name } });
         expect(response.status(), await response.text()).toBe(200);
     }
 

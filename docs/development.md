@@ -114,7 +114,7 @@ agent was deleted rather than restarting it; `start_agent` under that name clear
 ## Agent workspace
 
 Each agent has one folder, its workspace, in the `definitions` volume: the files the assistant writes for it
-(need, scripts, evaluations…) and its definition. The assistant acts on it through two MCP tools of factory-api:
+(need, scripts…) and its definition. The assistant acts on it through two MCP tools of factory-api:
 
 - `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
   taken is refused with a free one offered (`conges-rh-2`).
@@ -126,6 +126,34 @@ Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and ne
 answers 405 to any method other than GET on `/api/agents/<name>/files`. `FACTORY_UI_URL` (factory-api,
 `http://localhost:8081` by default) is the factory's address: the assistant gets the link of each file it writes, to
 give it to Paul; when empty, it gets no link. A published agent mounts its workspace, read-only.
+
+## Evaluating an agent
+
+Paul gives the assistant examples: a question and what the answer must say. Two MCP tools of factory-api:
+
+- `add_example {agent, question, expected}`: writes the example as a Docker Agent eval case in
+  `.evaluations/<agent>/cases/<id>.json` of the definitions volume, beside the workspaces, never in one: a published
+  agent cannot read the expected answers. The id comes from the question, so the same question replaces its example.
+- `evaluate_agent {agent}`: runs `docker-agent eval` on the agent's definition and its cases, and keeps the report in
+  `.evaluations/<agent>/results/` (timestamped report, and `last.summary` with the results and the fingerprints of the
+  definition and examples evaluated). The JSON report decides which examples pass, never the exit code; an example
+  without a result fails.
+
+eval builds one image per run from `EVALUATION_BASE_IMAGE` and the Docker Agent of `EVALUATION_AGENT_IMAGE`, then runs
+each case in a container. Its `--container-runtime` is `bin/evaluation-container-runtime.sh`: the `docker` CLI, except
+that each case runs like a published agent (agent's folder of `DEFINITIONS_VOLUME` read-only, network
+`EVALUATION_NETWORK`, no capability, read-only root, no `--privileged`). factory-api reaches Docker through
+`factory-docker-proxy` (containers, images and builds), on the `factory-docker` network it alone joins. Each case and
+the judge (`EVALUATION_JUDGE_MODEL`) call the LLM at `LLM_BASE_URL` with the one key `EVALUATION_LLM_KEY`.
+
+Paul reads the evaluation at `/agents/<name>/evaluation` (`GET /api/agents/<name>/evaluation`); the agent list shows
+`1 of 2 examples pass` next to an evaluated agent's state. A new definition or a changed example makes the evaluation
+out of date. A last evaluation with a failing example, even out of date, refuses `declare_agent_ready`; an agent never
+evaluated can be declared ready. Deleting an agent deletes its evaluations.
+
+With the LLM mock, every call with the evaluation key (`EVALUATION_API_KEY` of `dev-llm-proxy`) is an evaluation: a
+judge request (with `output_config`) passes when the response holds the text quoted in the criterion, and the
+evaluated agent answers the `evaluatedAnswer` of the active script (`answer-without-rtt`, `answer-every-example`).
 
 ## Building an agent step by step
 
@@ -160,7 +188,7 @@ waits until the registry reports it Ready: the agent is then offered in the chat
   (`AGUI_TOKEN`), written in OpenBao at `agent-tokens/<name>` where the chat reads it, and the agent's own LLM key,
   declared by its SHA-256 in the LLM key registry with the definition's models only. The agent reaches the LLM at
   `LLM_BASE_URL` in the native variables of its provider (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`; only
-  Anthropic is supported). `dev-llm-proxy` accepts only these keys, plus the assistant's fixed key.
+  Anthropic is supported). `dev-llm-proxy` accepts only these keys, plus the assistant's and the evaluations' fixed keys.
 - Republishing gives the Deployment a new `revision`; factory-api waits until the registry reports it Ready with
   that revision, so the replaced container's Ready state is never taken for the new one. The previous LLM key is
   revoked once the new container answers. An agent that does not answer in time is withdrawn.
@@ -186,7 +214,7 @@ The agents the agent registry deploys run beside the platform, in its own Compos
 (`compose.runtime.yml`, driven by `scripts/agent-runtime.sh`). Start order: runtime (`up`, creates the networks), then
 platform, then `apply` (declares the runtime and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
 networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the registry and the Docker proxy only:
-an agent never reaches the proxy). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
+an agent never reaches the proxy). The platform adds `factory-docker` (factory-api and `factory-docker-proxy` only). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
 
 By default, the assistant talks to the LLM mock; `compose.real-llm.yml`, on top of `compose.dev.yml`, connects it to
 Anthropic's API.

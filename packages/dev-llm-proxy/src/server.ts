@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { checkApiKey } from './api-key.ts';
+import { isJudgeRequest, verdictOf } from './judge.ts';
 import { hasTools, lastToolResultOf, type MessagesRequest, positionOf } from './messages-request.ts';
 import { DEFAULT_SCENARIO, SCENARIOS, type StreamedReply, TITLE_REPLY, UNSCRIPTED_REPLY } from './scenarios.ts';
 import { streamOf } from './sse.ts';
@@ -17,6 +18,8 @@ function required(name: string): string {
 }
 const llmKeyRegistryUrl = new URL(required('LLM_KEY_REGISTRY_URL'));
 const fixedApiKey = required('FIXED_API_KEY');
+// The factory's one key for the agents it evaluates and for their judge: every call with it is an evaluation.
+const evaluationApiKey = required('EVALUATION_API_KEY');
 // Without an upstream, the active scenario answers every accepted call.
 const upstream = upstreamOf(process.env.UPSTREAM_URL, process.env.UPSTREAM_API_KEY);
 
@@ -52,22 +55,29 @@ async function messages(request: IncomingMessage, response: ServerResponse): Pro
     const raw = await readText(request);
     const body = (raw === '' ? {} : JSON.parse(raw)) as MessagesRequest;
     const key = request.headers['x-api-key'];
-    const verdict = await checkApiKey(typeof key === 'string' ? key : undefined, body.model, llmKeyRegistryUrl, fixedApiKey);
+    const verdict = await checkApiKey(typeof key === 'string' ? key : undefined, body.model, llmKeyRegistryUrl, [fixedApiKey, evaluationApiKey]);
     // Same status and error body as the Anthropic API, so that the agent reports the refusal as it would in production.
     if (verdict === 'unknown-key') sendError(response, 401, 'authentication_error', 'invalid x-api-key');
     else if (verdict === 'model-not-allowed') sendError(response, 403, 'permission_error', `model ${String(body.model)} not allowed for this key`);
     else if (upstream !== undefined) await relay(request, raw, upstream, response);
-    else answer(body, response);
+    else if (key === evaluationApiKey) stream(evaluationReplyTo(body), response);
+    else stream(replyTo(body), response);
 }
 
 function sendError(response: ServerResponse, status: number, type: string, message: string): void {
     send(response, status, { type: 'error', error: { type, message } });
 }
 
-function answer(request: MessagesRequest, response: ServerResponse): void {
+function stream(reply: StreamedReply, response: ServerResponse): void {
     requestCount += 1;
     response.writeHead(200, { 'content-type': 'text/event-stream' });
-    response.end(streamOf(replyTo(request), String(requestCount)));
+    response.end(streamOf(reply, String(requestCount)));
+}
+
+function evaluationReplyTo(request: MessagesRequest): StreamedReply {
+    if (isJudgeRequest(request)) return { text: verdictOf(request) };
+    const answer = SCENARIOS[current]?.evaluatedAnswer;
+    return answer === undefined ? UNSCRIPTED_REPLY : { text: answer };
 }
 
 function replyTo(request: MessagesRequest): StreamedReply {

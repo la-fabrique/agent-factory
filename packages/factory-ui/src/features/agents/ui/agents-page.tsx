@@ -12,6 +12,7 @@ import { useAgents } from '../model/use-agents.ts';
 import { DeleteAgentDialog } from './delete-agent-dialog.tsx';
 
 const workspaceLinkOf = (name: string) => `/agents/${encodeURIComponent(name)}`;
+const evaluationLinkOf = (name: string) => `/agents/${encodeURIComponent(name)}/evaluation`;
 
 const TONES: Record<AgentState, Tone> = { 'in-progress': 'neutral', draft: 'neutral', ready: 'warn', published: 'ok' };
 
@@ -83,6 +84,7 @@ function AgentsTable({ agents, onDeclareReady, onDelete }: AgentsTableProps) {
                                 {t(`agents.states.${agent.state}`)}
                             </ToneBadge>
                             <WaitingMarks agent={agent} />
+                            <EvaluationMark agent={agent} />
                         </TableCell>
                         <TableCell className="space-x-2 text-right">
                             <a className="text-sm underline" href={workspaceLinkOf(agent.name)} aria-label={t('agents.openWorkspaceOf', { name: agent.name })}>
@@ -127,5 +129,20 @@ function WaitingMarks({ agent }: { agent: Agent }) {
                 </ToneBadge>
             )}
         </>
+    );
+}
+
+// Evaluating is optional: an agent never evaluated has no mark.
+function EvaluationMark({ agent }: { agent: Agent }) {
+    const { t } = useTranslation();
+    const { evaluation } = agent;
+    if (evaluation === undefined) return null;
+    const tone: Tone = evaluation.outOfDate ? 'neutral' : evaluation.passed === evaluation.total ? 'ok' : 'danger';
+    return (
+        <a href={evaluationLinkOf(agent.name)} aria-label={t('agents.openEvaluationOf', { name: agent.name })}>
+            <ToneBadge tone={tone} data-role="evaluation">
+                {t(evaluation.outOfDate ? 'agents.evaluationOutOfDate' : 'agents.evaluation', { passed: evaluation.passed, total: evaluation.total })}
+            </ToneBadge>
+        </a>
     );
 }

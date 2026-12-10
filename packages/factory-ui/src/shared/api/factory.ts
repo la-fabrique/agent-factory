@@ -3,11 +3,20 @@ import { call, failureOf } from './http.ts';
 
 export type AgentState = 'in-progress' | 'draft' | 'ready' | 'published';
 
+/** How many of the agent's examples passed its last evaluation; out of date once its definition or an example changed. */
+export type EvaluationMark = { passed: number; total: number; outOfDate: boolean };
+
 /**
  * chatLink: the chat page that opens a new conversation with the agent, for a published agent.
  * waitsFor: the requested tools it waits for; blockedBy: those among them that were refused.
+ * evaluation: absent until the agent is evaluated.
  */
-export type Agent = { name: string; state: AgentState; chatLink?: string; waitsFor: string[]; blockedBy: string[] };
+export type Agent = { name: string; state: AgentState; chatLink?: string; waitsFor: string[]; blockedBy: string[]; evaluation?: EvaluationMark };
+
+/** One of Paul's examples, with its result once evaluated. */
+export type EvaluatedExample = { question: string; expected: string; result?: { passed: boolean; reason?: string } };
+
+export type Evaluation = EvaluationMark & { examples: EvaluatedExample[]; evaluated: boolean };
 
 export type ToolRequestState = 'requested' | 'being-built' | 'refused' | 'validated';
 
@@ -42,6 +51,10 @@ export async function declareAgentReady(name: string): Promise<void> {
 /** Final: the workspace goes, and a published agent leaves the platform and the chat. */
 export async function deleteAgent(name: string): Promise<void> {
     await readJson(`/api/agents/${encodeURIComponent(name)}`, { method: 'DELETE' });
+}
+
+export async function readEvaluation(agent: string): Promise<Evaluation> {
+    return readJson<Evaluation>(`/api/agents/${encodeURIComponent(agent)}/evaluation`);
 }
 
 /** The files the assistant wrote in the agent's workspace, paths relative to it. */
