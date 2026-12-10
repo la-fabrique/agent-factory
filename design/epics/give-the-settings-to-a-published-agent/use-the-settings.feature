@@ -1,4 +1,4 @@
-@ADR-6
+@ADR-19
 Feature: Use the settings once published
   The published agent uses the variables and secrets it names. A secret is added on the way to its destination: the
   agent never holds its value, so nobody can get it by talking with the agent.

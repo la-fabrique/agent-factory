@@ -6,7 +6,8 @@
     "systems/ai-factory.json",
     "systems/ai-builder.json",
     "systems/agent-registry.json",
-    "systems/docker-runtime.json"
+    "systems/docker-runtime.json",
+    "systems/agent-deployer.json"
   ],
   "model": {
     "people": [

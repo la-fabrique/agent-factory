@@ -3,7 +3,7 @@ name: Give the settings to a published agent
 status: todo
 milestone: F9
 priority: 14
-adr: [6]
+adr: [19]
 packages: [factory-api, agent-registry]
 ---
 
@@ -37,3 +37,5 @@ run gives the values, so that a container today and a micro-VM tomorrow keep the
   company secrets, none of them, or only those the IT marks for evaluations?
 - A company setting withdrawn while the agent is published: does the agent stop, or keep running and fail where it
   uses it?
+- The company's runtime cannot keep "never holds a secret's value" or "reaches only the destinations": is the
+  agent refused, or must every runtime keep both rules?
