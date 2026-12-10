@@ -244,7 +244,7 @@
     {
       "clientId": "factory-ui",
       "name": "factory-ui",
-      "description": "Agent factory web app: public client, authorization code with PKCE. http://factory-ui:8080 is the origin seen by the browser of the e2e container.",
+      "description": "Agent factory web app: public client, authorization code with PKCE. The person's token targets the factory API (aud factory-api), which refuses any other. http://factory-ui:8080 is the origin seen by the browser of the e2e container.",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -262,7 +262,19 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:8081/*##http://factory-ui:8080/*"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "audience factory-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "factory-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "factory-api",

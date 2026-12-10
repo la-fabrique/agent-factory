@@ -25,7 +25,7 @@ function readBody(request: IncomingMessage): Promise<string> {
 }
 
 async function serve(request: IncomingMessage): Promise<[number, unknown?]> {
-    const [, , collection, name] = (request.url ?? '').split('/');
+    const [, , collection, name] = new URL(request.url ?? '/', 'http://registry').pathname.split('/');
     if (request.method === 'POST' && collection === 'apply') {
         const resource = JSON.parse(await readBody(request)) as Resource;
         if (resource.kind === 'Agent') registry.agents.set(resource.metadata.name, resource);

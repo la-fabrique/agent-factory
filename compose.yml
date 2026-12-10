@@ -10,8 +10,10 @@ services:
       # its own LLM key, and the agent reaches the LLM at LLM_BASE_URL.
       - AGENT_REGISTRY_URL
       # The factory calls the registry as its publisher: a token of its own Keycloak client, for the agent-registry
-      # scope (AGENT_REGISTRY_SCOPE, agent-registry by default).
+      # scope (AGENT_REGISTRY_SCOPE, agent-registry by default). Its /api routes take only a token of a person signed
+      # in to the same realm, for the factory-api audience (FACTORY_API_AUDIENCE, factory-api by default).
       - KEYCLOAK_ISSUER
+      - FACTORY_API_AUDIENCE
       - FACTORY_API_CLIENT_ID
       - FACTORY_API_CLIENT_SECRET
       - AGENT_REGISTRY_SCOPE

@@ -1,11 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AccessTokenCheck } from '../../shared/keycloak-access-token.ts';
 
 // false: the request is not for this handler and goes to the next one.
 export type RequestHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
-export function createHttpServer(handlers: RequestHandler[]): Server {
+/** The /api routes answer only a request carrying a valid token of a signed-in person. */
+export function createHttpServer(handlers: RequestHandler[], api: { checkAccessToken: AccessTokenCheck }): Server {
     return createServer((request, response) => {
-        dispatch(request, response, handlers).catch(error => {
+        dispatch(request, response, handlers, api.checkAccessToken).catch(error => {
             if (!response.headersSent) response.writeHead(500, { 'content-type': 'text/plain' });
             response.end(String(error));
         });
@@ -37,13 +39,29 @@ export async function readJson(request: IncomingMessage): Promise<unknown> {
 
 export const pathOf = (request: IncomingMessage): string => new URL(request.url ?? '/', 'http://factory-api').pathname;
 
-async function dispatch(request: IncomingMessage, response: ServerResponse, handlers: RequestHandler[]): Promise<void> {
-    if (pathOf(request) === '/health') {
+const isApi = (path: string): boolean => path === '/api' || path.startsWith('/api/');
+
+async function dispatch(request: IncomingMessage, response: ServerResponse, handlers: RequestHandler[], checkAccessToken: AccessTokenCheck): Promise<void> {
+    const path = pathOf(request);
+    if (path === '/health') {
         response.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
         return;
     }
+    if (isApi(path) && !(await isSignedIn(request, response, checkAccessToken))) return;
     for (const handle of handlers) {
         if (await handle(request, response)) return;
     }
     response.writeHead(404).end();
+}
+
+/** Answers the request itself (401, or 503 when Keycloak cannot be asked) unless it carries a valid token. */
+async function isSignedIn(request: IncomingMessage, response: ServerResponse, checkAccessToken: AccessTokenCheck): Promise<boolean> {
+    try {
+        if ((await checkAccessToken(request.headers.authorization)) === 'valid') return true;
+        response.setHeader('www-authenticate', 'Bearer');
+        sendJson(response, 401, { error: 'Connexion requise' });
+    } catch (error) {
+        sendJson(response, 503, { error: error instanceof Error ? error.message : String(error) });
+    }
+    return false;
 }

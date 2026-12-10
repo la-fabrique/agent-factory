@@ -397,6 +397,12 @@
         "to": "keycloak",
         "description": "Gets its publisher token from",
         "technology": "OIDC client credentials"
+      },
+      {
+        "from": "restApi",
+        "to": "keycloak",
+        "description": "Checks the creator's token against the keys of",
+        "technology": "OIDC, JWKS"
       }
     ]
   },

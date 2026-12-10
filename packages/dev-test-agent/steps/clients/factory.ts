@@ -1,3 +1,5 @@
+import { factoryTokenOf } from './oidc.ts';
+
 export type ValidatedMcpServer = { name: string; title?: string; description?: string; url: string };
 
 /** The factory of the platform, or the same one started without a chat or without its agent registry. */
@@ -34,6 +36,13 @@ const FACTORY_URLS: Record<Factory, string> = {
     'without-registry': process.env.FACTORY_API_WITHOUT_REGISTRY_URL ?? 'http://localhost:8083'
 };
 
+// The factory's web app calls the API with Paul's token: the factory refuses any call without one.
+async function asPaul(init: RequestInit = {}): Promise<RequestInit> {
+    const headers = new Headers(init.headers);
+    headers.set('authorization', `Bearer ${await factoryTokenOf('paul')}`);
+    return { ...init, headers };
+}
+
 export async function listValidatedMcpServers(): Promise<ValidatedMcpServer[]> {
     const content = await callAssistantTool('list_validated_mcp_servers', {});
     const servers = (content as { servers?: ValidatedMcpServer[] }).servers;
@@ -55,7 +64,7 @@ export async function declareAgentReady(name: string): Promise<void> {
 
 // What the factory's "Declare ready" button sends: undefined once declared, otherwise the reason the factory gives.
 export async function declareAgentReadyInFactory(name: string): Promise<string | undefined> {
-    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(name)}/ready`, { method: 'POST' });
+    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(name)}/ready`, await asPaul({ method: 'POST' }));
     if (response.status === 200) return undefined;
     if (response.status === 409) return ((await response.json()) as { reason: string }).reason;
     throw new Error(`declare ready: HTTP ${response.status} ${await response.text()}`);
@@ -64,7 +73,7 @@ export async function declareAgentReadyInFactory(name: string): Promise<string |
 // What the factory's "Delete" button sends once Paul confirms: undefined once deleted, otherwise the reason the factory
 // gives, a refusal or a registry that does not respond.
 export async function deleteAgentInFactory(factory: Factory, name: string): Promise<string | undefined> {
-    const response = await fetch(`${FACTORY_URLS[factory]}/api/agents/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/agents/${encodeURIComponent(name)}`, await asPaul({ method: 'DELETE' }));
     if (response.status === 200) return undefined;
     const body = (await response.json()) as { reason?: string; error?: string };
     if (response.status === 409 && body.reason !== undefined) return body.reason;
@@ -79,27 +88,30 @@ export async function requestTool(name: string, agent: string, description: stri
 }
 
 export async function listToolRequests(): Promise<RequestedTool[]> {
-    const response = await fetch(`${factoryApiUrl}/api/tool-requests`);
+    const response = await fetch(`${factoryApiUrl}/api/tool-requests`, await asPaul());
     if (response.status !== 200) throw new Error(`tool requests: HTTP ${response.status} ${await response.text()}`);
     return ((await response.json()) as { tools: OpenedTool[] }).tools.map(({ tool }) => tool);
 }
 
 export async function openToolRequest(name: string): Promise<OpenedTool> {
-    const response = await fetch(toolRequestUrl(name));
+    const response = await fetch(toolRequestUrl(name), await asPaul());
     if (response.status !== 200) throw new Error(`tool request ${name}: HTTP ${response.status} ${await response.text()}`);
     return (await response.json()) as OpenedTool;
 }
 
 /** What the factory's buttons and description field send for a requested tool. */
 export async function changeToolRequest(name: string, change: { description: string } | { state: string }): Promise<void> {
-    const response = await fetch(toolRequestUrl(name), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) });
+    const response = await fetch(
+        toolRequestUrl(name),
+        await asPaul({ method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) })
+    );
     if (response.status !== 200) throw new Error(`change of tool request ${name}: HTTP ${response.status} ${await response.text()}`);
 }
 
 const toolRequestUrl = (name: string): string => `${factoryApiUrl}/api/tool-requests/${encodeURIComponent(name)}`;
 
 export async function listAgents(): Promise<FactoryAgent[]> {
-    const response = await fetch(`${factoryApiUrl}/api/agents`);
+    const response = await fetch(`${factoryApiUrl}/api/agents`, await asPaul());
     if (response.status !== 200) throw new Error(`agents: HTTP ${response.status} ${await response.text()}`);
     return ((await response.json()) as { agents: FactoryAgent[] }).agents;
 }
@@ -111,7 +123,7 @@ export async function findAgentState(name: string): Promise<FactoryAgent['state'
 
 /** The validated MCP servers the factory shows, or the reason it cannot list them. */
 export async function listMcpServersInFactory(factory: Factory): Promise<{ servers: ValidatedMcpServer[] } | { unavailable: string }> {
-    const response = await fetch(`${FACTORY_URLS[factory]}/api/mcp-servers`);
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/mcp-servers`, await asPaul());
     const body = (await response.json()) as { servers?: ValidatedMcpServer[]; error?: string };
     if (response.status === 200 && body.servers !== undefined) return { servers: body.servers };
     if (response.status === 503 && body.error !== undefined) return { unavailable: body.error };
@@ -119,7 +131,7 @@ export async function listMcpServersInFactory(factory: Factory): Promise<{ serve
 }
 
 export async function readSettings(factory: Factory): Promise<FactorySettings> {
-    const response = await fetch(`${FACTORY_URLS[factory]}/api/settings`);
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/settings`, await asPaul());
     if (response.status !== 200) throw new Error(`settings: HTTP ${response.status} ${await response.text()}`);
     return (await response.json()) as FactorySettings;
 }
@@ -142,14 +154,14 @@ export async function writeWorkspaceFile(agent: string, path: string, content: s
 
 /** The files the factory shows in the agent's workspace, undefined when it shows no workspace for it. */
 export async function listWorkspaceFiles(agent: string): Promise<string[] | undefined> {
-    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/files`);
+    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/files`, await asPaul());
     if (response.status === 404) return undefined;
     if (response.status !== 200) throw new Error(`workspace: HTTP ${response.status} ${await response.text()}`);
     return ((await response.json()) as { files: string[] }).files;
 }
 
 export async function readWorkspaceFile(agent: string, path: string): Promise<string> {
-    const response = await fetch(workspaceFileUrl(agent, path));
+    const response = await fetch(workspaceFileUrl(agent, path), await asPaul());
     if (response.status !== 200) throw new Error(`workspace file: HTTP ${response.status} ${await response.text()}`);
     return ((await response.json()) as { content: string }).content;
 }
@@ -163,7 +175,7 @@ export async function evaluateAgent(agent: string): Promise<ToolReply> {
 }
 
 export async function readEvaluation(agent: string): Promise<Evaluation> {
-    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/evaluation`);
+    const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/evaluation`, await asPaul());
     if (response.status !== 200) throw new Error(`evaluation: HTTP ${response.status} ${await response.text()}`);
     return (await response.json()) as Evaluation;
 }
@@ -171,7 +183,9 @@ export async function readEvaluation(agent: string): Promise<Evaluation> {
 /** The HTTP statuses the factory answers to each way of changing a file: replacing, deleting, sending to it. */
 export async function tryToChangeWorkspaceFile(agent: string, path: string): Promise<number[]> {
     const url = workspaceFileUrl(agent, path);
-    const attempts = ['PUT', 'DELETE', 'POST', 'PATCH'].map(method => fetch(url, { method, body: method === 'DELETE' ? undefined : 'changed' }));
+    const attempts = ['PUT', 'DELETE', 'POST', 'PATCH'].map(async method =>
+        fetch(url, await asPaul({ method, body: method === 'DELETE' ? undefined : 'changed' }))
+    );
     return (await Promise.all(attempts)).map(response => response.status);
 }
 
