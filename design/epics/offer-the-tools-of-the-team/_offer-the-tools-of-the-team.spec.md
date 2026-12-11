@@ -31,7 +31,4 @@ offered: the assistant tells Paul his team does not have it, and proposes to req
 - A tool is used only once Paul agrees
 - The assistant never asks Paul for a key or an address
 - The assistant proposes to request a tool the team does not have
-
-## Open questions
-
-- Does the assistant tell Julie that the tool exists for another team, or only that her team has no such tool?
+- The assistant never tells which team has a tool
