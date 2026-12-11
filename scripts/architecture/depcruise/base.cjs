@@ -34,6 +34,9 @@ module.exports = {
     ],
     options: {
         doNotFollow: { path: 'node_modules' },
+        // A Claude Code worktree links node_modules to the main checkout's: resolved to their real path, its
+        // dependencies would look like imports of another package.
+        preserveSymlinks: true,
         tsPreCompilationDeps: true,
         enhancedResolveOptions: {
             extensions: ['.ts', '.tsx', '.js', '.mjs'],
