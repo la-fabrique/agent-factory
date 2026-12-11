@@ -3,14 +3,15 @@
 This document says in which order each product is built, and what each step lets us show.
 It sets the intent, nothing more: progress is computed from the scenarios (`npm run spec:status`).
 
-Two products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
+Three products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
 agents, is Agent Chat, outside this repository:
 
 | Product  | Prefix | What the person experiences                                               |
 | :------- | :----- | :------------------------------------------------------------------------ |
 | Builder  | B      | Paul describes his agent by chatting with the assistant.                  |
 | Factory  | F      | The factory checks, keeps and publishes the agents; Paul follows them.    |
-| Journeys | D      | An end-to-end demo that crosses several products.                         |
+| Deployer | D      | The deployer runs the published agents on the company's runtime.         |
+| Journeys | J      | An end-to-end demo that crosses several products.                         |
 
 A **milestone** is a demo. It is reached when all its epics are `done`. Within a product, a milestone
 does not start until the previous one is reached, nor until a milestone it requires (from another
@@ -231,8 +232,7 @@ Demo: the IT has declared the variable "STAGING_BASE_URL" and the secret "GITHUB
 Paul sees both in the factory, without the token's value. The factory refuses the product documentation agent's
 definition that uses "JIRA_API_KEY", which the IT has not declared, or that sends the token to "rh-documents", and
 accepts the one that uses "GITHUB_TOKEN_DOC" and its own variable "REPO_NAME". Paul reads them on the agent's page.
-Published, the agent reaches "github.com" with the token; Marie asks it to show its environment and does not get the
-token's value.
+The IT withdraws "GITHUB_TOKEN_DOC": the factory no longer publishes the agent, and tells Paul why.
 
 Requires: nothing.
 
@@ -241,11 +241,40 @@ Hypotheses to resolve: none.
 Epics:
 
 - Use the company settings
+
+## Deployer
+
+### D1. The deployer runs Paul's published agent
+
+Demo: Paul publishes the HR support agent; the Docker deployer starts it and offers it in the chat, where it replies;
+the agent registry runs no agent anymore. Paul publishes it again unchanged: the same agent keeps replying. A
+definition that cannot start is not published, and Paul reads why.
+
+Requires: F2.
+
+Hypotheses to resolve: [H3](architecture/README.md#hypotheses-to-confirm).
+
+Epics:
+
+- Run the published agents
+
+### D2. Paul's published agent uses the company's settings without holding a secret
+
+Demo: the product documentation agent, published, reads "STAGING_BASE_URL" and reaches "github.com" with the token
+"GITHUB_TOKEN_DOC"; Marie asks it to show its environment and does not get the token's value; it does not reach
+"paste.example.com".
+
+Requires: F9.
+
+Hypotheses to resolve: none.
+
+Epics:
+
 - Give the settings to a published agent
 
 ## Journeys
 
-### D1. Paul creates and publishes his agent, which Marie uses in the chat
+### J1. Paul creates and publishes his agent, which Marie uses in the chat
 
 Demo: in the chat, Paul describes the HR support agent to the assistant, declares it ready and has it
 published; Marie finds it in the chat, writes to it and gets a reply.

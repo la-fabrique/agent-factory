@@ -3,7 +3,7 @@ name: Use the company settings
 status: todo
 milestone: F9
 priority: 13
-adr: [2, 4, 10]
+adr: [2, 4, 10, 19]
 packages: [factory-api, factory-ui]
 ---
 
@@ -38,6 +38,7 @@ run can change without changing these rules.
 - A secret never goes into the agent's instructions
 - A variable of the agent does not take the name of a company setting
 - The factory shows the settings an agent uses, without the value of a secret
+- A company setting withdrawn since the agent was declared ready blocks its publication
 
 ## Open questions
 

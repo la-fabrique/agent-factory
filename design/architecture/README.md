@@ -86,7 +86,6 @@ None for now.
 - **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
 - **P16.** With one runtime per installation, an agent that requires a guarantee the installed deployer lacks (secret outside the agent, limited egress) cannot be published there: is that acceptable, or must every deployer keep these guarantees ([exploration](explorations/runtime-abstraction.md))?
-- **P17.** The first agent deployer: today's Go Docker code moved out of the registry fork, or a TypeScript service ([ADR 19](decisions/0019-published-agents-run-through-an-agent-deployer.md))?
 
 ## Glossary
 

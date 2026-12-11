@@ -37,13 +37,3 @@ Feature: Use the settings once published
       And the IT gives a new value to the company setting "GITHUB_TOKEN_DOC"
       When Paul asks the assistant to publish the agent
       Then the agent "doc-produit" reaches "github.com" with the new value of "GITHUB_TOKEN_DOC"
-
-  Rule: A company setting withdrawn since the agent was declared ready blocks its publication
-
-    @todo
-    Scenario: The IT withdraws the token before the publication
-      Given the product documentation agent is ready and uses "STAGING_BASE_URL" and "GITHUB_TOKEN_DOC"
-      And the IT withdraws the company setting "GITHUB_TOKEN_DOC"
-      When Paul asks the assistant to publish the agent
-      Then the agent is not published
-      And Paul sees why the agent is not published

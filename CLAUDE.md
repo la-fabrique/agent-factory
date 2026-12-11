@@ -17,7 +17,7 @@
 - Runtime : Docker Agent seul. Capacités natives d'abord, en citant la page de sa documentation ; version épinglée.
 - Systèmes extérieurs par standards seulement : LLM par API compatible Anthropic (Messages) ou OpenAI (Chat Completions), outils MCP (HTTP streamable) choisis dans le registre MCP.
 - Outils natifs de Docker Agent (`shell`, `filesystem`…) autorisés par défaut dans un YAML produit ; un agent produit ne tourne que dans un conteneur isolé (sandbox), jamais sur l'hôte.
-- Backend en TypeScript (archétype `domain-service`), sauf quand une bibliothèque Go impose Go (registre d'agents bâti sur agentregistry).
+- Backend en TypeScript (archétype `domain-service`), sauf quand une bibliothèque Go impose Go (registre d'agents bâti sur agentregistry) et pour les agent deployers (Go, un code commun à tous les runtimes).
 
 ## Architecture (`design/architecture/`)
 

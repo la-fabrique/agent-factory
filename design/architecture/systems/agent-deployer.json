@@ -11,7 +11,7 @@
             "id": "deployerApi",
             "name": "Docker deployer",
             "description": "Serves the deployer contract and runs each published agent in a Docker container",
-            "technology": "HTTP/JSON, deployer contract"
+            "technology": "Go, HTTP/JSON, deployer contract"
           }
         ]
       }
