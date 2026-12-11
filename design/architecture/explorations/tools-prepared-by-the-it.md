@@ -87,11 +87,11 @@ Consequences:
 - C4 drift on factory-api and factory-ui (`workspace.drift.md`), not yet decided:
   - unmodelled: publication → workspaces, Docker Agent CLI → workspaces, Docker Agent CLI → workspaces volume;
   - [ADR 3](../decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md),
-    [ADR 15](../decisions/0015-the-agent-registry-requires-a-keycloak-token.md) and
-    [ADR 16](../decisions/0016-publication-groups-listed-in-the-factory-configuration.md) still show the factory
+    [ADR 24](../decisions/0024-the-agent-registry-requires-a-keycloak-token.md) and
+    [ADR 25](../decisions/0025-publication-groups-listed-in-the-factory-configuration.md) still show the factory
     applying `Agent` to the registry, while the model has the deployer publish since
     [ADR 19](../decisions/0019-published-agents-run-through-an-agent-deployer.md);
-  - two ADRs share number 0015, two share 0016.
+  - two ADRs shared number 0015 and two 0016: the later pair is now 24 and 25.
 
 ## Decided since
 
@@ -158,8 +158,8 @@ Consequences:
 
 ## Left to do
 
-1. The C4 drifts left, both to decide: ADR 15 (registry token) and ADR 16 (publication groups) still show the
-   factory applying `Agent`, which the deployer does since ADR 19; two ADRs share number 0015, two share 0016.
+1. The C4 drifts left, both to decide: ADR 24 (registry token) and ADR 25 (publication groups) still show the
+   factory applying `Agent`, which the deployer does since ADR 19; two ADRs shared number 0015 and two 0016: the later pair is now 24 and 25.
    `workspace.drift.md` dates from before these changes: run the skill `c4-drift` again once they are decided.
 2. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
    agent", the tool requests): rewritten on tools with teams while F9 is built, file by file, as the code moves from

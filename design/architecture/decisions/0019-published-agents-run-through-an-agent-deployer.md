@@ -43,7 +43,7 @@ The deployer:
 
 Assumed, as run-side work kept out of the factory: the deployer also draws the agent's token and LLM key, writes the
 token to the vault and declares the key's hash ([ADR 9](0009-llm-configured-in-docker-agent-one-key-per-agent.md),
-[ADR 15](0015-the-agent-registry-requires-a-keycloak-token.md)).
+[ADR 24](0024-the-agent-registry-requires-a-keycloak-token.md)).
 
 ```
 factory-api ──PUT /agents/support-rh (contract)──▶ agent deployer ──▶ runtime: support-rh
@@ -58,7 +58,7 @@ agent deployer ──"support-rh answers at <address>"──▶ agent registry �
 - The registry is a catalog: its Docker runtime goes away once the Docker deployer runs.
 - The deployer gets a Keycloak token with the `agent-publisher` role to write the registry; the factory keeps a
   registry token only to read and request MCP servers.
-- In ADR 9 and ADR 15, what "the registry's runtime" does (draw the key, draw the token) is now the deployer's.
+- In ADR 9 and ADR 24, what "the registry's runtime" does (draw the key, draw the token) is now the deployer's.
 - The agent's workspace travels as one package by reference, not as a mounted volume
   ([H3](../README.md#hypotheses-to-confirm)).
 - The registry's catalog is the list of published agents: when the company replaces its deployer, the factory reads

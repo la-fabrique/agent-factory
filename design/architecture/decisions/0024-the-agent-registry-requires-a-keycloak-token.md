@@ -5,7 +5,7 @@ elements: [registryApi, agentChat, keycloak, factoryApi, vault, aguiAgent]
 supersedes: "0008"
 superseded-by: null
 ---
-# 0015. The agent registry requires a Keycloak token and offers each agent to its groups
+# 0024. The agent registry requires a Keycloak token and offers each agent to its groups
 
 ## Context
 

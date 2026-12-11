@@ -3,7 +3,7 @@ status: superseded
 date: 2026-12-10
 elements: [agentChat, registryApi, vault, aguiAgent]
 supersedes: null
-superseded-by: "0015"
+superseded-by: "0024"
 ---
 # 0008. The chat reaches each agent directly, with the agent's token
 

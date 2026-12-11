@@ -12,7 +12,7 @@ superseded-by: null
 [ADR 10](0010-factory-ui-without-conversation.md) signs Paul in to the factory UI through Keycloak, but the factory
 API checked nothing: anyone reaching the UI's nginx, or the API on its network, could list every agent, read their
 workspaces and evaluations, declare one ready, change a requested tool or delete a published agent. The deletion runs
-with the factory's own publisher token ([ADR 15](0015-the-agent-registry-requires-a-keycloak-token.md)), so it also
+with the factory's own publisher token ([ADR 24](0024-the-agent-registry-requires-a-keycloak-token.md)), so it also
 withdrew the agent from the registry without anyone signing in.
 
 ## Options considered
@@ -30,7 +30,7 @@ against the realm's keys (JWKS), its issuer, audience and expiry. Without a vali
 cannot give its keys, 503. The `factory-ui` client adds the `factory-api` audience to the person's token.
 
 `/health` and the assistant's tools (`/mcp`) stay outside: the assistant's link is for agent creators only
-([ADR 16](0016-publication-groups-listed-in-the-factory-configuration.md)).
+([ADR 25](0025-publication-groups-listed-in-the-factory-configuration.md)).
 
 ```
 Paul ──sign in (PKCE)──▶ Keycloak ──token, aud factory-api──▶ factory UI

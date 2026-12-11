@@ -5,12 +5,12 @@ elements: [agentPublication, mcpToolsServer, assistant, registryApi, agentChat, 
 supersedes: null
 superseded-by: null
 ---
-# 0016. Publication groups listed in the factory's configuration
+# 0025. Publication groups listed in the factory's configuration
 
 ## Context
 
 The registry offers an agent only to the groups of its `la-fabrique.github.io/groups` annotation
-([ADR 15](0015-the-agent-registry-requires-a-keycloak-token.md)). Paul chooses who uses his agent when he publishes
+([ADR 24](0024-the-agent-registry-requires-a-keycloak-token.md)). Paul chooses who uses his agent when he publishes
 it, through the assistant: none (everyone), one or several groups. A Keycloak realm also holds groups that are not
 meant for publication (the agent creators, technical groups).
 
