@@ -401,6 +401,22 @@
       },
       {
         "from": "agentPublication",
+        "to": "agentWorkspaces",
+        "description": "Reads the ready definition and its digest from"
+      },
+      {
+        "from": "dockerAgentCli",
+        "to": "agentWorkspaces",
+        "description": "Gets the layout of a workspace from"
+      },
+      {
+        "from": "dockerAgentCli",
+        "to": "workspaceVolume",
+        "description": "Reads the definition and the examples to evaluate in",
+        "technology": "Files"
+      },
+      {
+        "from": "agentPublication",
         "to": "vault",
         "description": "Reads which access of a company tool exists, never a value, in",
         "technology": "HTTP/JSON, KV API"

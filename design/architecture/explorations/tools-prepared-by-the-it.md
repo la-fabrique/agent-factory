@@ -154,8 +154,12 @@ Consequences:
   labels moved from "validated MCP servers" to "company tools". The ids `validatedMcpServers` and
   `validatedMcpCatalog` are kept, since the ADRs name them.
 
+- C4 drift: the three unmodelled relationships are in the model. ADR 3 is superseded, so its drift is closed.
+
 ## Left to do
 
-1. The C4 drifts above.
+1. The C4 drifts left, both to decide: ADR 15 (registry token) and ADR 16 (publication groups) still show the
+   factory applying `Agent`, which the deployer does since ADR 19; two ADRs share number 0015, two share 0016.
+   `workspace.drift.md` dates from before these changes: run the skill `c4-drift` again once they are decided.
 2. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
    agent", the tool requests): rewrite them on tools with teams.
