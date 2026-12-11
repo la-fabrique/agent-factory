@@ -5,7 +5,7 @@
       {
         "id": "agentRegistry",
         "name": "Agent Registry",
-        "description": "Lists the company's agents and validated MCP servers, for the chat and the factory",
+        "description": "Lists the company's agents and company tools, for the chat and the factory",
         "containers": [
           {
             "id": "registryApi",
@@ -22,7 +22,7 @@
           {
             "id": "registryDb",
             "name": "Registry database",
-            "description": "Stores the agents, the validated MCP servers, the deployments and the runtimes",
+            "description": "Stores the agents, the company tools, the deployments and the runtimes",
             "technology": "PostgreSQL",
             "tags": [
               "Database"
@@ -35,7 +35,7 @@
       {
         "from": "registryApi",
         "to": "registryDb",
-        "description": "Reads and writes agents, MCP servers and deployments in",
+        "description": "Reads and writes agents, company tools and deployments in",
         "technology": "SQL"
       },
       {
@@ -47,8 +47,8 @@
       {
         "from": "producedAgent",
         "to": "validatedMcpServers",
-        "description": "Calls the tools via",
-        "technology": "MCP"
+        "description": "Calls, through its company tools,",
+        "technology": "MCP or HTTP"
       },
       {
         "from": "dockerProxy",

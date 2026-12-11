@@ -31,7 +31,7 @@
               {
                 "id": "restApi",
                 "name": "Factory REST API",
-                "description": "Exposes the agents' states, readiness and deletion, their evaluations, the validated MCP servers and the factory settings to the factory UI",
+                "description": "Exposes the agents' states, readiness and deletion, their evaluations, the company tools, the tool requests and the factory settings to the factory UI",
                 "technology": "HTTP/JSON",
                 "properties": [
                   {
@@ -54,8 +54,8 @@
               },
               {
                 "id": "validatedMcpCatalog",
-                "name": "Validated MCP servers access",
-                "description": "Reads the validated MCP servers from the agent registry on each call",
+                "name": "Company tools access",
+                "description": "Reads the company tools from the agent registry on each call and gives those of the creator's teams",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -67,7 +67,7 @@
               {
                 "id": "toolRequests",
                 "name": "Tool requests",
-                "description": "Records the tools agents wait for, with their state, in the agent registry",
+                "description": "Records the company tools agents wait for, with their state, in the agent registry",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -79,7 +79,7 @@
               {
                 "id": "definitionCheck",
                 "name": "Definition check",
-                "description": "Rejects a definition outside the catalog or refused by Docker Agent, otherwise saves it",
+                "description": "Rejects a definition that uses a company tool outside the creator's teams or that Docker Agent refuses, otherwise saves it",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -103,7 +103,7 @@
               {
                 "id": "agentPublication",
                 "name": "Publication",
-                "description": "Checks the ready agent, has the agent deployer run it with the MCP servers it uses, and reads the published agents in the agent registry",
+                "description": "Checks the ready agent, checks that the access of its company tools exists, has the agent deployer run it with their names, and reads the published agents in the agent registry",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -199,12 +199,12 @@
       {
         "from": "restApi",
         "to": "validatedMcpCatalog",
-        "description": "Reads the validated MCP servers from"
+        "description": "Reads the company tools of the creator's teams from"
       },
       {
         "from": "mcpToolsServer",
         "to": "validatedMcpCatalog",
-        "description": "Reads the validated MCP servers from"
+        "description": "Reads the company tools of the creator's teams from"
       },
       {
         "from": "mcpToolsServer",
@@ -214,7 +214,7 @@
       {
         "from": "definitionCheck",
         "to": "validatedMcpCatalog",
-        "description": "Checks the MCP servers against the validated ones with"
+        "description": "Finds the company tool of each toolset that carries access with"
       },
       {
         "from": "definitionCheck",
@@ -278,8 +278,8 @@
       {
         "from": "evaluatedAgent",
         "to": "validatedMcpServers",
-        "description": "Calls the tools via",
-        "technology": "MCP"
+        "description": "Calls, through its company tools,",
+        "technology": "MCP or HTTP"
       },
       {
         "from": "evaluatedAgent",
@@ -296,7 +296,7 @@
       {
         "from": "validatedMcpCatalog",
         "to": "registryApi",
-        "description": "Reads the MCPServer resources from",
+        "description": "Reads the CompanyTool resources from",
         "technology": "HTTP/JSON, agentregistry API"
       },
       {
@@ -323,12 +323,12 @@
       {
         "from": "agentPublication",
         "to": "validatedMcpCatalog",
-        "description": "Finds the MCP server of each toolset URL with"
+        "description": "Finds the company tools of the definition with"
       },
       {
         "from": "agentPublication",
         "to": "definitionCheck",
-        "description": "Reads the MCP toolsets of the definition with"
+        "description": "Reads the toolsets of the definition with"
       },
       {
         "from": "agentStates",
@@ -374,7 +374,7 @@
       {
         "from": "toolRequests",
         "to": "registryApi",
-        "description": "Applies and reads the requested MCPServer resources",
+        "description": "Applies and reads the requested CompanyTool resources in",
         "technology": "HTTP/JSON, agentregistry API"
       },
       {
@@ -385,7 +385,7 @@
       {
         "from": "validatedMcpCatalog",
         "to": "toolRequests",
-        "description": "Leaves out the tools still requested, as told by"
+        "description": "Leaves out the company tools still requested, as told by"
       },
       {
         "from": "factoryApi",
@@ -398,6 +398,12 @@
         "to": "keycloak",
         "description": "Checks the creator's token against the keys of",
         "technology": "OIDC, JWKS"
+      },
+      {
+        "from": "agentPublication",
+        "to": "vault",
+        "description": "Reads which access of a company tool exists, never a value, in",
+        "technology": "HTTP/JSON, KV API"
       },
       {
         "from": "agentPublication",
@@ -427,7 +433,9 @@
       "title": "Factory API - components",
       "exclude": [
         "agentDeployer",
-        "agentRegistry"
+        "agentRegistry",
+        "aiBuilder",
+        "dockerRuntime"
       ]
     }
   ]
