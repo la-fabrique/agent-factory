@@ -13,7 +13,7 @@ Entrée : `$ARGUMENTS`, le besoin ou l'épique à revoir.
 ```
 design/
   vision.md                        point d'entrée : problème, rôles, hors périmètre, principes d'arbitrage
-  roadmap.md                       jalons ordonnés par produit (Builder, Factory, Chat, Journeys) :
+  roadmap.md                       jalons ordonnés par produit (Builder, Factory, Deployer, Journeys) :
                                    démonstration, jalons requis, hypothèses à lever, épiques prévues
   epics/
     resources/                     une épique = une capacité ("Manage resources")
@@ -35,7 +35,7 @@ n'est écrit deux fois, et l'avancement ne se saisit jamais : il se calcule depu
 name: Describe an agent
 status: in progress         # todo | in progress | done
 milestone: B1               # jalon de design/roadmap.md qui liste l'épique sous ce nom exact ; son préfixe
-                            # dit le produit (B builder, F factory, C chat, D journeys de bout en bout)
+                            # dit le produit (B builder, F factory, D deployer, J journeys de bout en bout)
 priority: 1
 adr: [12, 14, 23]           # numéros des ADR de design/architecture/decisions/ qui cadrent l'épique
 packages: [workshop-api, workshop-ui]

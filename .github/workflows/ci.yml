@@ -2,6 +2,14 @@ name: ci
 
 on:
   pull_request:
+    # Design and docs only: nothing runs. design/epics/ stays in, its .feature files are the tests.
+    paths-ignore:
+      - design/architecture/**
+      - design/roadmap.md
+      - design/competitors.md
+      - docs/**
+      - README.md
+      - CLAUDE.md
   push:
     branches: [main]
   workflow_dispatch:

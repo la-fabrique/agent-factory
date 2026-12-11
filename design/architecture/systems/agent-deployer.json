@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "model": {
+    "softwareSystems": [
+      {
+        "id": "agentDeployer",
+        "name": "Agent Deployer",
+        "description": "Runs the published agents on the company's runtime and offers them in the chat",
+        "containers": [
+          {
+            "id": "deployerApi",
+            "name": "Docker deployer",
+            "description": "Serves the deployer contract and runs each published agent in a Docker container",
+            "technology": "Go, HTTP/JSON, deployer contract"
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "from": "deployerApi",
+        "to": "dockerProxy",
+        "description": "Starts and removes each published agent via",
+        "technology": "API Docker"
+      },
+      {
+        "from": "deployerApi",
+        "to": "registryApi",
+        "description": "Declares and withdraws the published agents in",
+        "technology": "HTTP/JSON, agentregistry API"
+      },
+      {
+        "from": "deployerApi",
+        "to": "vault",
+        "description": "Writes and deletes the agent token in",
+        "technology": "HTTP/JSON, KV API"
+      },
+      {
+        "from": "deployerApi",
+        "to": "llmKeyRegistry",
+        "description": "Declares and revokes the agent's LLM key in",
+        "technology": "HTTP/JSON, management API"
+      },
+      {
+        "from": "deployerApi",
+        "to": "keycloak",
+        "description": "Gets its token and checks the factory's against",
+        "technology": "OIDC"
+      }
+    ]
+  },
+  "views": [
+    {
+      "type": "systemContext",
+      "key": "deployerContext",
+      "scope": "agentDeployer",
+      "title": "Agent Deployer - context"
+    },
+    {
+      "type": "container",
+      "key": "deployerContainers",
+      "scope": "agentDeployer",
+      "title": "Agent Deployer - containers"
+    }
+  ]
+}

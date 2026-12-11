@@ -306,9 +306,9 @@
       },
       {
         "from": "agentPublication",
-        "to": "registryApi",
-        "description": "Applies the agent, its MCP servers and deployment to, lists and deletes the deployed agents from",
-        "technology": "HTTP/JSON, agentregistry API"
+        "to": "deployerApi",
+        "description": "Deploys, lists and removes the published agents via",
+        "technology": "HTTP/JSON, deployer contract"
       },
       {
         "from": "mcpToolsServer",
@@ -403,6 +403,12 @@
         "to": "keycloak",
         "description": "Checks the creator's token against the keys of",
         "technology": "OIDC, JWKS"
+      },
+      {
+        "from": "agentPublication",
+        "to": "registryApi",
+        "description": "Reads the agents it published from",
+        "technology": "HTTP/JSON, agentregistry API"
       }
     ]
   },
@@ -423,7 +429,11 @@
       "type": "component",
       "key": "factoryApi",
       "scope": "factoryApi",
-      "title": "Factory API - components"
+      "title": "Factory API - components",
+      "exclude": [
+        "agentDeployer",
+        "agentRegistry"
+      ]
     }
   ]
 }

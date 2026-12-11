@@ -23,8 +23,9 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
   ([ADR 10](decisions/0010-factory-ui-without-conversation.md)).
 - In progress, draft, ready, published: only a definition a human declared ready is published
   ([ADR 5](decisions/0005-in-progress-draft-ready-published.md)).
-- The factory declares the agent to the agent registry, whose Docker runtime runs it in a hardened container, native
-  tools allowed ([ADR 6](decisions/0006-publication-through-the-agent-registry.md),
+- The factory hands the agent to the agent deployer of the company's runtime, which runs it (today in a hardened
+  container, native tools allowed) and declares it in the agent registry
+  ([ADR 19](decisions/0019-published-agents-run-through-an-agent-deployer.md),
   [ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
 - The chat reads the agents in the registry and calls each one with its token, kept in the vault
   ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md)).
@@ -55,6 +56,8 @@ This walkthrough has no dynamic view in the C4 model: it stays here.
 ## Hypotheses to confirm
 
 - **H1.** A few dozen published agents after one year: a single Docker host, one volume and one database are enough. Beyond a hundred, production (one running container per agent) and evaluation campaigns (LLM cost and quotas) need to be spread out.
+- **H2.** Docker Sandboxes can host a long-lived AG-UI agent on a Linux server: `serve ag-ui` inside a sandbox ([P2](#open-points)), with no server API found (CLI only) and secrets kept in a user's keychain or config file.
+- **H3.** The agent's whole workspace (definition, `AGENTS.md`, skills) travels as one OCI artifact of our own, which every deployer pulls: `docker agent share push` carries the YAML only, while `serve ag-ui` runs from an OCI reference.
 
 ## Out of scope
 
@@ -65,7 +68,7 @@ None for now.
 - **R1.** MCP servers do not know which agent calls them ([ADR 3](decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md), [ADR 7](decisions/0007-native-tools-in-hardened-container.md)): with `shell`, an agent can call any MCP server reachable on its network, beyond those of its definition.
 - **R2.** A container isolates less than a VM ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)): a kernel or Docker flaw reaches the host.
 - **R3.** The prompt copied from the builder ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)) drifts from the original between two version upgrades.
-- **R4.** The agent registry reaches the Docker API's container and image endpoints through `docker-proxy` ([ADR 6](decisions/0006-publication-through-the-agent-registry.md)): a registry flaw can create a container that mounts the host, pull any image or remove images.
+- **R4.** The agent deployer reaches the Docker API's container and image endpoints through `docker-proxy` ([ADR 19](decisions/0019-published-agents-run-through-an-agent-deployer.md)): a deployer flaw can create a container that mounts the host, pull any image or remove images.
 - **R6.** The factory builds images and creates containers through its own Docker proxy ([ADR 16](decisions/0016-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)): a factory flaw can start any container on the host.
 - **R7.** An evaluated agent can read the fixed evaluation key and use it beyond its own models ([ADR 17](decisions/0017-one-fixed-llm-key-for-evaluations.md)).
 
@@ -78,10 +81,11 @@ None for now.
 - **P5.** The management API of the LLM key registry has no authentication, while the agent registry's requires a Keycloak token: how to expose it to the agent registry outside development ([ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md), [ADR 15](decisions/0015-the-agent-registry-requires-a-keycloak-token.md))?
 - **P8.** Paul's access to the evaluation assistant: in the builder's conversation (a Docker Agent sub-agent), or in a separate conversation opened on a published agent? To be settled on technical capabilities and UX.
 - **P9.** The chat reaches each agent at the address of its deployment, plain http on the runtime network, while outside development only https is allowed. How does the chat get an https address for the agent ([ADR 8](decisions/0008-the-chat-reaches-each-agent-with-its-token.md))?
-- **P10.** Pulling the produced agent's image from a private image registry: how the registry's runtime gets the credentials ([ADR 6](decisions/0006-publication-through-the-agent-registry.md))?
+- **P10.** Pulling the produced agent's image from a private image registry: how the agent deployer gets the credentials ([ADR 19](decisions/0019-published-agents-run-through-an-agent-deployer.md))?
 - **P11.** When the company rules are enforced: at submission, at publication, or both, as today ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md), [ADR 3](decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md))?
 - **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
+- **P16.** With one runtime per installation, an agent that requires a guarantee the installed deployer lacks (secret outside the agent, limited egress) cannot be published there: is that acceptable, or must every deployer keep these guarantees ([exploration](explorations/runtime-abstraction.md))?
 
 ## Glossary
 
@@ -126,6 +130,9 @@ The words used across the vision, the roadmap, the epics and the architecture. U
 | Tool         | Something an agent can use to act or read data, e.g. the "HR documents" tool.    |
 | MCP server   | A tool offered over MCP.                                                         |
 | Validated MCP server | An `MCPServer` of the agent registry: the only MCP servers an agent may use. |
+| Company setting | A variable or a secret the IT declares for the agents; a secret has a destination, its value is never shown. |
+| Agent variable | A plain value of one agent, such as its repository's name, given by the assistant; never a secret. |
+| Secret destination | Where a secret may be sent, such as "github.com"; the agent never holds the secret's value. |
 
 ### Design
 

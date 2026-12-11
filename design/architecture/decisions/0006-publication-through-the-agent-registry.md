@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-03
 elements: [agentPublication, registryApi, registryDb, dockerProxy, dockerEngine, imageRegistry, producedAgent]
 supersedes: null
-superseded-by: null
+superseded-by: "0019"
 ---
 # 0006. Publication through the agent registry, on a Docker runtime
 
