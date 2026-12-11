@@ -41,6 +41,4 @@ and handles them by their name, never by a key.
 
 ## Open questions
 
-- The validated MCP servers of the earlier epics ("Browse the factory", "Describe an agent") are shown to every
-  creator: they become tools with teams. When are their scenarios rewritten?
 - Paul leaves the HR team after his agent is published: does the agent keep its tools?

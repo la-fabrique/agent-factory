@@ -162,4 +162,5 @@ Consequences:
    factory applying `Agent`, which the deployer does since ADR 19; two ADRs share number 0015, two share 0016.
    `workspace.drift.md` dates from before these changes: run the skill `c4-drift` again once they are decided.
 2. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
-   agent", the tool requests): rewrite them on tools with teams.
+   agent", the tool requests): rewritten on tools with teams while F9 is built, file by file, as the code moves from
+   `MCPServer` to `CompanyTool`. Not before: their scenarios are implemented and keep the non-regression until then.
