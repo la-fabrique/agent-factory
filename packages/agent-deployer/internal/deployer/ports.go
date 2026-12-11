@@ -23,7 +23,7 @@ type Workload struct {
 	// The agent's workspace, by reference.
 	Workspace string
 	Env       map[string]string
-	// Digest of the company tools' access in Env.
+	// Digest of the versions of the company tools' access in Env.
 	Access string
 	Port   int
 	Path   string

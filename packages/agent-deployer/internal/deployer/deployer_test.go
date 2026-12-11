@@ -3,6 +3,7 @@ package deployer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -105,15 +106,24 @@ func (f *fakeCatalog) Withdraw(_ context.Context, name string) error {
 }
 
 type fakeVault struct {
-	mu     sync.Mutex
-	tokens map[string]string
-	access map[string]map[string]string
+	mu         sync.Mutex
+	tokens     map[string]string
+	access     map[string]map[string]string
+	failAccess error
 }
 
-func (f *fakeVault) CompanyToolAccess(_ context.Context, tool string) (map[string]string, error) {
+// The version follows the values, as a new write in the vault would.
+func (f *fakeVault) CompanyToolAccess(_ context.Context, tool string) (map[string]string, string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return maps.Clone(f.access[tool]), nil
+	if f.failAccess != nil {
+		return nil, "", f.failAccess
+	}
+	access, found := f.access[tool]
+	if !found {
+		return map[string]string{}, "", nil
+	}
+	return maps.Clone(access), fmt.Sprint(access), nil
 }
 
 func (f *fakeVault) WriteAgentToken(_ context.Context, agent, token string) error {

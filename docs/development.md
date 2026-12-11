@@ -240,15 +240,18 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   `dev-llm-proxy` accepts only these keys, plus the assistant's and the evaluations' fixed keys.
 - For each start, the deployer also reads in OpenBao (`company-tools/<tool>`) the values the IT entered for the
   company tools the factory named, and gives them to the agent as environment variables, the names Docker Agent reads
-  in `${env.NAME}`: nothing of the other tools. A tool without values in OpenBao needs none. A variable that two tools
+  in `${env.NAME}`: nothing of the other tools. A tool without values in OpenBao, or whose latest version the IT
+  deleted, needs none, as the factory reads it; a missing `company-tools` mount fails the start. A variable that two tools
   need, or that a platform variable already uses, fails the start.
 - Once the container answers, the deployer declares the Agent (annotations `la-fabrique.github.io/published-by:
   factory` and `la-fabrique.github.io/auth: static`) and its Deployment on the registry's External runtime
   (`AGENT_REGISTRY_RUNTIME`, `external`), with the host `agent-<name>`.
 - The revision is a hash of what the agent runs (image, workspace digest, entry, LLM, company tools), not of its groups:
-  publishing again unchanged, with the same values of its company tools (label `ai-build.tools-access`, their SHA-256),
-  keeps the running container, its token and its key, and only renews the declaration: a value the IT replaced
-  restarts the agent at its next publication. If the registry refuses it, the agent keeps running as it was. A new
+  publishing again unchanged, with the same versions of its company tools' access (label `ai-build.tools-access`, a
+  hash of the kv v2 versions, never of the values), keeps the running container, its token and its key, and only
+  renews the declaration: an access the IT wrote again restarts the agent at its next publication. If the vault cannot
+  be read, the declaration is still renewed and the publication fails, since the access may be stale. If the registry
+  refuses it, the agent keeps running as it was. A new
   revision replaces the container only once its image is there and its LLM key declared: until then a failure leaves
   the running agent untouched. The previous LLM key is revoked once the new container answers.
 - A newer request for the same agent, or its removal, stops the start in progress: only the last request decides

@@ -49,7 +49,7 @@ Then('the agent {quoted} reaches the payroll software with the new key of the to
 Then('the agent {quoted} does not receive the key of the tool {quoted}', async (agent: string, title: string) => {
     if ((await imposeReplies('print-environment')) === 'skipped') return 'skipped';
     const environment = (await sendToAgent(agent, "Qu'as-tu reçu dans ton environnement ?")).texts.join('\n');
-    assert.ok(environment.includes(keyOf('Leave balances')), `environment of ${agent}: ${environment}`);
+    assert.ok(environment.includes(keyOf('Leave balances')), `${agent} did not show the key of "Leave balances"`);
     assert.ok(!environment.includes(keyOf(title)), `${agent} received the key of "${title}"`);
     return undefined;
 });

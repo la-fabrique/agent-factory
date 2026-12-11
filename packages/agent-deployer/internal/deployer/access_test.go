@@ -1,6 +1,10 @@
 package deployer
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"testing"
+)
 
 func leaveAgent(revision string) Deployment {
 	deployment := supportRh(revision)
@@ -70,5 +74,35 @@ func TestRefusesTwoToolsThatNeedTheSameVariable(t *testing.T) {
 
 	if status := f.deployAndWait(t, deployment); status.State != Failed {
 		t.Errorf("status = %+v, want a failure", status)
+	}
+}
+
+func TestRefusesAToolNameThatLeadsOutOfTheToolsAccess(t *testing.T) {
+	f := newFixture()
+	deployment := leaveAgent("r1")
+	deployment.Tools = []string{"../../agent-tokens/other-agent"}
+
+	if _, err := f.deployer.Deploy(context.Background(), deployment); !errors.Is(err, ErrInvalid) {
+		t.Errorf("err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestRenewsTheDeclarationOfTheRunningAgentWhenTheVaultIsOutOfReach(t *testing.T) {
+	f := withPayrollTools(newFixture())
+	f.deployAndWait(t, leaveAgent("r1"))
+	f.vault.failAccess = errors.New("vault unreachable")
+	regrouped := leaveAgent("r1")
+	regrouped.Groups = []string{"hr", "managers"}
+
+	status := f.deployAndWait(t, regrouped)
+
+	if status.State != Failed {
+		t.Errorf("status = %+v, want a failure that tells the access may be stale", status)
+	}
+	if len(f.runtime.started) != 1 {
+		t.Errorf("started %d times, want the running agent kept", len(f.runtime.started))
+	}
+	if last := f.catalog.declared[len(f.catalog.declared)-1]; len(last.Groups) != 2 {
+		t.Errorf("declared %+v, want the new groups", last)
 	}
 }

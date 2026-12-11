@@ -91,6 +91,12 @@ func (d Deployment) validate() error {
 	case len(d.LLM.Models) == 0:
 		return fmt.Errorf("%w: the agent names no LLM model", ErrInvalid)
 	}
+	// A tool's name leads to its access in the vault: it must not lead elsewhere.
+	for _, tool := range d.Tools {
+		if !namePattern.MatchString(tool) {
+			return fmt.Errorf("%w: company tool name %q", ErrInvalid, tool)
+		}
+	}
 	if _, known := providerVariables[d.LLM.Provider]; !known {
 		return fmt.Errorf("%w: LLM provider %q is not served by the platform's LLM", ErrInvalid, d.LLM.Provider)
 	}

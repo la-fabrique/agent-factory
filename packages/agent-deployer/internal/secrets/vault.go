@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // Vault writes agent tokens to OpenBao, under the kv v1 mount agent-tokens: agent-tokens/<agent>, field "token". It
@@ -51,29 +52,61 @@ func (v *Vault) DeleteAgentToken(ctx context.Context, agent string) error {
 	return response.Body.Close()
 }
 
-// CompanyToolAccess is the latest version the IT entered. A tool that needs no access has none in the vault: the
-// factory has already refused an agent whose tool lacks the access it needs.
-func (v *Vault) CompanyToolAccess(ctx context.Context, tool string) (map[string]string, error) {
+// CompanyToolAccess is the latest version the IT entered, and the stamp of that version: any new write, even of the
+// same values, changes it. A tool that needs no access, or whose access the IT deleted, has none, as the factory reads
+// it: the factory has already refused an agent whose tool lacks the access it needs.
+func (v *Vault) CompanyToolAccess(ctx context.Context, tool string) (map[string]string, string, error) {
 	response, err := v.call(ctx, http.MethodGet, nil, "company-tools", "data", tool)
-	if errors.Is(err, errNotFound) {
-		return map[string]string{}, nil
+	var missing notFoundError
+	if errors.As(err, &missing) {
+		// OpenBao answers 404 as well when the mount is missing, and then names the missing route.
+		var answer struct {
+			Errors []string `json:"errors"`
+		}
+		if json.Unmarshal(missing.body, &answer) == nil && len(answer.Errors) == 0 {
+			return map[string]string{}, "", nil
+		}
+		return nil, "", fmt.Errorf("the vault cannot read the company tools' access: %s", bytes.TrimSpace(missing.body))
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer response.Body.Close()
 	var secret struct {
 		Data struct {
-			Data map[string]string `json:"data"`
+			Data     map[string]any `json:"data"`
+			Metadata struct {
+				Version     int    `json:"version"`
+				CreatedTime string `json:"created_time"`
+			} `json:"metadata"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(response.Body).Decode(&secret); err != nil {
-		return nil, fmt.Errorf("read the access of the tool %s: %w", tool, err)
+	decoder := json.NewDecoder(response.Body)
+	// A large number entered by the IT keeps its digits instead of becoming 1.2e+10.
+	decoder.UseNumber()
+	if err := decoder.Decode(&secret); err != nil {
+		return nil, "", fmt.Errorf("read the access of the tool %s: %w", tool, err)
 	}
-	return secret.Data.Data, nil
+	access := make(map[string]string, len(secret.Data.Data))
+	for variable, value := range secret.Data.Data {
+		switch value := value.(type) {
+		case string:
+			access[variable] = value
+		case json.Number:
+			access[variable] = value.String()
+		case bool:
+			access[variable] = strconv.FormatBool(value)
+		default:
+			return nil, "", fmt.Errorf("the field %s of the access of the tool %s is not a text, a number or a boolean", variable, tool)
+		}
+	}
+	// created_time tells apart a version 1 written again after the IT deleted the whole secret.
+	return access, fmt.Sprintf("%d@%s", secret.Data.Metadata.Version, secret.Data.Metadata.CreatedTime), nil
 }
 
-var errNotFound = errors.New("not in the vault")
+type notFoundError struct{ body []byte }
+
+func (notFoundError) Error() string { return "not in the vault" }
 
 // call leaves the body of a successful answer to the caller.
 func (v *Vault) call(ctx context.Context, method string, body []byte, path ...string) (*http.Response, error) {
@@ -89,8 +122,9 @@ func (v *Vault) call(ctx context.Context, method string, body []byte, path ...st
 		return nil, fmt.Errorf("vault unreachable: %w", err)
 	}
 	if response.StatusCode == http.StatusNotFound && method == http.MethodGet {
-		response.Body.Close()
-		return nil, errNotFound
+		defer response.Body.Close()
+		body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+		return nil, notFoundError{body: body}
 	}
 	if response.StatusCode/100 != 2 {
 		defer response.Body.Close()

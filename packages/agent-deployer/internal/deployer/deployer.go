@@ -83,17 +83,23 @@ func (d *Deployer) run(ctx context.Context, started *attempt, deployment Deploym
 }
 
 // runLocked keeps a container that already serves the revision with the tools' access the IT entered: only its
-// declaration is renewed (groups, tools).
+// declaration is renewed (groups, tools), even when the vault cannot tell that access.
 func (d *Deployer) runLocked(ctx context.Context, deployment Deployment) error {
 	served, found, err := d.runtime.Instance(ctx, deployment.Name)
 	if err != nil {
 		return err
 	}
+	serves := found && served.Revision == deployment.Revision
 	access, err := d.secrets.ToolAccess(ctx, deployment.Tools)
+	if err != nil && serves {
+		// A vault out of reach does not hold back new groups; the failure still tells that the access may be stale.
+		err = fmt.Errorf("the agent keeps running with its previous tools' access: %w", err)
+		return errors.Join(err, d.catalog.Declare(ctx, d.listingOf(deployment)))
+	}
 	if err != nil {
 		return err
 	}
-	if found && served.Revision == deployment.Revision && served.Access == access.Digest {
+	if serves && served.Access == access.Digest {
 		if err := d.catalog.Declare(ctx, d.listingOf(deployment)); err != nil {
 			return fmt.Errorf("the agent keeps running as it was, its declaration is not renewed: %w", err)
 		}
