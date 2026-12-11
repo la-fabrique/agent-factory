@@ -453,6 +453,404 @@
         "aiBuilder",
         "dockerRuntime"
       ]
+    },
+    {
+      "type": "dynamic",
+      "key": "buildAnAgent",
+      "scope": "agentFactory",
+      "title": "1. Paul builds his agent by chatting",
+      "description": "The assistant writes the definition; it acts only through the factory, which checks and keeps it. Only a person declares the agent ready.",
+      "steps": [
+        {
+          "from": "agentCreator",
+          "to": "keycloak",
+          "description": "Signs in"
+        },
+        {
+          "from": "agentCreator",
+          "to": "agentChat",
+          "description": "Describes the leave agent to the assistant"
+        },
+        {
+          "from": "agentChat",
+          "to": "assistant",
+          "description": "Relays the conversation"
+        },
+        {
+          "from": "assistant",
+          "to": "llm",
+          "description": "Reasons on Paul's need"
+        },
+        {
+          "from": "assistant",
+          "to": "factoryApi",
+          "description": "Starts the agent's workspace and lists the company tools of Paul's teams"
+        },
+        {
+          "from": "factoryApi",
+          "to": "registryApi",
+          "description": "Reads the CompanyTool resources"
+        },
+        {
+          "from": "assistant",
+          "to": "factoryApi",
+          "description": "Submits the definition, which uses \"Leave balances\""
+        },
+        {
+          "from": "factoryApi",
+          "to": "workspaceVolume",
+          "description": "Saves the checked definition as a draft"
+        },
+        {
+          "from": "agentCreator",
+          "to": "factoryUi",
+          "description": "Reads his agent and declares it ready"
+        },
+        {
+          "from": "factoryUi",
+          "to": "factoryApi",
+          "description": "Declares the agent ready with Paul's token"
+        },
+        {
+          "from": "factoryApi",
+          "to": "keycloak",
+          "description": "Checks Paul's token"
+        }
+      ]
+    },
+    {
+      "type": "dynamic",
+      "key": "checkADefinition",
+      "scope": "factoryApi",
+      "title": "2. The factory checks a definition before saving it",
+      "description": "A toolset that carries access must be a company tool of the creator's teams; Docker Agent must load the definition.",
+      "steps": [
+        {
+          "from": "assistant",
+          "to": "mcpToolsServer",
+          "description": "Submits the definition"
+        },
+        {
+          "from": "mcpToolsServer",
+          "to": "definitionCheck",
+          "description": "Has the definition checked"
+        },
+        {
+          "from": "definitionCheck",
+          "to": "validatedMcpCatalog",
+          "description": "Finds the company tool of each toolset that carries access"
+        },
+        {
+          "from": "validatedMcpCatalog",
+          "to": "registryApi",
+          "description": "Reads the CompanyTool resources and their teams"
+        },
+        {
+          "from": "validatedMcpCatalog",
+          "to": "toolRequests",
+          "description": "Leaves out the company tools still requested"
+        },
+        {
+          "from": "definitionCheck",
+          "to": "dockerAgentCli",
+          "description": "Loads the definition without running it"
+        },
+        {
+          "from": "definitionCheck",
+          "to": "agentWorkspaces",
+          "description": "Saves the checked definition"
+        },
+        {
+          "from": "agentWorkspaces",
+          "to": "workspaceVolume",
+          "description": "Writes the definition; the agent is a draft again"
+        }
+      ]
+    },
+    {
+      "type": "dynamic",
+      "key": "prepareACompanyTool",
+      "scope": "agentFactory",
+      "title": "3. The IT prepares a company tool for a team",
+      "description": "The IT works in the registry and in the vault, never in the factory: the assistant cannot reach what writes the rules.",
+      "steps": [
+        {
+          "from": "it",
+          "to": "keycloak",
+          "description": "Signs in"
+        },
+        {
+          "from": "it",
+          "to": "registryApi",
+          "description": "Applies the CompanyTool \"Leave balances\" for the HR team"
+        },
+        {
+          "from": "registryApi",
+          "to": "registryDb",
+          "description": "Stores the company tool"
+        },
+        {
+          "from": "it",
+          "to": "vault",
+          "description": "Enters the key and the address \"Leave balances\" needs"
+        },
+        {
+          "from": "agentCreator",
+          "to": "factoryUi",
+          "description": "Browses the tools of his team"
+        },
+        {
+          "from": "factoryUi",
+          "to": "factoryApi",
+          "description": "Lists the company tools with Paul's token"
+        },
+        {
+          "from": "factoryApi",
+          "to": "registryApi",
+          "description": "Reads the CompanyTool resources, keeps those of Paul's teams"
+        }
+      ]
+    },
+    {
+      "type": "dynamic",
+      "key": "requestAMissingTool",
+      "scope": "agentFactory",
+      "title": "4. Paul requests a tool his team does not have",
+      "description": "A request is a company tool without a toolset; the agent waits until the IT prepares it, and is blocked if it is refused.",
+      "steps": [
+        {
+          "from": "agentCreator",
+          "to": "agentChat",
+          "description": "Asks for payroll data, which his team does not have"
+        },
+        {
+          "from": "agentChat",
+          "to": "assistant",
+          "description": "Relays the conversation"
+        },
+        {
+          "from": "assistant",
+          "to": "factoryApi",
+          "description": "Reads the requests, then records one for the agent"
+        },
+        {
+          "from": "factoryApi",
+          "to": "registryApi",
+          "description": "Applies a CompanyTool without a toolset, state \"requested\""
+        },
+        {
+          "from": "factoryApi",
+          "to": "workspaceVolume",
+          "description": "Erases the agent's ready mark: it waits"
+        },
+        {
+          "from": "it",
+          "to": "factoryUi",
+          "description": "Follows the requests and moves this one to \"being built\""
+        },
+        {
+          "from": "factoryUi",
+          "to": "factoryApi",
+          "description": "Updates the request"
+        },
+        {
+          "from": "factoryApi",
+          "to": "registryApi",
+          "description": "Reads, changes and writes back the request"
+        },
+        {
+          "from": "it",
+          "to": "registryApi",
+          "description": "Applies the same CompanyTool with its toolset and its teams"
+        },
+        {
+          "from": "it",
+          "to": "vault",
+          "description": "Enters its access"
+        }
+      ]
+    },
+    {
+      "type": "dynamic",
+      "key": "publishAnAgent",
+      "scope": "agentFactory",
+      "title": "6. Paul publishes his agent",
+      "description": "The factory decides, the deployer runs: the factory never touches the runtime nor a secret value.",
+      "steps": [
+        {
+          "from": "agentCreator",
+          "to": "agentChat",
+          "description": "Asks to publish for the HR group"
+        },
+        {
+          "from": "agentChat",
+          "to": "assistant",
+          "description": "Relays the conversation"
+        },
+        {
+          "from": "assistant",
+          "to": "factoryApi",
+          "description": "Asks to publish the ready agent"
+        },
+        {
+          "from": "factoryApi",
+          "to": "registryApi",
+          "description": "Finds the company tools of the definition, still allowed to Paul's teams"
+        },
+        {
+          "from": "factoryApi",
+          "to": "vault",
+          "description": "Checks that their access exists, without reading a value"
+        },
+        {
+          "from": "factoryApi",
+          "to": "deployerApi",
+          "description": "Sends the agent, its groups and the names of its company tools"
+        },
+        {
+          "from": "deployerApi",
+          "to": "vault",
+          "description": "Reads the access of these company tools, writes the agent's token"
+        },
+        {
+          "from": "deployerApi",
+          "to": "llmKeyRegistry",
+          "description": "Declares the hash of the agent's LLM key"
+        },
+        {
+          "from": "deployerApi",
+          "to": "dockerProxy",
+          "description": "Starts the hardened container with the access as environment"
+        },
+        {
+          "from": "dockerProxy",
+          "to": "dockerEngine",
+          "description": "Relays the calls"
+        },
+        {
+          "from": "dockerEngine",
+          "to": "producedAgent",
+          "description": "Runs the agent"
+        },
+        {
+          "from": "deployerApi",
+          "to": "registryApi",
+          "description": "Declares the agent, its address and its groups"
+        }
+      ]
+    },
+    {
+      "type": "dynamic",
+      "key": "publishInFactoryApi",
+      "scope": "factoryApi",
+      "title": "7. Publication inside the Factory API",
+      "description": "What the publication checks before it calls the deployer.",
+      "steps": [
+        {
+          "from": "assistant",
+          "to": "mcpToolsServer",
+          "description": "Asks to publish the agent"
+        },
+        {
+          "from": "mcpToolsServer",
+          "to": "agentPublication",
+          "description": "Has the agent published"
+        },
+        {
+          "from": "agentPublication",
+          "to": "agentStates",
+          "description": "Checks that a person declared the agent ready"
+        },
+        {
+          "from": "agentPublication",
+          "to": "agentWorkspaces",
+          "description": "Reads the ready definition and its digest"
+        },
+        {
+          "from": "agentPublication",
+          "to": "definitionCheck",
+          "description": "Reads the toolsets of the definition"
+        },
+        {
+          "from": "agentPublication",
+          "to": "validatedMcpCatalog",
+          "description": "Finds their company tools among those of the creator's teams"
+        },
+        {
+          "from": "agentPublication",
+          "to": "vault",
+          "description": "Checks that their access exists"
+        },
+        {
+          "from": "agentPublication",
+          "to": "deployerApi",
+          "description": "Has the agent run"
+        },
+        {
+          "from": "agentPublication",
+          "to": "registryApi",
+          "description": "Reads the published agent"
+        }
+      ]
+    },
+    {
+      "type": "dynamic",
+      "key": "evaluateAnAgent",
+      "scope": "agentFactory",
+      "title": "5. Paul has his agent evaluated on his examples",
+      "description": "Docker Agent's eval runs each example in a container as hardened as a published agent's; nothing is published.",
+      "steps": [
+        {
+          "from": "assistant",
+          "to": "factoryApi",
+          "description": "Records Paul's examples and asks for an evaluation"
+        },
+        {
+          "from": "factoryApi",
+          "to": "workspaceVolume",
+          "description": "Stores the examples beside the workspace"
+        },
+        {
+          "from": "factoryApi",
+          "to": "factoryDockerProxy",
+          "description": "Builds the image and runs one container per example"
+        },
+        {
+          "from": "factoryDockerProxy",
+          "to": "dockerEngine",
+          "description": "Relays the calls"
+        },
+        {
+          "from": "dockerEngine",
+          "to": "evaluatedAgent",
+          "description": "Runs the agent on one example"
+        },
+        {
+          "from": "evaluatedAgent",
+          "to": "workspaceVolume",
+          "description": "Reads its workspace, read-only"
+        },
+        {
+          "from": "evaluatedAgent",
+          "to": "llm",
+          "description": "Answers the example"
+        },
+        {
+          "from": "evaluatedAgent",
+          "to": "validatedMcpServers",
+          "description": "Calls its real tools"
+        },
+        {
+          "from": "factoryApi",
+          "to": "llm",
+          "description": "Has the answer judged"
+        },
+        {
+          "from": "factoryApi",
+          "to": "workspaceVolume",
+          "description": "Stores the report: which examples pass"
+        }
+      ]
     }
   ]
 }

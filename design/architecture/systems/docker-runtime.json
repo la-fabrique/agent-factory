@@ -53,6 +53,60 @@
       "key": "dockerRuntimeContainers",
       "scope": "dockerRuntime",
       "title": "Docker runtime - containers"
+    },
+    {
+      "type": "dynamic",
+      "key": "useAPublishedAgent",
+      "scope": "dockerRuntime",
+      "title": "8. Marie uses the published agent in the chat",
+      "description": "The chat reaches the agent directly, with the agent's token; the agent calls the LLM with its own key and its company tools with the access given at start.",
+      "steps": [
+        {
+          "from": "businessUser",
+          "to": "keycloak",
+          "description": "Signs in"
+        },
+        {
+          "from": "businessUser",
+          "to": "agentChat",
+          "description": "Opens the chat"
+        },
+        {
+          "from": "agentChat",
+          "to": "keycloak",
+          "description": "Exchanges Marie's token for a registry token"
+        },
+        {
+          "from": "agentChat",
+          "to": "registryApi",
+          "description": "Reads the agents offered to Marie's groups"
+        },
+        {
+          "from": "agentChat",
+          "to": "vault",
+          "description": "Reads the token of the leave agent"
+        },
+        {
+          "from": "agentChat",
+          "to": "producedAgent",
+          "description": "Sends Marie's question with the agent's token"
+        },
+        {
+          "from": "producedAgent",
+          "to": "llm",
+          "description": "Calls the model with its own key"
+        },
+        {
+          "from": "llm",
+          "to": "llmKeyRegistry",
+          "description": "Checks the key and the model"
+        },
+        {
+          "from": "producedAgent",
+          "to": "validatedMcpServers",
+          "description": "Reads the leave balances with the access given at start"
+        }
+      ]
     }
   ]
 }
