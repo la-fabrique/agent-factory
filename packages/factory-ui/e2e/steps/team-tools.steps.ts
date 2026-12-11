@@ -32,7 +32,7 @@ Given(
 );
 
 // The development realm puts Paul in the HR team; the browser signs him in with it.
-Given('Paul is in the {string} team', () => undefined);
+Given('Paul is in the {string} team', ({ paul: _paul }, _team: string) => undefined);
 
 Given('the leave agent is ready and uses the tool {string}', async ({ stack }, title: string) => {
     const definition = {

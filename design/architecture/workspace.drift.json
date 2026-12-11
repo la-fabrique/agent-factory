@@ -123,13 +123,13 @@
   "elements": [],
   "links": [
     {
-      "status": "differs",
+      "status": "matched",
       "from": "it",
       "to": "registryApi",
       "external": false,
-      "code": "packages/agent-registry/internal/access/rules.go:64",
+      "code": "packages/agent-registry/internal/companytool/companytool.go:15",
       "model": "design/architecture/workspace.json#/model/relationships/3",
-      "summary": "the registry has no CompanyTool kind, company tools are declared as MCPServer resources without teams; the model says CompanyTool files"
+      "summary": "built as the model says"
     },
     {
       "status": "matched",
@@ -177,13 +177,13 @@
       "summary": "agents routes use the agents use cases"
     },
     {
-      "status": "differs",
+      "status": "matched",
       "from": "restApi",
       "to": "validatedMcpCatalog",
       "external": false,
-      "code": "packages/factory-api/src/modules/catalog/application/list-validated-mcp-servers.ts:11",
+      "code": "packages/factory-api/src/api/rest/company-tools-routes.ts:33",
       "model": "design/architecture/systems/ai-factory.json#/model/relationships/4",
-      "summary": "the code gives every validated MCP server; the model says the company tools of the creator's teams"
+      "summary": "built as the model says"
     },
     {
       "status": "differs",
@@ -192,7 +192,7 @@
       "external": false,
       "code": "packages/factory-api/src/api/mcp/mcp-server.ts:60",
       "model": "design/architecture/systems/ai-factory.json#/model/relationships/5",
-      "summary": "the code gives every validated MCP server; the model says the company tools of the creator's teams"
+      "summary": "gives every prepared MCP server, not filtered by the creator's teams: the creator is unknown on /mcp"
     },
     {
       "status": "matched",
@@ -208,9 +208,9 @@
       "from": "definitionCheck",
       "to": "validatedMcpCatalog",
       "external": false,
-      "code": "packages/factory-api/src/modules/definitions/domain/mcp-server-check.ts:56",
+      "code": "packages/factory-api/src/modules/catalog/domain/toolsets-check.ts:9",
       "model": "design/architecture/systems/ai-factory.json#/model/relationships/7",
-      "summary": "the code checks only mcp toolsets, by the URL of a validated MCP server; the model says the company tool of each toolset that carries access"
+      "summary": "matches each toolset that carries access with a company tool, of any team: the creator is unknown on /mcp"
     },
     {
       "status": "matched",
@@ -294,13 +294,13 @@
       "summary": "judge reached through the LLM base URL"
     },
     {
-      "status": "differs",
+      "status": "matched",
       "from": "validatedMcpCatalog",
       "to": "registryApi",
       "external": false,
-      "code": "packages/factory-api/src/modules/catalog/adapters/registry-mcp-servers.ts:7",
+      "code": "packages/factory-api/src/modules/catalog/adapters/registry-company-tools.ts:8",
       "model": "design/architecture/systems/ai-factory.json#/model/relationships/22",
-      "summary": "the code reads MCPServer resources; the model says CompanyTool resources"
+      "summary": "built as the model says"
     },
     {
       "status": "matched",
@@ -429,13 +429,13 @@
       "summary": "states read the awaited tools and forget a deleted agent"
     },
     {
-      "status": "differs",
+      "status": "matched",
       "from": "toolRequests",
       "to": "registryApi",
       "external": false,
-      "code": "packages/factory-api/src/modules/tool-requests/adapters/registry-tool-requests.ts:48",
+      "code": "packages/factory-api/src/modules/tool-requests/adapters/registry-tool-requests.ts:9",
       "model": "design/architecture/systems/ai-factory.json#/model/relationships/37",
-      "summary": "the code applies and reads MCPServer resources; the model says CompanyTool resources"
+      "summary": "built as the model says"
     },
     {
       "status": "matched",
@@ -501,13 +501,13 @@
       "summary": "definition and examples read from the definitions dir"
     },
     {
-      "status": "missing",
+      "status": "matched",
       "from": "agentPublication",
       "to": "vault",
       "external": true,
-      "code": null,
+      "code": "packages/factory-api/src/modules/publication/adapters/openbao-company-tool-access.ts:14",
       "model": "design/architecture/systems/ai-factory.json#/model/relationships/45",
-      "summary": "publication does not check in the vault that the access of the company tools exists"
+      "summary": "built as the model says"
     },
     {
       "status": "matched",
