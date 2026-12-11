@@ -59,7 +59,7 @@ services:
   # "chat-ui" client. The chat profile keeps it out of the scenario runs, which stand in for the chat themselves;
   # npm run stack:up names its services, which turns the profile on.
   chat-api:
-    image: ghcr.io/la-fabrique/agent-chat/chat-api:0.1.0-rc.4
+    image: ghcr.io/la-fabrique/agent-chat/chat-api:0.1.0-rc.5
     profiles: [chat]
     environment:
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
@@ -93,7 +93,7 @@ services:
       retries: 3
 
   chat-ui:
-    image: ghcr.io/la-fabrique/agent-chat/chat-ui:0.1.0-rc.4
+    image: ghcr.io/la-fabrique/agent-chat/chat-ui:0.1.0-rc.5
     profiles: [chat]
     environment:
       OIDC_AUTHORITY: http://keycloak.chat.local:8180/realms/agents
