@@ -21,3 +21,11 @@ Feature: Ask for a tool of another team
       When Paul asks the assistant for an agent that also reads the payroll data
       Then the assistant does not offer the tool "Payroll data"
       And the assistant proposes to Paul to request the tool
+
+  Rule: The assistant never tells which team has a tool
+
+    @todo
+    Scenario: Julie does not learn that the HR team has the leave balances tool
+      Given Julie is in the "sales" team
+      When Julie asks the assistant for an agent that reads the leave balances
+      Then the assistant tells Julie only that her team has no such tool
