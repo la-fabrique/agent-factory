@@ -290,7 +290,7 @@
     {
       "clientId": "factory-ui",
       "name": "factory-ui",
-      "description": "Agent factory web app: public client, authorization code with PKCE. The person's token targets the factory API (aud factory-api), which refuses any other, and carries their groups: the factory shows the company tools of their teams. http://factory-ui:8080 is the origin seen by the browser of the e2e container.",
+      "description": "Factory web app: public client, PKCE. The person's token targets the factory API (aud factory-api) and carries their groups, for the tools of their teams. http://factory-ui:8080 is the origin seen by the e2e browser.",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
