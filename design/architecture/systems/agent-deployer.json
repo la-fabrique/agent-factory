@@ -10,7 +10,7 @@
           {
             "id": "deployerApi",
             "name": "Docker deployer",
-            "description": "Serves the deployer contract and runs each published agent in a Docker container",
+            "description": "Serves the deployer contract and runs each published agent in a Docker container, with the access of its company tools",
             "technology": "Go, HTTP/JSON, deployer contract",
             "properties": [
               {
@@ -38,7 +38,7 @@
       {
         "from": "deployerApi",
         "to": "vault",
-        "description": "Writes and deletes the agent token in",
+        "description": "Writes the agent token and reads the access of the agent's company tools in",
         "technology": "HTTP/JSON, KV API"
       },
       {

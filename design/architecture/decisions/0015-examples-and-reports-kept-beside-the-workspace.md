@@ -10,7 +10,7 @@ superseded-by: null
 ## Context
 
 The factory evaluates Paul's agent on his examples with Docker Agent's `eval`
-([ADR 14](0014-evaluations-run-with-docker-agent-eval-as-is.md)): each example is a case file, each run writes a JSON
+([ADR 14](0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)): each example is a case file, each run writes a JSON
 report. Neither is tied to the agent by its YAML. A published agent mounts its whole workspace folder read-only, and
 it has the `filesystem` and `shell` tools: an example kept in the workspace would let the agent read what its answer
 must say, during the evaluation and once published.

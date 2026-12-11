@@ -11,7 +11,7 @@ superseded-by: null
 
 The factory and Agent Chat mark agents in the agent registry with annotations: `published-by` (the factory published
 the agent, [ADR 5](0005-in-progress-draft-ready-published.md)), `auth` and `audience` (how the chat authenticates to the agent,
-[ADR 8](0008-the-chat-reaches-each-agent-with-its-token.md)). Their prefix was `ai-build.dev`, a domain neither project
+[ADR 8](0008-the-agent-registry-requires-a-keycloak-token.md)). Their prefix was `ai-build.dev`, a domain neither project
 holds. A prefix is a domain its owner controls, so that no one else's annotations collide with it.
 
 ## Options considered

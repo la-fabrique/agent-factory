@@ -96,12 +96,12 @@ Epics:
 
 - Check an agent on examples
 
-### B5. Paul picks the company settings his agent needs
+### B5. Paul gives his agent the tools of his team
 
-Demo: Paul describes the product documentation agent, linked to the "acme/doc-produit" repository. The assistant
-offers him the token "GITHUB_TOKEN_DOC" the IT declared for the documentation repositories, saying it gives write
-access to them; Paul agrees. The assistant turns the repository's name into the agent's variable "REPO_NAME", and never
-asks Paul for a secret.
+Demo: Paul, of the HR team, describes the agent that answers employees about their leave. The assistant offers him
+the tool "Leave balances", which the IT prepared for the HR team, and never "Payroll data", kept for the payroll
+managers; Paul agrees. The assistant never asks him for a key or an address. Julie, of the sales team, asks for the
+leave balances: the assistant does not offer the tool, and proposes to request it.
 
 Requires: F9.
 
@@ -109,7 +109,7 @@ Hypotheses to resolve: none.
 
 Epics:
 
-- Choose the agent settings
+- Offer the tools of the team
 
 ## Factory
 
@@ -226,13 +226,13 @@ Epics:
 
 - Choose who uses an agent
 
-### F9. Paul's agent uses the company's variables and secrets
+### F9. Paul's agent uses the tools the IT prepared for his team
 
-Demo: the IT has declared the variable "STAGING_BASE_URL" and the secret "GITHUB_TOKEN_DOC", sent to "github.com";
-Paul sees both in the factory, without the token's value. The factory refuses the product documentation agent's
-definition that uses "JIRA_API_KEY", which the IT has not declared, or that sends the token to "rh-documents", and
-accepts the one that uses "GITHUB_TOKEN_DOC" and its own variable "REPO_NAME". Paul reads them on the agent's page.
-The IT withdraws "GITHUB_TOKEN_DOC": the factory no longer publishes the agent, and tells Paul why.
+Demo: the IT has prepared the tool "Leave balances" for the HR team and "Payroll data" for the payroll managers, and
+entered the access each needs. Paul, of the HR team, sees "Leave balances" in the factory, not "Payroll data", and
+never a key. The factory accepts the leave agent's definition that uses "Leave balances", and refuses the one that
+uses "Payroll data" or a tool nobody prepared. The IT withdraws "Leave balances": the factory no longer publishes
+the agent, and tells Paul why.
 
 Requires: nothing.
 
@@ -240,7 +240,7 @@ Hypotheses to resolve: none.
 
 Epics:
 
-- Use the company settings
+- Use the tools of the team
 
 ## Deployer
 
@@ -258,11 +258,11 @@ Epics:
 
 - Run the published agents
 
-### D2. Paul's published agent uses the company's settings without holding a secret
+### D2. Paul's published agent reaches its tools with the access the IT entered
 
-Demo: the product documentation agent, published, reads "STAGING_BASE_URL" and reaches "github.com" with the token
-"GITHUB_TOKEN_DOC"; Marie asks it to show its environment and does not get the token's value; it does not reach
-"paste.example.com".
+Demo: the leave agent, published, reaches the payroll software with the key the IT entered for "Leave balances";
+Paul never saw that key, and the agent does not receive the key of "Payroll data". The IT replaces the key: published
+again, the agent uses the new one.
 
 Requires: F9.
 
@@ -270,7 +270,7 @@ Hypotheses to resolve: none.
 
 Epics:
 
-- Give the settings to a published agent
+- Give their access to the tools of a published agent
 
 ## Journeys
 

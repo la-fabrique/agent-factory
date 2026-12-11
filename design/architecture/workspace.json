@@ -20,6 +20,11 @@
         "id": "businessUser",
         "name": "Business user",
         "description": "Chats with the platform's agents from the chat, with their own account"
+      },
+      {
+        "id": "it",
+        "name": "IT",
+        "description": "Prepares the company tools: declares each one with its teams, enters its access, follows the tool requests"
       }
     ],
     "softwareSystems": [
@@ -56,8 +61,8 @@
       },
       {
         "id": "validatedMcpServers",
-        "name": "Validated MCP servers",
-        "description": "MCP servers the company has validated for produced agents, declared in the agent registry",
+        "name": "Company tool systems",
+        "description": "Systems of the company (APIs, MCP servers) that the company tools reach, with the access the IT entered",
         "external": true
       },
       {
@@ -75,7 +80,7 @@
       {
         "id": "vault",
         "name": "Vault",
-        "description": "OpenBao vault that keeps the token each agent requires from its callers",
+        "description": "OpenBao vault that keeps the token each agent requires from its callers and the access of each company tool",
         "external": true
       },
       {
@@ -88,7 +93,7 @@
         "id": "aguiAgent",
         "name": "AG-UI agent",
         "external": true,
-        "description": "Any of the N agents declared in the registry, reachable over AG-UI, the creation assistant included"
+        "description": "Any other agent declared in the registry and reachable over AG-UI, published by the factory or not"
       }
     ],
     "relationships": [
@@ -102,6 +107,30 @@
         "from": "agentCreator",
         "to": "keycloak",
         "description": "Signs in with",
+        "technology": "Browser"
+      },
+      {
+        "from": "it",
+        "to": "keycloak",
+        "description": "Signs in with",
+        "technology": "Browser"
+      },
+      {
+        "from": "it",
+        "to": "registryApi",
+        "description": "Declares the company tools and their teams in",
+        "technology": "CompanyTool file, agentregistry API"
+      },
+      {
+        "from": "it",
+        "to": "vault",
+        "description": "Enters and replaces the access of each company tool in",
+        "technology": "Browser, OpenBao UI"
+      },
+      {
+        "from": "it",
+        "to": "factoryUi",
+        "description": "Follows the tool requests with",
         "technology": "Browser"
       },
       {
@@ -127,6 +156,24 @@
         "to": "agentChat",
         "description": "Chats with the agents via",
         "technology": "Browser"
+      },
+      {
+        "from": "agentCreator",
+        "to": "agentChat",
+        "description": "Describes the wanted agent to the creation assistant via",
+        "technology": "Browser"
+      },
+      {
+        "from": "agentChat",
+        "to": "assistant",
+        "description": "Chats with the creation assistant via",
+        "technology": "AG-UI, SSE"
+      },
+      {
+        "from": "agentChat",
+        "to": "producedAgent",
+        "description": "Chats with the published agent the person chose via",
+        "technology": "AG-UI, SSE"
       },
       {
         "from": "agentChat",

@@ -1,4 +1,4 @@
-@ADR-19
+@ADR-6
 Feature: Run the published agent
   The factory sends the agent Paul publishes to the company's deployer, which starts it on its runtime and offers it
   in the chat. The agent registry only lists the agents; the factory never touches the runtime.

@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-03
-elements: [assistant, producedAgent, registryApi, llm, llmKeyRegistry]
+elements: [assistant, producedAgent, deployerApi, llm, llmKeyRegistry]
 supersedes: null
 superseded-by: null
 ---
@@ -24,12 +24,13 @@ the models of its definition. The company's LLM accepts only the keys its LLM ke
 
 The path to the LLM is set in Docker Agent's native model configuration; the factory fills in the `base_url`.
 
-On each deployment, the registry's runtime draws a key, declares only its hash in the LLM key registry with the
-agent's name and the models of its definition, and gives the key to the container. Once the new container answers,
+On each deployment, the agent deployer ([ADR 6](0006-published-agents-run-through-an-agent-deployer.md)) draws a
+key, declares only its hash in the LLM key registry with the agent's name and the models of its definition, and gives
+the key to the container. Once the new container answers,
 the agent's previous keys are revoked; removing the agent revokes its key.
 
 ```
-agent registry ──declare hash, support-rh, [claude-sonnet-4-0]──▶ LLM key registry
+agent deployer ──declare hash, support-rh, [claude-sonnet-4-0]──▶ LLM key registry
 support-rh ──<key>──▶ LLM ──key declared, model allowed?──▶ LLM key registry
 ```
 

@@ -39,7 +39,9 @@ Docker volume).
   refused. The factory does not know which files a step writes: the assistant's skills do. Docker Agent's own names
   (`AGENTS.md`, `.agents/skills/`) are kept so that the published agent loads them.
 - **Definition**: `<name>/<name>.yaml` is written only by `submit_agent_definition`, which checks, in order:
-  1. each `mcp` toolset (or `mcps:` entry) is a remote server whose URL is a validated MCP server's;
+  1. each toolset that carries access (type, address, headers, environment, command) is a company tool of the
+     creator's teams ([ADR 3](0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)); a toolset
+     that carries none is open to every agent;
   2. each sub-agent (`sub_agents`, `handoffs`) is an agent of the same file;
   3. `docker agent run --dry-run` loads the definition.
 
