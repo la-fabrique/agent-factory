@@ -29,7 +29,7 @@ each agent's state. Published agents are those the agent registry runs, whoever 
 - **Published**: the agent registry has a ready deployment of that agent.
 
 The displayed state is the most advanced. Publication refuses an agent that is not ready, and a name the registry
-already has for an agent the factory did not publish (`ai-build.dev/published-by` annotation).
+already has for an agent the factory did not publish (`la-fabrique.github.io/published-by` annotation).
 
 ```
 start_agent             ──▶ support-rh/                         In progress

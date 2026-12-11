@@ -875,7 +875,7 @@
       "summary": "the model shows what the decision says"
     },
     {
-      "status": "contradicts",
+      "status": "consistent",
       "adr": "design/architecture/decisions/0004-definition-checked-before-it-is-saved.md",
       "elements": [
         "definitionCheck",
@@ -883,8 +883,8 @@
         "agentWorkspaces",
         "workspaceVolume"
       ],
-      "model": "systems/ai-factory.json#/model/relationships/7",
-      "summary": "the ADR accepts an mcp toolset by the URL of a validated MCP server; the model shows the check finding the company tool of each toolset that carries access, within the creator's teams"
+      "model": null,
+      "summary": "the ADR and the model agree"
     },
     {
       "status": "consistent",

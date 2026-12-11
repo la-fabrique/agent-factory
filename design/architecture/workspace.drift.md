@@ -17,6 +17,3 @@ Date: 2026-12-11. Scope: every element of `workspace.json` and of the files it i
 
 ## To do
 - Publication → Vault (HTTP/JSON, KV API)
-
-## Decisions
-- 0004 A definition is checked before it is saved, one workspace per agent: the ADR accepts an `mcp` toolset by the URL of a validated MCP server, the model shows the check finding the company tool of each toolset that carries access, within the creator's teams

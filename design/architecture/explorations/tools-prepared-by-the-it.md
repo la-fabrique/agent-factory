@@ -155,8 +155,7 @@ Consequences:
 ## Left to do
 
 1. Build F9, then D2 (skill `spec-run`): `workspace.drift.md` lists what the code still does on `MCPServer`
-   resources and what is missing. Check H4 and H5 first. ADR 4 still accepts an `mcp` toolset by the URL of a
-   validated MCP server, while ADR 3 finds a company tool by the fields that carry access: to settle.
+   resources and what is missing. Check H4 and H5 first.
 2. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
    agent", the tool requests): rewritten on tools with teams while F9 is built, file by file, as the code moves from
    `MCPServer` to `CompanyTool`. Not before: their scenarios are implemented and keep the non-regression until then.
