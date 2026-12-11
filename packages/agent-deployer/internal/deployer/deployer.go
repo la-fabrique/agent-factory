@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 	"time"
 )
 
@@ -19,26 +18,26 @@ type Config struct {
 	DeployTimeout time.Duration
 }
 
-type Deployer struct {
-	runtime Runtime
-	catalog Catalog
-	secrets *Secrets
-	config  Config
+// What undoes a failed start or removes an agent runs to its end, whatever stopped the request that asked for it:
+// the registry alone takes up to a minute to purge a deployment.
+const cleanupTimeout = 2 * time.Minute
 
-	mu sync.Mutex
-	// One lock per agent: a deletion waits for a start of the same agent to end.
-	locks map[string]*sync.Mutex
-	// Only the agents being started or that failed: a running agent's state is read from the runtime.
-	pending map[string]Status
+type Deployer struct {
+	runtime  Runtime
+	catalog  Catalog
+	secrets  *Secrets
+	config   Config
+	attempts *attempts
 }
 
 func New(runtime Runtime, catalog Catalog, secrets *Secrets, config Config) *Deployer {
-	return &Deployer{runtime: runtime, catalog: catalog, secrets: secrets, config: config, locks: map[string]*sync.Mutex{}, pending: map[string]Status{}}
+	return &Deployer{runtime: runtime, catalog: catalog, secrets: secrets, config: config, attempts: newAttempts()}
 }
 
 func (d *Deployer) Guarantees() Guarantees { return d.config.Guarantees }
 
-// Deploy answers at once; the agent's state then moves from starting to ready or failed.
+// Deploy answers at once; the agent's state then moves from starting to ready or failed. A newer request for the
+// same agent replaces the one in progress.
 func (d *Deployer) Deploy(ctx context.Context, deployment Deployment) (Status, error) {
 	if err := deployment.validate(); err != nil {
 		return Status{}, err
@@ -53,56 +52,72 @@ func (d *Deployer) Deploy(ctx context.Context, deployment Deployment) (Status, e
 	if err != nil {
 		return Status{}, err
 	}
-	status := Status{Name: deployment.Name, State: Starting, ServedRevision: served.Revision}
-	d.setPending(status)
-	go d.run(deployment)
-	return status, nil
+	if status, ok := d.attempts.starting(deployment.Name, deployment.Revision); ok {
+		return status, nil
+	}
+	runCtx, cancel := context.WithTimeout(context.Background(), d.config.DeployTimeout)
+	started := &attempt{
+		revision: deployment.Revision,
+		cancel:   cancel,
+		status:   Status{Name: deployment.Name, State: Starting, ServedRevision: served.Revision},
+	}
+	d.attempts.replace(deployment.Name, started)
+	go d.run(runCtx, started, deployment)
+	return started.status, nil
 }
 
-// run keeps a container that already serves the revision: only its declaration is renewed (groups, tools).
-func (d *Deployer) run(deployment Deployment) {
-	ctx, cancel := context.WithTimeout(context.Background(), d.config.DeployTimeout)
-	defer cancel()
-	unlock := d.lock(deployment.Name)
+// run does nothing for an attempt replaced while it waited for the agent's lock.
+func (d *Deployer) run(ctx context.Context, started *attempt, deployment Deployment) {
+	defer started.cancel()
+	unlock := d.attempts.lock(deployment.Name)
 	defer unlock()
-	if err := d.runLocked(ctx, deployment); err != nil {
-		slog.Warn("the agent is not running", "agent", deployment.Name, "error", err)
-		d.setPending(Status{Name: deployment.Name, State: Failed, Reason: err.Error()})
+	if !d.attempts.isCurrent(deployment.Name, started) {
 		return
 	}
-	d.clearPending(deployment.Name)
+	err := d.runLocked(ctx, deployment)
+	if err != nil {
+		slog.Warn("the agent's deployment failed", "agent", deployment.Name, "error", err)
+	}
+	d.attempts.finish(deployment.Name, started, err)
 }
 
+// runLocked keeps a container that already serves the revision: only its declaration is renewed (groups, tools).
 func (d *Deployer) runLocked(ctx context.Context, deployment Deployment) error {
 	served, found, err := d.runtime.Instance(ctx, deployment.Name)
 	if err != nil {
 		return err
 	}
-	var granted Grant
-	if !found || served.Revision != deployment.Revision {
-		if granted, err = d.start(ctx, deployment); err != nil {
-			return errors.Join(err, d.withdrawDeclaration(ctx, deployment.Name))
+	if found && served.Revision == deployment.Revision {
+		if err := d.catalog.Declare(ctx, d.listingOf(deployment)); err != nil {
+			return fmt.Errorf("the agent keeps running as it was, its declaration is not renewed: %w", err)
 		}
+		return nil
 	}
-	if err := d.catalog.Declare(ctx, d.listingOf(deployment)); err != nil {
-		return errors.Join(err, d.removeAll(ctx, deployment.Name))
-	}
-	if granted.KeyID != "" {
-		return d.secrets.RevokeKeysExcept(ctx, deployment.Name, granted.KeyID)
-	}
-	return nil
+	return d.replace(ctx, deployment)
 }
 
-// A start that fails leaves neither the container nor its secrets: a retry draws new ones.
-func (d *Deployer) start(ctx context.Context, deployment Deployment) (Grant, error) {
+// replace touches the agent that runs only once its replacement can start: a missing image or a refused LLM key
+// leaves it as it was. From the grant on, the vault holds the new token, which the previous container does not
+// accept: a failure then removes the agent entirely, and a retry starts from nothing.
+func (d *Deployer) replace(ctx context.Context, deployment Deployment) error {
+	if err := d.runtime.Prepare(ctx, deployment.Image); err != nil {
+		return err
+	}
 	granted, err := d.secrets.Grant(ctx, deployment.Name, deployment.LLM.Models)
 	if err != nil {
-		return Grant{}, err
+		return err
 	}
 	if err := d.runtime.Start(ctx, d.workloadOf(deployment, granted)); err != nil {
-		return Grant{}, errors.Join(err, d.secrets.Withdraw(ctx, deployment.Name, granted))
+		return errors.Join(err, d.removeAll(deployment.Name))
 	}
-	return granted, nil
+	if err := d.catalog.Declare(ctx, d.listingOf(deployment)); err != nil {
+		return errors.Join(err, d.removeAll(deployment.Name))
+	}
+	// The agent answers and is offered: a previous key left behind is revoked by the next start or removal.
+	if err := d.secrets.RevokeKeysExcept(ctx, deployment.Name, granted.KeyID); err != nil {
+		slog.Warn("a previous LLM key of the agent is not revoked", "agent", deployment.Name, "error", err)
+	}
+	return nil
 }
 
 // The produced-agent image serves AG-UI behind this token, which the chat reads in the vault.
@@ -144,9 +159,9 @@ func (d *Deployer) Status(ctx context.Context, name string) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	if pending, ok := d.pendingOf(name); ok {
-		pending.ServedRevision = served.Revision
-		return &pending, nil
+	if attempted, ok := d.attempts.statusOf(name); ok {
+		attempted.ServedRevision = served.Revision
+		return &attempted, nil
 	}
 	if !found {
 		return nil, nil
@@ -160,15 +175,14 @@ func (d *Deployer) List(ctx context.Context) ([]Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	statuses := make([]Status, 0, len(running)+len(d.pending))
-	for name, pending := range d.pending {
-		pending.ServedRevision = running[name].Revision
-		statuses = append(statuses, pending)
+	attempted := d.attempts.statuses()
+	statuses := make([]Status, 0, len(running)+len(attempted))
+	for name, status := range attempted {
+		status.ServedRevision = running[name].Revision
+		statuses = append(statuses, status)
 	}
 	for name, instance := range running {
-		if _, ok := d.pending[name]; !ok {
+		if _, ok := attempted[name]; !ok {
 			statuses = append(statuses, readyStatus(name, instance))
 		}
 	}
@@ -179,7 +193,8 @@ func readyStatus(name string, instance Instance) Status {
 	return Status{Name: name, State: Ready, ServedRevision: instance.Revision, Endpoint: instance.Endpoint}
 }
 
-// Remove stops the agent, withdraws it from the chat and erases its secrets; nothing to do when it is not there.
+// Remove stops the agent, withdraws it from the chat and erases its secrets; nothing to do when it is not there. A
+// start in progress is stopped first, so that it cannot bring the agent back afterwards.
 func (d *Deployer) Remove(ctx context.Context, name string) error {
 	if !namePattern.MatchString(name) {
 		return fmt.Errorf("%w: agent name %q", ErrInvalid, name)
@@ -187,20 +202,17 @@ func (d *Deployer) Remove(ctx context.Context, name string) error {
 	if err := d.checkOurs(ctx, name); err != nil {
 		return err
 	}
-	unlock := d.lock(name)
+	d.attempts.forget(name)
+	unlock := d.attempts.lock(name)
 	defer unlock()
-	if err := d.removeAll(ctx, name); err != nil {
-		return err
-	}
-	d.clearPending(name)
-	return nil
+	return d.removeAll(name)
 }
 
-func (d *Deployer) removeAll(ctx context.Context, name string) error {
-	if err := d.runtime.Remove(ctx, name); err != nil {
-		return err
-	}
-	return errors.Join(d.withdrawDeclaration(ctx, name), d.secrets.Erase(ctx, name))
+// removeAll goes on after a failure: what can be removed is, and the errors say what is left.
+func (d *Deployer) removeAll(name string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+	defer cancel()
+	return errors.Join(d.runtime.Remove(ctx, name), d.withdrawDeclaration(ctx, name), d.secrets.Erase(ctx, name))
 }
 
 func (d *Deployer) withdrawDeclaration(ctx context.Context, name string) error {
@@ -220,35 +232,4 @@ func (d *Deployer) checkOurs(ctx context.Context, name string) error {
 		return ErrNotOurs
 	}
 	return nil
-}
-
-func (d *Deployer) lock(name string) func() {
-	d.mu.Lock()
-	lock, ok := d.locks[name]
-	if !ok {
-		lock = &sync.Mutex{}
-		d.locks[name] = lock
-	}
-	d.mu.Unlock()
-	lock.Lock()
-	return lock.Unlock
-}
-
-func (d *Deployer) setPending(status Status) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.pending[status.Name] = status
-}
-
-func (d *Deployer) clearPending(name string) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	delete(d.pending, name)
-}
-
-func (d *Deployer) pendingOf(name string) (Status, bool) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	status, ok := d.pending[name]
-	return status, ok
 }

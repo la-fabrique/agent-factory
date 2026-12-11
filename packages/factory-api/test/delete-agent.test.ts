@@ -21,6 +21,7 @@ function factory(options: { platform?: Record<string, 'factory' | 'other'>; reac
     const unreachable = () => {
         if (options.reachable === false) throw new Error("registre d'agents injoignable");
     };
+    const withdrawn: string[] = [];
     const forget = new ForgetDeletedAgent(registry);
     const deleteAgent = new DeleteAgent({
         platform: {
@@ -29,13 +30,14 @@ function factory(options: { platform?: Record<string, 'factory' | 'other'>; reac
                 return platform.get(name);
             },
             withdraw: async name => {
+                withdrawn.push(name);
                 platform.delete(name);
             }
         },
         requestedTools: { forget: agent => forget.execute(agent) },
         workspaces: new AgentWorkspaces(storage)
     });
-    return { platform, storage, tools, deleteAgent };
+    return { platform, storage, tools, withdrawn, deleteAgent };
 }
 
 const requested = (name: string, neededBy: string[]): RequestedTool => ({ name, description: 'x', state: 'requested', neededBy });
@@ -53,11 +55,18 @@ describe('deleting an agent', () => {
         assert.equal(platform.has('support-rh'), false);
     });
 
+    it('withdraws an agent still starting, which no one has declared on the platform yet', async () => {
+        const { deleteAgent, withdrawn } = factory({ started: ['support-rh'] });
+        await deleteAgent.execute('support-rh');
+        assert.deepEqual(withdrawn, ['support-rh']);
+    });
+
     it('refuses to delete a platform agent the factory did not publish, with the reason', async () => {
-        const { deleteAgent, platform } = factory({ platform: { 'builder-assistant': 'other' } });
+        const { deleteAgent, platform, withdrawn } = factory({ platform: { 'builder-assistant': 'other' } });
         const result = await deleteAgent.execute('builder-assistant');
         assert.ok(result.status === 'refused' && result.reason.includes('pas été publié par la factory'), JSON.stringify(result));
         assert.equal(platform.get('builder-assistant'), 'other');
+        assert.deepEqual(withdrawn, []);
     });
 
     it('leaves the agent as it was when the registry does not respond', async () => {

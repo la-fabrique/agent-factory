@@ -19,7 +19,8 @@ export class DeleteAgent {
         if (invalid !== undefined) return { status: 'refused', reason: invalid };
         const owner = await this.deps.platform.ownerOf(name);
         if (owner === 'other') return { status: 'refused', reason: `l'agent « ${name} » n'a pas été publié par la factory : elle ne le supprime pas` };
-        if (owner === 'factory') await this.deps.platform.withdraw(name);
+        // Even when no one declared it: an agent still starting is not declared yet, and would come up after its deletion.
+        await this.deps.platform.withdraw(name);
         await this.deps.requestedTools.forget(name);
         await this.deps.workspaces.delete(name);
         return { status: 'deleted', name };

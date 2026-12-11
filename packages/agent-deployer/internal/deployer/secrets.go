@@ -49,14 +49,10 @@ func (s *Secrets) Grant(ctx context.Context, agent string, models []string) (Gra
 	}
 	granted := Grant{LLMKey: key, KeyID: id, Token: drawSecret()}
 	if err := s.vault.WriteAgentToken(ctx, agent, granted.Token); err != nil {
-		return Grant{}, errors.Join(fmt.Errorf("store the token: %w", err), s.llmKeys.Revoke(ctx, id))
+		// The request may be what stopped the write: the key is revoked whatever became of it.
+		return Grant{}, errors.Join(fmt.Errorf("store the token: %w", err), s.llmKeys.Revoke(context.WithoutCancel(ctx), id))
 	}
 	return granted, nil
-}
-
-// Withdraw undoes a grant whose start failed.
-func (s *Secrets) Withdraw(ctx context.Context, agent string, granted Grant) error {
-	return errors.Join(s.llmKeys.Revoke(ctx, granted.KeyID), s.vault.DeleteAgentToken(ctx, agent))
 }
 
 // RevokeKeysExcept is called once the agent holding the kept key answers: until then, the previous start still

@@ -17,11 +17,12 @@ import (
 
 const (
 	// The stack scripts remove the containers carrying this label: Compose does not know them.
-	agentLabel    = "ai-build.published-agent"
-	projectLabel  = "ai-build.project"
-	revisionLabel = "ai-build.revision"
-	endpointLabel = "ai-build.endpoint"
-	pollInterval  = 500 * time.Millisecond
+	agentLabel     = "ai-build.published-agent"
+	projectLabel   = "ai-build.project"
+	revisionLabel  = "ai-build.revision"
+	endpointLabel  = "ai-build.endpoint"
+	pollInterval   = 500 * time.Millisecond
+	removalTimeout = 30 * time.Second
 )
 
 // Config is where the agents run, the same for every agent of the installation.
@@ -58,11 +59,13 @@ func (r *Runtime) containerName(agent string) string {
 	return r.config.Project + "-" + r.Host(agent)
 }
 
+// Prepare pulls the image when the Docker host does not have it.
+func (r *Runtime) Prepare(ctx context.Context, image string) error {
+	return r.engine.ensureImage(ctx, image)
+}
+
 // Start replaces any container of the agent and returns once the new one answers; one that does not is removed.
 func (r *Runtime) Start(ctx context.Context, w deployer.Workload) error {
-	if err := r.engine.ensureImage(ctx, w.Image); err != nil {
-		return err
-	}
 	name := r.containerName(w.Name)
 	if err := r.engine.removeContainer(ctx, name); err != nil {
 		return err
@@ -75,7 +78,10 @@ func (r *Runtime) Start(ctx context.Context, w deployer.Workload) error {
 		err = r.waitHealthy(ctx, name)
 	}
 	if err != nil {
-		return errors.Join(err, r.engine.removeContainer(ctx, name))
+		// A start stopped by its deadline or by a newer request still removes its container.
+		removal, cancel := context.WithTimeout(context.WithoutCancel(ctx), removalTimeout)
+		defer cancel()
+		return errors.Join(err, r.engine.removeContainer(removal, name))
 	}
 	return nil
 }
@@ -90,7 +96,7 @@ func (r *Runtime) Instance(ctx context.Context, agent string) (deployer.Instance
 	if errors.Is(err, errNotFound) {
 		return deployer.Instance{}, false, nil
 	}
-	if err != nil || !inspect.State.Running {
+	if err != nil || !inspect.isUp() {
 		return deployer.Instance{}, false, err
 	}
 	return instanceOf(inspect.Config.Labels), true, nil
@@ -136,6 +142,8 @@ func (r *Runtime) specOf(w deployer.Workload) map[string]any {
 				"VolumeOptions": map[string]any{"Subpath": w.Workspace},
 			}},
 			"NetworkMode": r.config.Network,
+			// Docker brings the agent back after a crash or a restart of the host: the chat keeps offering it.
+			"RestartPolicy": map[string]string{"Name": "unless-stopped"},
 		},
 		"NetworkingConfig": map[string]any{
 			"EndpointsConfig": map[string]any{r.config.Network: map[string]any{"Aliases": []string{r.Host(w.Name)}}},
@@ -153,7 +161,7 @@ func (r *Runtime) waitHealthy(ctx context.Context, name string) error {
 		if err != nil {
 			return err
 		}
-		if !inspect.State.Running {
+		if !inspect.isUp() || inspect.RestartCount > 0 {
 			return errors.New("the agent's container stopped while starting")
 		}
 		health := inspect.State.Health

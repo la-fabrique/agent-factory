@@ -10,19 +10,41 @@ import (
 )
 
 type fakeRuntime struct {
-	mu        sync.Mutex
-	running   map[string]Instance
-	started   []Workload
-	failStart error
+	mu          sync.Mutex
+	running     map[string]Instance
+	started     []Workload
+	failPrepare error
+	failStart   error
+	// preparing: when set, Prepare signals its entry there, then waits until its request is stopped.
+	preparing chan struct{}
+	// startHangs: Start waits until its request is stopped, as a container that never answers.
+	startHangs bool
 }
 
 func (f *fakeRuntime) Host(agent string) string { return "agent-" + agent }
 
-func (f *fakeRuntime) Start(_ context.Context, w Workload) error {
+func (f *fakeRuntime) Prepare(ctx context.Context, _ string) error {
+	f.mu.Lock()
+	preparing, failure := f.preparing, f.failPrepare
+	f.preparing = nil
+	f.mu.Unlock()
+	if preparing != nil {
+		close(preparing)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return failure
+}
+
+func (f *fakeRuntime) Start(ctx context.Context, w Workload) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.started = append(f.started, w)
 	delete(f.running, w.Name)
+	if f.startHangs {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	if f.failStart != nil {
 		return f.failStart
 	}
@@ -51,9 +73,10 @@ func (f *fakeRuntime) Running(context.Context) (map[string]Instance, error) {
 }
 
 type fakeCatalog struct {
-	mu       sync.Mutex
-	owners   map[string]Owner
-	declared []Listing
+	mu          sync.Mutex
+	owners      map[string]Owner
+	declared    []Listing
+	failDeclare error
 }
 
 func (f *fakeCatalog) OwnerOf(_ context.Context, name string) (Owner, error) {
@@ -65,6 +88,9 @@ func (f *fakeCatalog) OwnerOf(_ context.Context, name string) (Owner, error) {
 func (f *fakeCatalog) Declare(_ context.Context, agent Listing) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.failDeclare != nil {
+		return f.failDeclare
+	}
 	f.declared = append(f.declared, agent)
 	f.owners[agent.Name] = Factory
 	return nil
@@ -89,7 +115,11 @@ func (f *fakeVault) WriteAgentToken(_ context.Context, agent, token string) erro
 	return nil
 }
 
-func (f *fakeVault) DeleteAgentToken(_ context.Context, agent string) error {
+// As the real vault client: a call on a stopped request fails.
+func (f *fakeVault) DeleteAgentToken(ctx context.Context, agent string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.tokens, agent)
@@ -97,9 +127,10 @@ func (f *fakeVault) DeleteAgentToken(_ context.Context, agent string) error {
 }
 
 type fakeKeys struct {
-	mu   sync.Mutex
-	next int
-	keys map[string]string // id -> agent
+	mu         sync.Mutex
+	next       int
+	keys       map[string]string // id -> agent
+	failRevoke error
 }
 
 func (f *fakeKeys) Declare(_ context.Context, agent, _ string, _ []string) (string, error) {
@@ -123,9 +154,15 @@ func (f *fakeKeys) IDsOf(_ context.Context, agent string) ([]string, error) {
 	return ids, nil
 }
 
-func (f *fakeKeys) Revoke(_ context.Context, id string) error {
+func (f *fakeKeys) Revoke(ctx context.Context, id string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.failRevoke != nil {
+		return f.failRevoke
+	}
 	delete(f.keys, id)
 	return nil
 }
@@ -282,5 +319,120 @@ func TestRemovingTheAgentStopsItAndErasesItsSecrets(t *testing.T) {
 	status, _ := f.deployer.Status(context.Background(), "support-rh")
 	if status != nil || len(f.vault.tokens) != 0 || len(f.keys.keys) != 0 || f.catalog.owners["support-rh"] != NoOne {
 		t.Errorf("status %v, tokens %v, keys %v, owner %v: want nothing left", status, f.vault.tokens, f.keys.keys, f.catalog.owners["support-rh"])
+	}
+}
+
+func TestARepublicationThatCannotStartLeavesTheRunningAgentAsItWas(t *testing.T) {
+	f := newFixture()
+	f.deployAndWait(t, supportRh("r1"))
+	token := f.vault.tokens["support-rh"]
+	f.runtime.failPrepare = errors.New("pull produced-agent:dev: registry unreachable")
+
+	status := f.deployAndWait(t, supportRh("r2"))
+
+	if status.State != Failed || status.ServedRevision != "r1" {
+		t.Fatalf("status = %+v, want failed with r1 still served", status)
+	}
+	if f.vault.tokens["support-rh"] != token || f.catalog.owners["support-rh"] != Factory || len(f.keys.keys) != 1 {
+		t.Errorf("token changed %v, owner %v, keys %v: want the running agent untouched", f.vault.tokens["support-rh"] != token, f.catalog.owners["support-rh"], f.keys.keys)
+	}
+}
+
+func TestADeclarationThatIsNotRenewedKeepsTheRunningAgent(t *testing.T) {
+	f := newFixture()
+	f.deployAndWait(t, supportRh("r1"))
+	f.catalog.failDeclare = errors.New("the agent registry refused the Agent")
+
+	status := f.deployAndWait(t, supportRh("r1"))
+
+	if status.State != Failed || status.ServedRevision != "r1" {
+		t.Fatalf("status = %+v, want the failure reported with r1 still served", status)
+	}
+	if len(f.vault.tokens) != 1 || len(f.keys.keys) != 1 {
+		t.Errorf("tokens %v, keys %v: want the running agent's secrets kept", f.vault.tokens, f.keys.keys)
+	}
+}
+
+func TestAPreviousKeyThatIsNotRevokedDoesNotFailTheRunningAgent(t *testing.T) {
+	f := newFixture()
+	f.deployAndWait(t, supportRh("r1"))
+	f.keys.failRevoke = errors.New("LLM key registry refused the call (HTTP 500)")
+
+	status := f.deployAndWait(t, supportRh("r2"))
+
+	if status.State != Ready || status.ServedRevision != "r2" {
+		t.Fatalf("status = %+v, want ready at r2", status)
+	}
+}
+
+func TestRemovingAnAgentThatIsStartingKeepsItFromComingBack(t *testing.T) {
+	f := newFixture()
+	preparing := make(chan struct{})
+	f.runtime.preparing = preparing
+	if _, err := f.deployer.Deploy(context.Background(), supportRh("r1")); err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	<-preparing
+
+	if err := f.deployer.Remove(context.Background(), "support-rh"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+
+	status, _ := f.deployer.Status(context.Background(), "support-rh")
+	if status != nil || len(f.runtime.started) != 0 || len(f.vault.tokens) != 0 || len(f.keys.keys) != 0 {
+		t.Errorf("status %v, starts %d, tokens %v, keys %v: want nothing started nor left", status, len(f.runtime.started), f.vault.tokens, f.keys.keys)
+	}
+}
+
+func TestANewerRequestReplacesTheOneInProgressAndReportsItsOwnResult(t *testing.T) {
+	f := newFixture()
+	preparing := make(chan struct{})
+	f.runtime.preparing = preparing
+	if _, err := f.deployer.Deploy(context.Background(), supportRh("r1")); err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	<-preparing
+
+	status := f.deployAndWait(t, supportRh("r2"))
+
+	if status.State != Ready || status.ServedRevision != "r2" {
+		t.Fatalf("status = %+v, want ready at r2, not the failure of the replaced request", status)
+	}
+	if len(f.runtime.started) != 1 || f.runtime.started[0].Revision != "r2" {
+		t.Errorf("started = %+v, want r2 only", f.runtime.started)
+	}
+}
+
+func TestTheSameRequestAgainWhileStartingStartsNothingNew(t *testing.T) {
+	f := newFixture()
+	preparing := make(chan struct{})
+	f.runtime.preparing = preparing
+	if _, err := f.deployer.Deploy(context.Background(), supportRh("r1")); err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	<-preparing
+
+	status, err := f.deployer.Deploy(context.Background(), supportRh("r1"))
+
+	if err != nil || status.State != Starting {
+		t.Fatalf("status = %+v, err %v, want the start in progress", status, err)
+	}
+	if err := f.deployer.Remove(context.Background(), "support-rh"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+}
+
+func TestAStartStoppedByItsDeadlineStillLeavesNothingBehind(t *testing.T) {
+	f := newFixture()
+	f.deployer.config.DeployTimeout = 20 * time.Millisecond
+	f.runtime.startHangs = true
+
+	status := f.deployAndWait(t, supportRh("r1"))
+
+	if status.State != Failed {
+		t.Fatalf("status = %+v, want failed", status)
+	}
+	if len(f.vault.tokens) != 0 || len(f.keys.keys) != 0 {
+		t.Errorf("left behind after the deadline: tokens %v, keys %v", f.vault.tokens, f.keys.keys)
 	}
 }

@@ -55,8 +55,13 @@ export class DeployerAgents implements AgentDeployer {
             if (status.state === 'ready' && status.servedRevision === revision) return;
             await new Promise(resolve => setTimeout(resolve, POLL_MS));
         }
-        await this.withdraw(name).catch(() => undefined);
-        throw new Error(`l'agent ne répond pas après ${this.config.readyTimeoutMs / 1000} s`);
+        // The deployer stops the start in progress: without it, the agent could still come up after this refusal.
+        const late = `l'agent ne répond pas après ${this.config.readyTimeoutMs / 1000} s`;
+        const withdrawal = await this.withdraw(name).then(
+            () => undefined,
+            (error: unknown) => (error instanceof Error ? error.message : String(error))
+        );
+        throw new Error(withdrawal === undefined ? late : `${late}, et il n'a pas pu être retiré (${withdrawal})`);
     }
 
     // undefined for an answer without a body.

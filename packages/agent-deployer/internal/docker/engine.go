@@ -24,13 +24,18 @@ var errNotFound = errors.New("not found")
 
 type containerState struct {
 	Running bool
-	Health  *struct{ Status string }
+	// Docker reports a container it is about to restart as running.
+	Restarting bool
+	Health     *struct{ Status string }
 }
 
 type containerInspect struct {
-	State  containerState
-	Config struct{ Labels map[string]string }
+	State        containerState
+	RestartCount int
+	Config       struct{ Labels map[string]string }
 }
+
+func (c *containerInspect) isUp() bool { return c.State.Running && !c.State.Restarting }
 
 func (e *engine) inspectContainer(ctx context.Context, name string) (*containerInspect, error) {
 	var inspect containerInspect

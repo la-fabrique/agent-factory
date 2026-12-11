@@ -5,6 +5,9 @@ import "context"
 // Runtime starts and stops the agents; one per deployer.
 type Runtime interface {
 	Host(agent string) string
+	// Prepare gets what a start of this image needs, without touching the agent that runs.
+	Prepare(ctx context.Context, image string) error
+	// Start replaces the agent that runs and returns once the new one answers.
 	Start(ctx context.Context, w Workload) error
 	Remove(ctx context.Context, agent string) error
 	// Instance is found only while the agent runs.

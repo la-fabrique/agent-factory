@@ -21,6 +21,8 @@ type fakeEngine struct {
 	stops      bool
 	// exits: the container runs when first inspected, then stops, as an image that serves nothing.
 	exits bool
+	// restarts: Docker restarted the container, which it reports as running.
+	restarts bool
 }
 
 type fakeContainer struct {
@@ -62,7 +64,13 @@ func (f *fakeEngine) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"State": map[string]any{"Running": container.running}, "Config": map[string]any{"Labels": container.labels}})
+		restartCount := 0
+		if f.restarts {
+			restartCount = 1
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"State": map[string]any{"Running": container.running}, "RestartCount": restartCount, "Config": map[string]any{"Labels": container.labels},
+		})
 		if f.exits {
 			container.running = false
 		}
@@ -118,5 +126,32 @@ func TestAContainerWithoutHealthcheckThatExitsAtOnceDidNotStart(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "stopped while starting") {
 		t.Fatalf("err = %v, want the stop reported", err)
+	}
+}
+
+func TestDockerBringsACrashedAgentBack(t *testing.T) {
+	runtime, fake := newRuntime(t)
+
+	if err := runtime.Start(context.Background(), supportRh()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+
+	policy := fake.created["HostConfig"].(map[string]any)["RestartPolicy"].(map[string]any)
+	if policy["Name"] != "unless-stopped" {
+		t.Errorf("restart policy = %v, want unless-stopped", policy)
+	}
+}
+
+func TestAContainerDockerRestartsWhileStartingDidNotStart(t *testing.T) {
+	runtime, fake := newRuntime(t)
+	fake.restarts = true
+
+	err := runtime.Start(context.Background(), supportRh())
+
+	if err == nil || !strings.Contains(err.Error(), "stopped while starting") {
+		t.Fatalf("err = %v, want the stop reported", err)
+	}
+	if len(fake.containers) != 0 {
+		t.Errorf("containers left: %v", fake.containers)
 	}
 }

@@ -105,10 +105,11 @@ The scenarios remove every labelled server, and every server annotated `la-fabri
 Paul deletes an agent in the factory (`DELETE /api/agents/<name>`), whatever its state. factory-api reads everything
 first, so a registry that does not respond refuses the deletion (503) and leaves the agent as it was; then:
 
-1. an agent the factory published is withdrawn by the agent deployer (`DELETE /agents/<name>`): it removes the
-   container, erases its token and revokes its LLM key, deletes its deployment in the registry and, once purged, its
-   Agent declaration. A deployer that does not respond refuses the deletion (503) and leaves the agent published
-   (test service `factory-api-without-deployer`);
+1. the agent deployer withdraws the agent (`DELETE /agents/<name>`), published or not: an agent still starting is
+   not in the registry yet, and the deployer stops its start. It removes the container, erases its token and revokes
+   its LLM key, deletes its deployment in the registry and, once purged, its Agent declaration; nothing to do when
+   the agent was never published. A deployer that does not respond refuses the deletion (503) and leaves the agent
+   as it was (test service `factory-api-without-deployer`);
 2. the agent is removed from the agents waiting for each requested tool; the request itself stays;
 3. the workspace and its ready mark are removed, and `.deleted/<name>` remembers the deletion.
 
@@ -201,12 +202,17 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   factory` and `la-fabrique.github.io/auth: static`) and its Deployment on the registry's External runtime
   (`AGENT_REGISTRY_RUNTIME`, `external`), with the host `agent-<name>`.
 - The revision is a hash of what the agent runs (image, workspace digest, entry, LLM, MCP servers), not of its groups:
-  publishing again unchanged keeps the running container, its token and its key, and only renews the declaration. A
-  new revision replaces the container; the previous LLM key is revoked once the new one answers.
+  publishing again unchanged keeps the running container, its token and its key, and only renews the declaration; if
+  the registry refuses it, the agent keeps running as it was. A new revision replaces the container only once its
+  image is there and its LLM key declared: until then a failure leaves the running agent untouched. The previous LLM
+  key is revoked once the new container answers.
+- A newer request for the same agent, or its removal, stops the start in progress: only the last request decides
+  what runs.
+- The containers restart by themselves (`unless-stopped`) after a crash or a restart of the Docker host.
 - An agent whose container stops or does not answer within `AGENT_START_TIMEOUT_SECONDS` (60 s by default) is removed
   with its secrets and its declaration, and the publication is refused with the reason (test service
-  `factory-api-with-unstartable-agent`, which publishes from `alpine:3.22`). factory-api withdraws an agent still not
-  ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`.
+  `factory-api-with-unstartable-agent`, which publishes from `alpine:3.22`). factory-api has the deployer withdraw an
+  agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`, which stops its start.
 - A name the factory did not publish (an Agent without the annotation) is refused, by factory-api and by the deployer.
 - A registry or a deployer that does not respond refuses the publication. The scenarios call the `publish_agent` tool
   of the test services `factory-api-without-registry` and `factory-api-without-deployer` directly: the assistant only
