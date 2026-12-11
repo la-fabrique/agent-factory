@@ -73,8 +73,8 @@ describe('evaluating an agent', () => {
         await record.execute({ agent: 'support-rh', ...LEAVE });
         await record.execute({ agent: 'support-rh', ...RTT });
         const run = await evaluate.execute('support-rh');
-        assert.deepEqual(run, { status: 'evaluated', agent: 'support-rh', passed: 1, total: 2, outOfDate: false });
         const view = await evaluations.viewOf('support-rh');
+        assert.deepEqual(run, { status: 'evaluated', agent: 'support-rh', passed: 1, total: 2, outOfDate: false, examples: view.examples });
         assert.deepEqual(
             view.examples.map(example => [example.question, example.result?.passed]),
             [
@@ -83,6 +83,19 @@ describe('evaluating an agent', () => {
             ]
         );
         assert.match(view.examples[1]?.result?.reason ?? '', /10 days/);
+    });
+
+    it('gives a result for a case the factory cannot read, named by its id', async () => {
+        const { workspaces, record, evaluate } = await factory({ definition: 'v1' });
+        await record.execute({ agent: 'support-rh', ...LEAVE });
+        await workspaces.writeExample('support-rh', 'written-by-hand', JSON.stringify({ evals: { relevance: ['Mentions "RTT"'] } }));
+        const run = await evaluate.execute('support-rh');
+        assert.ok(run.status === 'evaluated', JSON.stringify(run));
+        assert.equal(run.examples.length, run.total);
+        assert.deepEqual(
+            run.examples.map(example => example.question),
+            [LEAVE.question, 'written-by-hand']
+        );
     });
 
     it('refuses to evaluate an agent without examples', async () => {
@@ -103,7 +116,8 @@ describe('evaluating an agent', () => {
         const { workspaces, record, evaluations } = await factory({ definition: 'v1' });
         await record.execute({ agent: 'support-rh', ...RTT });
         const evaluate = new EvaluateAgent({ store: workspaces, evaluator: { run: async () => ({ ok: true, results: [], report: '{}' }) } });
-        assert.deepEqual(await evaluate.execute('support-rh'), { status: 'evaluated', agent: 'support-rh', passed: 0, total: 1, outOfDate: false });
+        const run = await evaluate.execute('support-rh');
+        assert.ok(run.status === 'evaluated' && run.passed === 0 && run.total === 1, JSON.stringify(run));
         assert.deepEqual(await evaluations.failingQuestionsOf('support-rh'), [RTT.question]);
     });
 });

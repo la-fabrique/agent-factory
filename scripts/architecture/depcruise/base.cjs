@@ -1,3 +1,6 @@
+const { lstatSync } = require('node:fs');
+const { join } = require('node:path');
+
 // dependency-cruiser runs from the package folder: paths are relative to it.
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -34,6 +37,10 @@ module.exports = {
     ],
     options: {
         doNotFollow: { path: 'node_modules' },
+        // A git worktree may link node_modules to the main checkout's: resolved to their real path, its dependencies
+        // would look like imports of another package. Elsewhere links are resolved, so that a package linked into
+        // node_modules is still seen as another package.
+        preserveSymlinks: lstatSync(join(__dirname, '../../../node_modules')).isSymbolicLink(),
         tsPreCompilationDeps: true,
         enhancedResolveOptions: {
             extensions: ['.ts', '.tsx', '.js', '.mjs'],

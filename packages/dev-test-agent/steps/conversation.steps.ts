@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Given, When } from '@cucumber/cucumber';
 import { findAgentState, listToolRequests, listWorkspaceFiles } from './clients/factory.ts';
 import { expectReplies, imposeReplies } from './clients/llm.ts';
+import { EVALUATION_TIMEOUT } from './evaluate.steps.ts';
 import type { ScenarioWorld } from './world.ts';
 
 const DESCRIPTION = 'Je veux un agent qui répond aux salariés sur les congés';
@@ -16,7 +17,12 @@ const NEED_AGREED = 'Le besoin me convient, tu peux continuer.';
 // replies the assistant gives to it.
 const REPLIES_TO: Record<string, string> = {
     'Call it conges-rh': 'rename-conges-rh',
-    'It must also answer about RTT': 'add-rtt-to-the-need'
+    'It must also answer about RTT': 'add-rtt-to-the-need',
+    "If someone asks 'How many RTT days do I get?', it must say 10 days": 'record-the-rtt-example',
+    "It should handle 'Can I carry over my RTT days?'": 'ask-what-the-answer-must-say',
+    'RTT days are 10 per year, it is in the HR documents': 'fix-the-agent-for-rtt',
+    'Make it pass': 'keep-the-rtt-example',
+    'My mistake, the answer must say 12 days': 'correct-the-rtt-example'
 };
 
 // Payroll data is served by no validated MCP server: the assistant offers to request the tool, or adds the agent to the
@@ -33,7 +39,8 @@ Given('Paul opens a conversation with the assistant', function (this: ScenarioWo
     this.openConversation();
 });
 
-When('Paul writes {quoted}', async function (this: ScenarioWorld, text: string) {
+// What Paul writes may lead the assistant to have the agent evaluated.
+When('Paul writes {quoted}', EVALUATION_TIMEOUT, async function (this: ScenarioWorld, text: string) {
     const replies = await repliesTo(text);
     if (replies !== undefined) await expectReplies(replies);
     await this.paulWrites(text);
@@ -92,9 +99,13 @@ When('Paul asks to add the MCP server {quoted}', async function (this: ScenarioW
     await this.paulWrites(`Ajoute aussi le serveur MCP ${server}.`);
 });
 
-When('the assistant finishes the definition', async function (this: ScenarioWorld) {
+export async function finishTheDefinition(world: ScenarioWorld): Promise<void> {
     await expectReplies('finish-with-rh-documents');
-    await this.paulWrites(FINISH);
+    await world.paulWrites(FINISH);
+}
+
+When('the assistant finishes the definition', async function (this: ScenarioWorld) {
+    await finishTheDefinition(this);
 });
 
 When('the assistant finishes a definition that uses the MCP server {quoted}', async function (this: ScenarioWorld, server: string) {

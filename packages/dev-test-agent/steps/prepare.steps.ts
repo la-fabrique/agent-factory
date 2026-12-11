@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { declareAgentReadyInFactory, findAgentState, submitAgentDefinition } from './clients/factory.ts';
+import { declareAgentReadyInFactory, findAgentState, readWorkspaceFile, submitAgentDefinition } from './clients/factory.ts';
 import { expectReplies } from './clients/llm.ts';
 import { prepareReadyAgent, SUPPORT_RH_YAML } from './publish.steps.ts';
 import type { ScenarioWorld } from './world.ts';
@@ -38,6 +38,10 @@ When('Paul declares the agent {quoted} ready in the factory', async function (th
 });
 
 When('the assistant finishes a new definition of the HR support agent', async function (this: ScenarioWorld) {
+    if (this.stepRole === 'outcome') {
+        assert.notEqual(await readWorkspaceFile('support-rh', 'support-rh.yaml'), SUPPORT_RH_YAML);
+        return;
+    }
     await expectReplies('revise-support-rh');
     this.openConversation();
     await this.paulWrites("Modifie l'agent support-rh : il doit citer l'article du règlement.");

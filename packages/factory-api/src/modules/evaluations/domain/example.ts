@@ -38,6 +38,16 @@ export function exampleOf(content: string): Example | undefined {
     return typeof expected === 'string' ? { question: parsed.title, expected } : undefined;
 }
 
+/** The examples the cases hold, by id; a case the factory did not write is left out. */
+export function examplesById(cases: Map<string, string>): Map<string, Example> {
+    return new Map(
+        [...cases].flatMap(([id, content]): [string, Example][] => {
+            const example = exampleOf(content);
+            return example === undefined ? [] : [[id, example]];
+        })
+    );
+}
+
 function parse(text: string): Json | undefined {
     try {
         return JSON.parse(text) as Json;

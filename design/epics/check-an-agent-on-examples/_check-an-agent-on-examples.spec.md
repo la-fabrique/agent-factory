@@ -1,6 +1,6 @@
 ---
 name: Check an agent on examples
-status: todo
+status: done
 milestone: B4
 priority: 12
 adr: [2]

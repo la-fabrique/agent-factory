@@ -47,6 +47,15 @@ export function viewOf(examples: Map<string, Example>, summary: EvaluationSummar
     };
 }
 
+/** Each result of an evaluation with its example; a case the factory cannot read is named by its id. */
+export function evaluatedExamplesOf(examples: Map<string, Example>, summary: EvaluationSummary): ExampleView[] {
+    return summary.results.map(result => ({
+        question: examples.get(result.id)?.question ?? result.id,
+        expected: examples.get(result.id)?.expected ?? '',
+        result: withReason(result)
+    }));
+}
+
 const withReason = ({ passed, reason }: ExampleResult): { passed: boolean; reason?: string } => (reason === undefined ? { passed } : { passed, reason });
 
 export function summaryOf(content: string | undefined): EvaluationSummary | undefined {

@@ -5,7 +5,7 @@ import { imposeReplies } from './clients/llm.ts';
 import type { ScenarioWorld } from './world.ts';
 
 // Each example runs the agent in its own container, built for the evaluation.
-const EVALUATION_TIMEOUT = { timeout: 300_000 };
+export const EVALUATION_TIMEOUT = { timeout: 300_000 };
 
 // The mock answers each example with the scenario's answer; the judge passes an example when it says the expected text.
 const ANSWER_SCENARIOS: Record<string, string> = {
@@ -38,7 +38,10 @@ async function exampleOf(world: ScenarioWorld, agent: string, question: string):
 
 Given(
     'the agent {quoted} has the example {quoted} whose answer must say {quoted}',
-    async (agent: string, question: string, expected: string) => await recordExample(agent, question, expected)
+    async function (this: ScenarioWorld, agent: string, question: string, expected: string) {
+        if (this.stepRole === 'context') await recordExample(agent, question, expected);
+        else assert.ok((await readEvaluation(agent)).examples.some(example => example.question === question && example.expected === expected));
+    }
 );
 
 When(
