@@ -2,8 +2,9 @@ import { factoryTokenOf } from './oidc.ts';
 
 export type ValidatedMcpServer = { name: string; title?: string; description?: string; url: string };
 
-/** The factory of the platform, or the same one started without a chat or without its agent registry. */
-export type Factory = 'with-chat' | 'without-chat' | 'without-registry';
+/** The factory of the platform, or the same one started without a chat, its agent registry or its agent deployer, or
+ * publishing from an image whose agent never starts. */
+export type Factory = 'with-chat' | 'without-chat' | 'without-registry' | 'without-deployer' | 'with-unstartable-agent';
 
 /** The agent state the factory shows under each label of the scenarios. */
 export const STATE_LABELS: Record<string, FactoryAgent['state']> = { 'In progress': 'in-progress', Draft: 'draft', Ready: 'ready', Published: 'published' };
@@ -45,7 +46,9 @@ const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 const FACTORY_URLS: Record<Factory, string> = {
     'with-chat': factoryApiUrl,
     'without-chat': process.env.FACTORY_API_WITHOUT_CHAT_URL ?? 'http://localhost:8081',
-    'without-registry': process.env.FACTORY_API_WITHOUT_REGISTRY_URL ?? 'http://localhost:8083'
+    'without-registry': process.env.FACTORY_API_WITHOUT_REGISTRY_URL ?? 'http://localhost:8083',
+    'without-deployer': process.env.FACTORY_API_WITHOUT_DEPLOYER_URL ?? 'http://localhost:8084',
+    'with-unstartable-agent': process.env.FACTORY_API_WITH_UNSTARTABLE_AGENT_URL ?? 'http://localhost:8085'
 };
 
 // The factory's web app calls the API with Paul's token: the factory refuses any call without one.

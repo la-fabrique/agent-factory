@@ -7,6 +7,7 @@ services:
     # Extended rather than only overridden: compose.test.yml derives a second factory from this wired one.
     extends: { file: compose.yml, service: factory-api }
     environment:
+      AGENT_DEPLOYER_URL: http://agent-deployer:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
       # Client of the development realm, with the agent-publisher role.
@@ -14,8 +15,6 @@ services:
       FACTORY_API_CLIENT_SECRET: factory-api-dev-secret
       # Groups of the development realm; agent-creators is left out: only the assistant is for them.
       AGENT_GROUPS: human-resources,it,executive-committee
-      # Declared by scripts/agent-runtime.sh apply.
-      AGENT_REGISTRY_RUNTIME: docker
       # Built locally by npm run produced-agent:build, never pushed to a registry.
       PUBLISHED_AGENT_IMAGE: ai-build-produced-agent:dev
       LLM_BASE_URL: http://dev-llm-proxy:8080
@@ -28,6 +27,8 @@ services:
       EVALUATION_LLM_KEY: dev-llm-proxy-evaluation-key
     depends_on:
       agent-registry:
+        condition: service_healthy
+      agent-deployer:
         condition: service_healthy
       keycloak:
         condition: service_healthy
@@ -158,18 +159,35 @@ services:
       timeout: 2s
       retries: 3
 
-  # API on http://localhost:12122, where scripts/agent-runtime.sh apply declares the runtime.
+  # API on http://localhost:12122, where scripts/agent-runtime.sh apply declares the External runtime, the MCP servers
+  # and the assistant.
   agent-registry:
     environment:
       AGENT_REGISTRY_DATABASE_URL: postgres://agentregistry:agentregistry@postgres:5432/agentregistry?sslmode=disable
       AGENT_REGISTRY_OIDC_ISSUER: http://keycloak.chat.local:8180/realms/agents
-      OPENBAO_URL: http://openbao:8200
-      OPENBAO_TOKEN: dev-agent-registry-vault-token
-      LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
     ports:
       - "127.0.0.1:${AGENT_REGISTRY_PORT:-12122}:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+
+  agent-deployer:
+    environment:
+      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      # Client of the development realm, with the agent-publisher role.
+      DEPLOYER_CLIENT_ID: agent-deployer
+      DEPLOYER_CLIENT_SECRET: agent-deployer-dev-secret
+      AGENT_REGISTRY_URL: http://agent-registry:8080
+      # Declared by packages/builder-assistant/agent-registry.yaml (scripts/agent-runtime.sh apply).
+      AGENT_REGISTRY_RUNTIME: external
+      OPENBAO_URL: http://openbao:8200
+      OPENBAO_TOKEN: dev-agent-deployer-vault-token
+      LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
+      LLM_BASE_URL: http://dev-llm-proxy:8080
+    depends_on:
+      agent-registry:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
       openbao:
         condition: service_healthy
@@ -191,7 +209,7 @@ services:
     # Published for the scenarios run from the host: they select the LLM replies (PUT /scenario).
     ports:
       - "127.0.0.1:8082:8080"
-    # The agents the registry deploys reach the LLM through this proxy. The development MCP servers declared in the
+    # The agents the deployer runs reach the LLM through this proxy. The development MCP servers declared in the
     # agent registry do not exist: their names resolve here, where nothing listens on their port, so that a published
     # agent fails at once to reach them; a lookup the host's resolver leaves unanswered costs every turn half a minute.
     networks:

@@ -1,12 +1,10 @@
 import { isJsonObject, type Json } from '../../../shared/json.ts';
 
-// Native Docker Agent variables of each provider the platform's LLM serves: the agent reads its key and the LLM
-// address there. Another provider would reach an LLM that knows none of the agent's keys.
-const PROVIDER_VARIABLES: Record<string, { key: string; baseUrl: string }> = {
-    anthropic: { key: 'ANTHROPIC_API_KEY', baseUrl: 'ANTHROPIC_BASE_URL' }
-};
+// The providers the platform's LLM serves: another one would reach an LLM that knows none of the agent's keys.
+const SERVED_PROVIDERS = ['anthropic'];
 
-export type LlmAccess = { providers: string[]; models: string[] };
+/** One provider: the agent's key is valid at the platform's LLM, which serves a single one. */
+export type LlmAccess = { provider: string; models: string[] };
 
 export type LlmAccessOutcome = { ok: true; access: LlmAccess } | { ok: false; reason: string };
 
@@ -20,17 +18,14 @@ export function llmAccessOf(definition: Json): LlmAccessOutcome {
     if (reasons.length > 0) return { ok: false, reason: reasons.join(' ; ') };
     const models = resolved.flatMap(model => (typeof model === 'string' ? [] : [model]));
     if (models.length === 0) return { ok: false, reason: 'la définition ne nomme aucun modèle' };
-    const unsupported = models.find(({ provider }) => !Object.hasOwn(PROVIDER_VARIABLES, provider));
+    const unsupported = models.find(({ provider }) => !SERVED_PROVIDERS.includes(provider));
     if (unsupported !== undefined) {
         return {
             ok: false,
-            reason: `fournisseur « ${unsupported.provider} » non pris en charge par le LLM de la plateforme : ${Object.keys(PROVIDER_VARIABLES).join(', ')} seulement`
+            reason: `fournisseur « ${unsupported.provider} » non pris en charge par le LLM de la plateforme : ${SERVED_PROVIDERS.join(', ')} seulement`
         };
     }
-    return {
-        ok: true,
-        access: { providers: [...new Set(models.map(m => m.provider))], models: [...new Set(models.map(m => m.model))] }
-    };
+    return { ok: true, access: { provider: models[0]?.provider ?? '', models: [...new Set(models.map(m => m.model))] } };
 }
 
 function resolve(reference: Json | undefined, declared: Record<string, Json>): { provider: string; model: string } | string {
@@ -40,16 +35,4 @@ function resolve(reference: Json | undefined, declared: Record<string, Json>): {
     const slash = reference.indexOf('/');
     if (slash > 0 && slash < reference.length - 1) return { provider: reference.slice(0, slash), model: reference.slice(slash + 1) };
     return `modèle « ${reference} » : ni décrit dans models, ni de la forme fournisseur/modèle`;
-}
-
-// The agent registry draws the agent's own key and gives it in keyEnv: the factory never sees it.
-export function llmVariables(access: LlmAccess, llmBaseUrl: string): { env: Record<string, string>; keyEnv: string[] } {
-    const variables = access.providers.flatMap(provider => {
-        const names = PROVIDER_VARIABLES[provider];
-        return names === undefined ? [] : [names];
-    });
-    return {
-        env: Object.fromEntries(variables.map(names => [names.baseUrl, llmBaseUrl])),
-        keyEnv: variables.map(names => names.key)
-    };
 }

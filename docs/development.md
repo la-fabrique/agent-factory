@@ -17,13 +17,14 @@ a container. Scope: `design/vision.md`.
 |---|---|
 | `factory-api` | API for conversations and for reading the factory (agents and their state, validated MCP servers, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run |
 | `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant`, and its opening message makes it speak first in each new chat conversation |
-| `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent registry, one container per agent; not built by Compose (`npm run produced-agent:build`) |
+| `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent deployer, one container per agent; not built by Compose (`npm run produced-agent:build`) |
 | `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) and MCP servers page with the requested tools (description, state); `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
-| `agent-registry` | the company's agent registry: agentregistry (Go) with a Docker runtime that deploys the published agents, and an External runtime for agents run elsewhere |
-| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, withdraws the published agents and empties the definitions volume |
+| `agent-registry` | the company's agent registry: agentregistry (Go), a catalog with an External runtime only: it runs no agent, it gives the chat the address each agent answers at |
+| `agent-deployer` | the Docker agent deployer (Go): serves the deployer contract (`design/architecture/contracts/agent-deployer.openapi.yaml`), runs each published agent in a container, draws its token and its LLM key, and declares it in the agent registry |
+| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the definitions volume |
 
 The chat where people talk with the agents is [Agent Chat](https://github.com/la-fabrique/agent-chat), outside this
 repository: it reads the agents and their AG-UI address from the agent registry. `compose.dev.yml` runs its published
@@ -44,9 +45,11 @@ of its `la-fabrique.github.io/groups` annotation (to everyone without it), and s
 | `jean` | `it` | the agents for `it` or everyone |
 
 The agent registry requires a Keycloak token on every call (audience `agent-registry`). The chat exchanges the
-person's token for it; factory-api gets one by client credentials with its client `factory-api`, and
-`scripts/agent-runtime.sh` with `agent-publisher`: both hold the realm role `agent-publisher`, which applies, deletes
-and sees every agent. `dev-test-agent` reads the registry as a person (`paul` by default) or as `agent-publisher`.
+person's token for it; factory-api gets one by client credentials with its client `factory-api`, the agent deployer
+with its client `agent-deployer`, and `scripts/agent-runtime.sh` with `agent-publisher`: all hold the realm role
+`agent-publisher`, which applies, deletes and sees every agent. The agent deployer requires a token with that role for
+the audience `agent-deployer` (optional scope of `factory-api` and `agent-publisher`). `dev-test-agent` reads the
+registry as a person (`paul` by default) or as `agent-publisher`, and the deployer as `agent-publisher`.
 
 ## Commands
 
@@ -71,7 +74,7 @@ and sees every agent. `dev-test-agent` reads the registry as a person (`paul` by
 | In progress | the assistant has started the agent (tool `start_agent`): its workspace `<name>/` exists in the `definitions` volume, without a definition |
 | Draft | the assistant has submitted a valid definition (`<name>/<name>.yaml` in its workspace; submitting starts the agent when needed) |
 | Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; `.ready/<name>` keeps the fingerprint of the declared draft: a new draft puts it back to draft |
-| Published | the agent registry runs a Ready deployment of it, whether the factory published it or not |
+| Published | the agent registry offers a Ready deployment of it, whether the factory published it or not |
 
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/mcp-servers`,
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
@@ -102,8 +105,11 @@ The scenarios remove every labelled server, and every server annotated `la-fabri
 Paul deletes an agent in the factory (`DELETE /api/agents/<name>`), whatever its state. factory-api reads everything
 first, so a registry that does not respond refuses the deletion (503) and leaves the agent as it was; then:
 
-1. an agent the factory published is withdrawn: its deployment is deleted (the registry removes the container, its
-   token and its LLM key), and once the registry has purged the deployment, its Agent declaration is deleted;
+1. the agent deployer withdraws the agent (`DELETE /agents/<name>`), published or not: an agent still starting is
+   not in the registry yet, and the deployer stops its start. It removes the container, erases its token and revokes
+   its LLM key, deletes its deployment in the registry and, once purged, its Agent declaration; nothing to do when
+   the agent was never published. A deployer that does not respond refuses the deletion (503) and leaves the agent
+   as it was (test service `factory-api-without-deployer`);
 2. the agent is removed from the agents waiting for each requested tool; the request itself stays;
 3. the workspace and its ready mark are removed, and `.deleted/<name>` remembers the deletion.
 
@@ -173,33 +179,50 @@ that request.
 
 ## Publishing an agent
 
-Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api
-declares to the agent registry (`AGENT_REGISTRY_URL`) an Agent (image `PUBLISHED_AGENT_IMAGE`, AG-UI on port 8084,
-annotation `la-fabrique.github.io/published-by: factory`) and its Deployment on the runtime `AGENT_REGISTRY_RUNTIME`, then
-waits until the registry reports it Ready: the agent is then offered in the chat.
+Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api checks
+the agent, then asks the agent deployer (`AGENT_DEPLOYER_URL`) to run it: `PUT /agents/<name>` with names and
+references only (image `PUBLISHED_AGENT_IMAGE`, workspace reference and digest, AG-UI entry, LLM provider and models,
+MCP servers, groups), never a secret, a path or a runtime detail. It then reads `GET /agents/<name>` until the agent
+is `ready` at the requested `revision`, or `failed` with its reason: the agent is then offered in the chat.
 
 - Paul chooses who uses the agent among the groups of `AGENT_GROUPS` (comma-separated; the `list_agent_groups`
-  tool gives them): `publish_agent {name, groups?}` writes them in the `la-fabrique.github.io/groups` annotation,
-  and leaves it out for everyone. Another group is refused; republishing replaces the groups.
+  tool gives them): `publish_agent {name, groups?}` sends them to the deployer, which writes them in the
+  `la-fabrique.github.io/groups` annotation, and leaves it out for everyone. Another group is refused; republishing
+  replaces the groups.
 
-- The registry's Docker runtime starts the container `<project>-agent-<name>` (hardened, read-only root) with only
-  the agent's own directory of the definitions volume (`DEFINITIONS_VOLUME`), read-only.
-- For each new container, the registry draws two secrets that factory-api never sees: the AG-UI token
-  (`AGUI_TOKEN`), written in OpenBao at `agent-tokens/<name>` where the chat reads it, and the agent's own LLM key,
-  declared by its SHA-256 in the LLM key registry with the definition's models only. The agent reaches the LLM at
-  `LLM_BASE_URL` in the native variables of its provider (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`; only
-  Anthropic is supported). `dev-llm-proxy` accepts only these keys, plus the assistant's and the evaluations' fixed keys.
-- Republishing gives the Deployment a new `revision`; factory-api waits until the registry reports it Ready with
-  that revision, so the replaced container's Ready state is never taken for the new one. The previous LLM key is
-  revoked once the new container answers. An agent that does not answer in time is withdrawn.
-- A name the factory did not publish (an Agent without the annotation) is refused.
-- A registry that does not respond refuses the publication before anything is declared. The scenario calls the
-  `publish_agent` tool of the test service `factory-api-without-registry` directly: the assistant only reaches
-  `factory-api`.
+- The deployer starts the container `<project>-agent-<name>` (hardened, read-only root) on the agents network, with
+  only the agent's own folder of the definitions volume (`DEFINITIONS_VOLUME`), read-only: until the workspace
+  travels as an OCI artifact, the package reference is that folder.
+- For each start, the deployer draws two secrets that factory-api never sees: the AG-UI token (`AGUI_TOKEN`), written
+  in OpenBao at `agent-tokens/<name>` where the chat reads it, and the agent's own LLM key, declared by its SHA-256 in
+  the LLM key registry with the definition's models only. The agent reaches the LLM at the deployer's `LLM_BASE_URL`
+  in the native variables of its provider (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`; only Anthropic is supported).
+  `dev-llm-proxy` accepts only these keys, plus the assistant's and the evaluations' fixed keys.
+- Once the container answers, the deployer declares the Agent (annotations `la-fabrique.github.io/published-by:
+  factory` and `la-fabrique.github.io/auth: static`) and its Deployment on the registry's External runtime
+  (`AGENT_REGISTRY_RUNTIME`, `external`), with the host `agent-<name>`.
+- The revision is a hash of what the agent runs (image, workspace digest, entry, LLM, MCP servers), not of its groups:
+  publishing again unchanged keeps the running container, its token and its key, and only renews the declaration; if
+  the registry refuses it, the agent keeps running as it was. A new revision replaces the container only once its
+  image is there and its LLM key declared: until then a failure leaves the running agent untouched. The previous LLM
+  key is revoked once the new container answers.
+- A newer request for the same agent, or its removal, stops the start in progress: only the last request decides
+  what runs.
+- The containers restart by themselves (`unless-stopped`) after a crash or a restart of the Docker host.
+- An agent whose container stops or does not answer within `AGENT_START_TIMEOUT_SECONDS` (60 s by default) is removed
+  with its secrets and its declaration, and the publication is refused with the reason (test service
+  `factory-api-with-unstartable-agent`, which publishes from `alpine:3.22`). factory-api has the deployer withdraw an
+  agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`, which stops its start.
+- A name the factory did not publish (an Agent without the annotation) is refused, by factory-api and by the deployer.
+- A registry or a deployer that does not respond refuses the publication. The scenarios call the `publish_agent` tool
+  of the test services `factory-api-without-registry` and `factory-api-without-deployer` directly: the assistant only
+  reaches `factory-api`.
+- The deployer's state is the runtime's: a restarted deployer reads the running agents, their revision and address
+  from their container labels.
 - `scripts/remove-published-agents.sh` removes the agents' containers (`stack:down`, `stack:verify`,
   `factory-ui:e2e`): Compose does not know them.
 - In development the image is `ai-build-produced-agent:dev`, built locally by `npm run produced-agent:build`, and
-  pulled by the runtime only when missing. Outside development, the CI pushes it to the company's image registry
+  pulled by the deployer only when missing. Outside development, the CI pushes it to the company's image registry
   and the deployment pins its tag.
 
 Three Compose files, loaded on top of each other, so that nothing simulated or test-only ships with the product:
@@ -208,12 +231,12 @@ Three Compose files, loaded on top of each other, so that nothing simulated or t
 | --- | --- | --- |
 | `compose.yml` | The product's services only; the company's systems are reached at addresses from the environment | everything |
 | `compose.dev.yml` | Stand-ins for the company's systems (`dev-*`, Keycloak, PostgreSQL), their wiring, ports on localhost | `stack:up`, tests |
-| `compose.test.yml` | Scenario runners (`test-agent`, `factory-ui-e2e`), `factory-api-without-chat` and `factory-api-without-registry` | `stack:verify`, `factory-ui:e2e` |
+| `compose.test.yml` | Scenario runners (`test-agent`, `factory-ui-e2e`), `factory-api-without-chat`, `factory-api-without-registry`, `factory-api-without-deployer` and `factory-api-with-unstartable-agent` | `stack:verify`, `factory-ui:e2e` |
 
-The agents the agent registry deploys run beside the platform, in its own Compose project `<project>-runtime`
+The agents the agent deployer runs live beside the platform, in its own Compose project `<project>-runtime`
 (`compose.runtime.yml`, driven by `scripts/agent-runtime.sh`). Start order: runtime (`up`, creates the networks), then
-platform, then `apply` (declares the runtime and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
-networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the registry and the Docker proxy only:
+platform, then `apply` (declares the External runtime, the MCP servers and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
+networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the agent deployer and the Docker proxy only:
 an agent never reaches the proxy). The platform adds `factory-docker` (factory-api and `factory-docker-proxy` only). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
 
 By default, the assistant talks to the LLM mock; `compose.real-llm.yml`, on top of `compose.dev.yml`, connects it to

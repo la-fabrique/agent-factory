@@ -13,7 +13,8 @@ const sources = {
         `${epics}/request-a-missing-tool/*.feature`,
         `${epics}/delete-an-agent/*.feature`,
         `${epics}/choose-who-uses-an-agent/*.feature`,
-        `${epics}/evaluate-an-agent/*.feature`
+        `${epics}/evaluate-an-agent/*.feature`,
+        `${epics}/run-the-published-agents/*.feature`
     ],
     import: ['steps/**/*.ts']
 };

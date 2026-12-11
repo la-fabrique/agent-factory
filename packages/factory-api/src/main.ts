@@ -16,7 +16,8 @@ import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-defini
 import { SubmitAgentDefinition } from './modules/definitions/index.ts';
 import { DockerAgentEval } from './modules/evaluations/adapters/docker-agent-eval.ts';
 import { AgentEvaluations, EvaluateAgent, RecordExample } from './modules/evaluations/index.ts';
-import { RegistryAgentDeployments } from './modules/publication/adapters/registry-agent-deployments.ts';
+import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
+import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
 import { PublishAgent } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
@@ -45,17 +46,17 @@ const factoryUiUrl = env.FACTORY_UI_URL || undefined;
 
 const keycloakIssuer = required('KEYCLOAK_ISSUER');
 
-// The factory publishes, withdraws and requests tools as the agent registry's publisher, with its own Keycloak client:
-// what Paul does goes through the factory's rules, never straight to the registry.
-const agentRegistryAccess = {
-    url: new URL(required('AGENT_REGISTRY_URL')),
-    token: clientCredentialsToken({
+// The factory has agents run and withdrawn, reads the registry and requests tools as the platform's publisher, with its
+// own Keycloak client: what Paul does goes through the factory's rules, never straight to the deployer or the registry.
+const publisherToken = (scope: string) =>
+    clientCredentialsToken({
         issuer: keycloakIssuer,
         clientId: required('FACTORY_API_CLIENT_ID'),
         clientSecret: required('FACTORY_API_CLIENT_SECRET'),
-        scope: env.AGENT_REGISTRY_SCOPE || 'agent-registry'
-    })
-};
+        scope
+    });
+const agentRegistryAccess = { url: new URL(required('AGENT_REGISTRY_URL')), token: publisherToken(env.AGENT_REGISTRY_SCOPE || 'agent-registry') };
+const agentDeployerAccess = { url: new URL(required('AGENT_DEPLOYER_URL')), token: publisherToken(env.AGENT_DEPLOYER_SCOPE || 'agent-deployer') };
 const catalog = new RegistryMcpServers(agentRegistryAccess);
 
 const listValidatedMcpServers = new ListValidatedMcpServers(catalog);
@@ -85,16 +86,15 @@ const evaluateAgent = new EvaluateAgent({
     })
 });
 const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools, evaluations });
-const agentRegistry = new RegistryAgentDeployments({
-    registry: agentRegistryAccess,
+const publishedAgents = new RegistryPublishedAgents(agentRegistryAccess);
+const agentDeployer = new DeployerAgents({
+    deployer: agentDeployerAccess,
     image: required('PUBLISHED_AGENT_IMAGE'),
-    runtime: required('AGENT_REGISTRY_RUNTIME'),
-    definitionsVolume: required('DEFINITIONS_VOLUME'),
-    // Above the runtime's own start timeout, plus the pull of the image on a first publication.
+    // Above the deployer's own start timeout, plus the pull of the image on a first publication.
     readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 180_000)
 });
 const parser = new YamlDefinitionParser();
-const listAgents = new ListAgents({ workspaces, readiness, published: agentRegistry, requestedTools, evaluations });
+const listAgents = new ListAgents({ workspaces, readiness, published: publishedAgents, requestedTools, evaluations });
 
 const server = createHttpServer(
     [
@@ -118,9 +118,9 @@ const server = createHttpServer(
                             return parsed?.ok && digest !== undefined ? { definition: parsed.value, digest } : undefined;
                         }
                     },
-                    registry: agentRegistry,
+                    owners: publishedAgents,
+                    deployer: agentDeployer,
                     catalog,
-                    llmBaseUrl,
                     // Unset: the company names no group, and every agent is offered to everyone.
                     knownGroups: (env.AGENT_GROUPS ?? '')
                         .split(',')
@@ -142,7 +142,7 @@ const server = createHttpServer(
                 listToDo: new ListToDo(listAgents),
                 declareAgentReady,
                 deleteAgent: new DeleteAgent({
-                    platform: agentRegistry,
+                    platform: { ownerOf: name => publishedAgents.ownerOf(name), withdraw: name => agentDeployer.withdraw(name) },
                     requestedTools: { forget: agent => forgetDeletedAgent.execute(agent) },
                     workspaces
                 })

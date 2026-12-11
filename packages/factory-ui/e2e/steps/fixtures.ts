@@ -6,20 +6,21 @@ import { test as base, createBdd } from 'playwright-bdd';
 
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 const agentRegistryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
+const agentDeployerUrl = process.env.AGENT_DEPLOYER_URL ?? 'http://localhost:12123';
 const devLlmProxyUrl = process.env.DEV_LLM_PROXY_URL ?? 'http://localhost:8082';
 
 const oidcIssuer = process.env.OIDC_ISSUER ?? 'http://keycloak.chat.local:8180/realms/agents';
 
-// The scenarios clean the registry up as the company's pipelines would: with the agent-publisher service account, the
-// only role that changes the registry, and that sees all of it.
-async function publisherToken(): Promise<string> {
+// The scenarios clean the registry and the deployer up as the company's pipelines would: with the agent-publisher
+// service account, the only role that changes them, and that sees all of the registry.
+async function publisherToken(scope: 'agent-registry' | 'agent-deployer'): Promise<string> {
     const response = await fetch(`${oidcIssuer}/protocol/openid-connect/token`, {
         method: 'POST',
         body: new URLSearchParams({
             grant_type: 'client_credentials',
             client_id: 'agent-publisher',
             client_secret: process.env.AGENT_PUBLISHER_SECRET ?? 'agent-publisher-dev-secret',
-            scope: 'agent-registry'
+            scope
         })
     });
     const { access_token } = (await response.json()) as { access_token?: string };
@@ -27,7 +28,9 @@ async function publisherToken(): Promise<string> {
     return access_token;
 }
 
-const asPublisher = async () => ({ headers: { authorization: `Bearer ${await publisherToken()}` } });
+const asPublisher = async (scope: 'agent-registry' | 'agent-deployer' = 'agent-registry') => ({
+    headers: { authorization: `Bearer ${await publisherToken(scope)}` }
+});
 
 // Paul's token as the factory's web app gets it (authorization code with PKCE), for the calls a scenario makes to
 // the factory API outside the page: the API refuses any call without one.
@@ -234,10 +237,9 @@ export class Stack {
         const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string; annotations?: Record<string, string> } }[] };
         for (const { metadata } of items) {
             if (metadata?.annotations?.['la-fabrique.github.io/published-by'] !== 'factory' || metadata.name === undefined) continue;
-            await this.request.delete(`${agentRegistryUrl}/v0/deployments/${metadata.name}`, await asPublisher());
-            // A deleted deployment answers 404 at once but keeps its name until the registry purges it.
-            await expect.poll(async () => this.isDeployed(metadata.name ?? ''), { timeout: 60_000 }).toBe(false);
-            await this.request.delete(`${agentRegistryUrl}/v0/agents/${metadata.name}/latest`, await asPublisher());
+            // The deployer that runs the agent stops it, revokes its secrets and withdraws it from the registry.
+            const removal = await this.request.delete(`${agentDeployerUrl}/agents/${metadata.name}`, await asPublisher('agent-deployer'));
+            expect(removal.status(), await removal.text()).toBe(204);
         }
     }
 

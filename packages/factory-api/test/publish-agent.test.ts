@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { AgentDefinitions, AgentDeployment, AgentReadiness, AgentRegistry } from '../src/modules/publication/index.ts';
+import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness } from '../src/modules/publication/index.ts';
 import { PublishAgent } from '../src/modules/publication/index.ts';
 import type { Json } from '../src/shared/json.ts';
 
 const HAIKU: Json = { agents: { root: { model: 'haiku' } }, models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } } };
-const LLM_URL = 'http://llm.internal:8080';
 const RH_DOCUMENTS = 'http://rh-documents.internal/mcp';
 const WITH_RH_DOCUMENTS: Json = {
     agents: {
@@ -33,11 +32,13 @@ function platform(
         of: async name => ((options.ready ?? ['support-rh']).includes(name) ? 'ready' : (options.drafts ?? []).includes(name) ? 'draft' : 'none')
     };
     const definitions: AgentDefinitions = { of: async () => ({ definition: options.definition ?? HAIKU, digest: 'sha256:d1' }) };
-    const registry: AgentRegistry = {
+    const owners: AgentOwners = {
         ownerOf: async name => {
             if (options.registryDown) throw new Error("registre d'agents injoignable");
             return options.owners?.[name];
-        },
+        }
+    };
+    const deployer: AgentDeployer = {
         deploy: async deployment => {
             if (options.neverAnswers) throw new Error("l'agent ne répond pas après 180 s");
             deployed.set(deployment.name, deployment);
@@ -49,9 +50,9 @@ function platform(
         publish: new PublishAgent({
             readiness,
             definitions,
-            registry,
+            owners,
+            deployer,
             catalog,
-            llmBaseUrl: LLM_URL,
             knownGroups: ['human-resources', 'it', 'executive-committee']
         })
     };
@@ -133,12 +134,10 @@ describe('publier un agent', () => {
 });
 
 describe('donner à l’agent publié l’accès au LLM', () => {
-    it('demande au registre une clé limitée aux modèles de la définition, et donne l’adresse du LLM', async () => {
+    it('demande au deployer une clé limitée au fournisseur et aux modèles de la définition', async () => {
         const { publish, deployed } = platform();
         await publish.execute('support-rh');
-        const deployment = deployed.get('support-rh');
-        assert.deepEqual(deployment?.llmKey, { env: ['ANTHROPIC_API_KEY'], models: ['claude-haiku-5-5'] });
-        assert.deepEqual(deployment?.env, { ANTHROPIC_BASE_URL: LLM_URL });
+        assert.deepEqual(deployed.get('support-rh')?.llm, { provider: 'anthropic', models: ['claude-haiku-5-5'] });
     });
 
     it('refuse un fournisseur que le LLM de la plateforme ne sert pas, sans rien déployer', async () => {
@@ -149,17 +148,17 @@ describe('donner à l’agent publié l’accès au LLM', () => {
     });
 });
 
-describe('nommer au registre les serveurs MCP de l’agent publié', () => {
+describe('nommer au deployer les serveurs MCP de l’agent publié', () => {
     it('nomme une seule fois le serveur validé de chaque toolset mcp, retrouvé par son URL', async () => {
         const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS });
         assert.equal((await publish.execute('support-rh')).status, 'published');
-        assert.deepEqual(deployed.get('support-rh')?.mcpServers, ['rh-documents']);
+        assert.deepEqual(deployed.get('support-rh')?.tools, ['rh-documents']);
     });
 
     it('ne nomme aucun serveur pour un agent sans toolset mcp', async () => {
         const { publish, deployed } = platform();
         await publish.execute('support-rh');
-        assert.deepEqual(deployed.get('support-rh')?.mcpServers, []);
+        assert.deepEqual(deployed.get('support-rh')?.tools, []);
     });
 
     it('refuse un agent dont le serveur MCP n’est plus validé, sans rien déployer', async () => {

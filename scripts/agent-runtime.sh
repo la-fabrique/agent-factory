@@ -2,8 +2,8 @@
 # Usage: scripts/agent-runtime.sh up | apply | down
 #   up     starts the runtime of the published agents (compose.runtime.yml), before the platform: it creates the
 #          networks the platform joins.
-#   apply  declares this runtime, the development MCP servers and the assistant to the agent registry, once the
-#          platform is up.
+#   apply  declares the development MCP servers and the assistant, with the External runtime the agent deployer also
+#          declares the published agents on, to the agent registry, once the platform is up.
 #   down   stops the runtime, after the platform and its published agents: they hold its networks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -41,19 +41,6 @@ down)
   ;;
 apply)
   token=$(publisher_token)
-  # project labels the agents' containers: scripts/remove-published-agents.sh removes them by this label.
-  apply <<YAML
-apiVersion: ar.dev/v1alpha1
-kind: Runtime
-metadata:
-  name: docker
-spec:
-  type: Docker
-  config:
-    apiUrl: http://agent-docker-proxy:2375
-    network: $agents
-    project: $platform
-YAML
   # The MCP servers the company has validated, as it would declare them. Their hosts resolve to nothing that serves MCP.
   for server in rh-documents:"Documents RH" calendrier-equipe:"Calendrier d'équipe"; do
     apply <<YAML

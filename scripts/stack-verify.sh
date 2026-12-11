@@ -102,6 +102,8 @@ scripts/agent-runtime.sh up
 npm run --silent produced-agent:build
 "${compose[@]}" up -d --build --quiet-pull --wait
 scripts/agent-runtime.sh apply
+# Created by the host user: a folder Docker creates for the bind mount belongs to root, and the runner cannot write it.
+mkdir -p "$reports"
 
 if [ "$mode" = ci ]; then
   # On CI the host user is not the runners' user: the report folders must be writable by both.

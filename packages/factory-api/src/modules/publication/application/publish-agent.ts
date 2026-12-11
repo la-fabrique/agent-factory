@@ -2,23 +2,22 @@ import type { Json } from '../../../shared/json.ts';
 import type { ValidatedMcpCatalog } from '../../catalog/index.ts';
 import { extractMcpToolsets } from '../../definitions/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
-import { llmAccessOf, llmVariables } from '../domain/llm-access.ts';
-import type { AgentDefinitions, AgentDeployment, AgentReadiness, AgentRegistry } from './ports.ts';
+import { llmAccessOf } from '../domain/llm-access.ts';
+import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness } from './ports.ts';
 
 export type PublicationResult = { status: 'published'; name: string } | { status: 'refused'; reason: string };
 
 type Dependencies = {
     readiness: AgentReadiness;
     definitions: AgentDefinitions;
-    registry: AgentRegistry;
+    owners: AgentOwners;
+    deployer: AgentDeployer;
     catalog: ValidatedMcpCatalog;
-    /** Address of the platform's LLM, given to every published agent. */
-    llmBaseUrl: string;
     /** The company's groups an agent may be published for. */
     knownGroups: string[];
 };
 
-// Everything is checked before the registry deploys anything; the registry gives the agent its secrets.
+// Everything is checked before the deployer runs anything; the deployer gives the agent its secrets.
 export class PublishAgent {
     private readonly deps: Dependencies;
 
@@ -38,7 +37,7 @@ export class PublishAgent {
         const deployment = await this.deploymentOf(name);
         if (typeof deployment === 'string') return { status: 'refused', reason: deployment };
         try {
-            await this.deps.registry.deploy({ ...deployment, groups: [...new Set(groups)] });
+            await this.deps.deployer.deploy({ ...deployment, groups: [...new Set(groups)] });
             return { status: 'published', name };
         } catch (error) {
             return { status: 'refused', reason: `l'agent n'a pas démarré : ${reasonOf(error)}` };
@@ -64,7 +63,7 @@ export class PublishAgent {
     // An agent the factory did not publish (the assistant itself, another team's agent) is never replaced.
     private async registryRefusal(name: string): Promise<string | undefined> {
         try {
-            if ((await this.deps.registry.ownerOf(name)) === 'other') {
+            if ((await this.deps.owners.ownerOf(name)) === 'other') {
                 return `le nom « ${name} » est déjà pris par un agent de la plateforme que la factory n'a pas publié : choisissez un autre nom`;
             }
             return undefined;
@@ -80,8 +79,7 @@ export class PublishAgent {
         if (!outcome.ok) return `modèle de l'agent « ${name} » : ${outcome.reason}`;
         const mcpServers = await this.mcpServersOf(ready.definition);
         if (typeof mcpServers === 'string') return mcpServers;
-        const { env, keyEnv } = llmVariables(outcome.access, this.deps.llmBaseUrl);
-        return { name, digest: ready.digest, env, llmKey: { env: keyEnv, models: outcome.access.models }, mcpServers };
+        return { name, digest: ready.digest, llm: outcome.access, tools: mcpServers };
     }
 
     // The definition names its servers by URL, the registry by resource name. A server withdrawn since the agent was

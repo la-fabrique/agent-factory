@@ -167,6 +167,14 @@
       ]
     },
     {
+      "username": "service-account-agent-deployer",
+      "enabled": true,
+      "serviceAccountClientId": "agent-deployer",
+      "realmRoles": [
+        "agent-publisher"
+      ]
+    },
+    {
       "username": "service-account-agent-publisher",
       "enabled": true,
       "serviceAccountClientId": "agent-publisher",
@@ -279,11 +287,32 @@
     {
       "clientId": "factory-api",
       "name": "factory-api",
-      "description": "Agent factory API: service account with the agent-publisher role. Publishes and withdraws agents and keeps the tool requests in the agent registry.",
+      "description": "Agent factory API: service account with the agent-publisher role. Has the agent deployer run and remove the published agents, reads them and keeps the tool requests in the agent registry.",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
       "secret": "factory-api-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "agent-registry",
+        "agent-deployer"
+      ]
+    },
+    {
+      "clientId": "agent-deployer",
+      "name": "agent-deployer",
+      "description": "Agent deployer: service account with the agent-publisher role. Declares and withdraws the agents it runs in the agent registry.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "agent-deployer-dev-secret",
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
@@ -313,7 +342,8 @@
         "roles"
       ],
       "optionalClientScopes": [
-        "agent-registry"
+        "agent-registry",
+        "agent-deployer"
       ]
     }
   ],
@@ -810,6 +840,27 @@
             "access.token.claim": "true",
             "id.token.claim": "false",
             "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "agent-deployer",
+      "description": "Audience of the agent deployer",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience agent-deployer",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "agent-deployer",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
           }
         }
       ]
