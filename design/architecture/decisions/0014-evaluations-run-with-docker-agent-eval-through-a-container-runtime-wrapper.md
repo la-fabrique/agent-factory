@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-09
-elements: [dockerAgentCli, dockerProxy, dockerEngine, llm, workspaceVolume]
+elements: [dockerAgentCli, factoryDockerProxy, dockerEngine, llm, workspaceVolume]
 supersedes: null
 superseded-by: null
 ---

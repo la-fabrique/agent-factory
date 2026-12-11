@@ -1,13 +1,22 @@
-# Écarts C4 — Factory UI, Factory API et volume des workspaces
+# C4 drift — whole model
 
-Date : 2026-12-11. Périmètre : factoryUi, factoryApi (restApi, mcpToolsServer, validatedMcpCatalog, toolRequests, definitionCheck, dockerAgentCli, agentPublication, agentStates, agentEvaluations, agentWorkspaces), workspaceVolume.
+Date: 2026-12-11. Scope: every element of `workspace.json` and of the files it includes.
 
-## Non modélisé
-- agentPublication → agentWorkspaces (lit le brouillon prêt et son empreinte)
-- dockerAgentCli → agentWorkspaces (importe la structure des workspaces)
-- dockerAgentCli → workspaceVolume (fichiers : définition et exemples lus directement dans le volume)
+## Unmodelled
+- Landing site (static site deployed to GitHub Pages)
 
-## Décisions
-- 0003 Validated MCP servers declared in the agent registry : l'ADR fait appliquer l'`Agent` et ses `mcpServers` au registre par la factory, le modèle montre la publication qui lit seulement le registre et déploie via le deployer
-- 0015 The agent registry requires a Keycloak token : l'ADR montre factory-api qui applique `Agent` et `Deployment` au registre, le modèle montre la Factory API qui ne fait que lire les agents du registre
-- 0016 Publication groups listed in the factory configuration : l'ADR fait écrire les groupes par la factory dans l'annotation de l'`Agent` du registre, le modèle montre la publication qui lit seulement le registre
+## Differs
+- Produced agent → Company tool systems: the code lets a definition reach a company system only as a remote MCP server by its URL, with no access given; the model says MCP or HTTP, through company tools
+- Docker deployer → Vault: the code only writes and deletes the agent token; the model also has it read the access of the agent's company tools
+- IT → Agent registry: the registry has no `CompanyTool` kind, company tools are declared as `MCPServer` resources without teams; the model says `CompanyTool` files
+- Company tools access → Agent registry: the code reads `MCPServer` resources; the model says `CompanyTool` resources
+- Tool requests → Agent registry: the code applies and reads `MCPServer` resources; the model says `CompanyTool` resources
+- Factory REST API → Company tools access: the code gives every validated MCP server; the model says the company tools of the creator's teams
+- Assistant MCP tools → Company tools access: the code gives every validated MCP server; the model says the company tools of the creator's teams
+- Definition check → Company tools access: the code checks only `mcp` toolsets, by the URL of a validated MCP server; the model says the company tool of each toolset that carries access
+
+## To do
+- Publication → Vault (HTTP/JSON, KV API)
+
+## Decisions
+- 0004 A definition is checked before it is saved, one workspace per agent: the ADR accepts an `mcp` toolset by the URL of a validated MCP server, the model shows the check finding the company tool of each toolset that carries access, within the creator's teams
