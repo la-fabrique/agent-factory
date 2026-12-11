@@ -8,8 +8,10 @@ Then('the definition of the HR support agent is presented to Paul as valid', asy
     assert.equal(await findAgentState('support-rh'), 'draft');
 });
 
+// The HR support agent or the leave agent, whichever the assistant was finishing.
 Then('the definition is not presented to Paul as valid', async () => {
     assert.equal(await findAgentState('support-rh'), undefined);
+    assert.equal(await findAgentState('conges'), undefined);
 });
 
 Then('Paul sees why it is refused', function (this: ScenarioWorld) {

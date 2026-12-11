@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ValidatedMcpCatalog, ValidatedMcpServer } from '../src/modules/catalog/index.ts';
+import type { CompanyTool, CompanyToolCatalog } from '../src/modules/catalog/index.ts';
 import { YamlDefinitionParser } from '../src/modules/definitions/adapters/yaml-definition-parser.ts';
 import type { DefinitionLoader, DefinitionStore, Outcome } from '../src/modules/definitions/application/ports.ts';
 import { SubmitAgentDefinition } from '../src/modules/definitions/application/submit-agent-definition.ts';
 
-class InMemoryCatalog implements ValidatedMcpCatalog {
-    private readonly servers: ValidatedMcpServer[] = [{ name: 'rh-documents', url: 'http://rh-documents.dev.internal/mcp' }];
-    async list(): Promise<ValidatedMcpServer[]> {
-        return this.servers;
+class InMemoryCatalog implements CompanyToolCatalog {
+    private readonly tools: CompanyTool[] = [
+        {
+            name: 'rh-documents',
+            title: 'Documents RH',
+            description: 'Les accords RH',
+            toolset: { type: 'mcp', remote: { url: 'http://rh-documents.dev.internal/mcp' } },
+            teams: []
+        }
+    ];
+    async list(): Promise<CompanyTool[]> {
+        return this.tools;
     }
 }
 

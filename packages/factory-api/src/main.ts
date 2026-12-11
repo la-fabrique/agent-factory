@@ -2,21 +2,22 @@ import { createHttpServer } from './api/http/index.ts';
 import { createAssistantToolsHandler } from './api/mcp/index.ts';
 import {
     createAgentsHandler,
+    createCompanyToolsHandler,
     createEvaluationHandler,
-    createMcpServersHandler,
     createSettingsHandler,
     createToolRequestsHandler,
     createWorkspaceHandler
 } from './api/rest/index.ts';
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from './modules/agents/index.ts';
-import { RegistryMcpServers } from './modules/catalog/adapters/registry-mcp-servers.ts';
-import { ListValidatedMcpServers } from './modules/catalog/index.ts';
+import { RegistryCompanyTools } from './modules/catalog/adapters/registry-company-tools.ts';
+import { ListCompanyTools } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
 import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-definition-parser.ts';
-import { SubmitAgentDefinition } from './modules/definitions/index.ts';
+import { ReadAgentTools, SubmitAgentDefinition } from './modules/definitions/index.ts';
 import { DockerAgentEval } from './modules/evaluations/adapters/docker-agent-eval.ts';
 import { AgentEvaluations, EvaluateAgent, RecordExample } from './modules/evaluations/index.ts';
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
+import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
 import { PublishAgent } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
@@ -57,9 +58,15 @@ const publisherToken = (scope: string) =>
     });
 const agentRegistryAccess = { url: new URL(required('AGENT_REGISTRY_URL')), token: publisherToken(env.AGENT_REGISTRY_SCOPE || 'agent-registry') };
 const agentDeployerAccess = { url: new URL(required('AGENT_DEPLOYER_URL')), token: publisherToken(env.AGENT_DEPLOYER_SCOPE || 'agent-deployer') };
-const catalog = new RegistryMcpServers(agentRegistryAccess);
+const catalog = new RegistryCompanyTools(agentRegistryAccess);
+// The vault where the IT enters the access of each company tool: the factory only reads which values exist.
+const companyToolAccess = new OpenBaoCompanyToolAccess({
+    url: new URL(required('OPENBAO_URL')),
+    token: required('OPENBAO_TOKEN'),
+    mount: env.OPENBAO_COMPANY_TOOLS_MOUNT || 'company-tools'
+});
 
-const listValidatedMcpServers = new ListValidatedMcpServers(catalog);
+const listCompanyTools = new ListCompanyTools(catalog);
 const storage = new VolumeWorkspaces(definitionsDir);
 const workspaces = new AgentWorkspaces(storage);
 const readiness = new AgentReadiness(workspaces);
@@ -95,12 +102,13 @@ const agentDeployer = new DeployerAgents({
 });
 const parser = new YamlDefinitionParser();
 const listAgents = new ListAgents({ workspaces, readiness, published: publishedAgents, requestedTools, evaluations });
+const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
 
 const server = createHttpServer(
     [
         createAssistantToolsHandler(
             {
-                listValidatedMcpServers,
+                listCompanyTools,
                 submitAgentDefinition: new SubmitAgentDefinition({
                     catalog,
                     parser,
@@ -121,6 +129,7 @@ const server = createHttpServer(
                     owners: publishedAgents,
                     deployer: agentDeployer,
                     catalog,
+                    access: companyToolAccess,
                     // Unset: the company names no group, and every agent is offered to everyone.
                     knownGroups: (env.AGENT_GROUPS ?? '')
                         .split(',')
@@ -151,7 +160,7 @@ const server = createHttpServer(
         ),
         createWorkspaceHandler(new ReadWorkspace(storage)),
         createEvaluationHandler(evaluations),
-        createMcpServersHandler(listValidatedMcpServers),
+        createCompanyToolsHandler({ listCompanyTools, readAgentTools }),
         createToolRequestsHandler(followToolRequests),
         createSettingsHandler({ chatUrl })
     ],

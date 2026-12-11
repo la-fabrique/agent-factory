@@ -90,12 +90,14 @@
         "files": "Fichiers",
         "none": "L'assistant n'a encore écrit aucun fichier.",
         "unavailable": "Le workspace est indisponible :",
-        "choose": "Choisissez un fichier pour le lire."
+        "choose": "Choisissez un fichier pour le lire.",
+        "tools": "Outils",
+        "noTool": "Cet agent n'utilise aucun outil."
     },
     "tools": {
         "title": "Registre d'outils",
-        "lead": "Les outils validés par l'entreprise : ceux que l'assistant peut proposer pour vos agents.",
-        "none": "Aucun outil validé.",
+        "lead": "Les outils que l'IT a préparés pour vos équipes : ceux que vos agents peuvent utiliser. Leurs accès restent à l'IT.",
+        "none": "Aucun outil pour vos équipes.",
         "unavailable": "La liste des outils est indisponible :",
         "name": "Outil",
         "description": "Description"
@@ -145,5 +147,10 @@
         "outOfDate": "Obsolète : la définition ou un exemple a changé depuis la dernière évaluation",
         "passes": "Passe",
         "fails": "Échoue"
+    },
+    "tool": {
+        "agents": "Agents qui l'utilisent",
+        "noAgent": "Aucun agent n'utilise cet outil.",
+        "unavailable": "L'outil est indisponible :"
     }
 }

@@ -15,10 +15,10 @@ a container. Scope: `design/vision.md`.
 
 | Package | Role |
 |---|---|
-| `factory-api` | API for conversations and for reading the factory (agents and their state, validated MCP servers, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run |
+| `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run |
 | `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant`, and its opening message makes it speak first in each new chat conversation |
 | `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent deployer, one container per agent; not built by Compose (`npm run produced-agent:build`) |
-| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) and MCP servers page with the requested tools (description, state); `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
@@ -40,7 +40,8 @@ of its `la-fabrique.github.io/groups` annotation (to everyone without it), and s
 
 | Person | Group | Sees in the chat |
 |---|---|---|
-| `paul` | `agent-creators` | the assistant, the link to the factory, the agents for everyone |
+| `paul` | `agent-creators`, `human-resources` | the assistant, the link to the factory, the agents for everyone or `human-resources` |
+| `julie` | `agent-creators`, `sales` | the assistant, the link to the factory, the agents for everyone; no company tool |
 | `marie`, `jeanne` | `human-resources` | the agents for `human-resources` or everyone |
 | `jean` | `it` | the agents for `it` or everyone |
 
@@ -76,17 +77,39 @@ registry as a person (`paul` by default) or as `agent-publisher`, and the deploy
 | Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; `.ready/<name>` keeps the fingerprint of the declared draft: a new draft puts it back to draft |
 | Published | the agent registry offers a Ready deployment of it, whether the factory published it or not |
 
-The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/mcp-servers`,
+The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
 
+## Company tools
+
+The IT prepares each company tool outside the factory, as a `CompanyTool` of the agent registry (kind added by
+`packages/agent-registry/internal/companytool`, table `fabrique.company_tools`): `spec.title`, `spec.description`,
+`spec.toolset` (one Docker Agent toolset, each value it needs written `${env.NAME}`) and the annotation
+`la-fabrique.github.io/groups` (the teams that may build with it). It enters the values in OpenBao, in the kv v2 mount
+`company-tools`, at `company-tools/<tool>`, one key per variable. `scripts/agent-runtime.sh apply` prepares
+`rh-documents` and `calendrier-equipe` for `human-resources`; a validated MCP server is a company tool whose toolset is
+of type `mcp`.
+
+| Who | Reads |
+|---|---|
+| Paul, in the factory (`GET /api/company-tools`) | the tools of the teams of his token (`groups` claim of the `factory-ui` client): title and description, never the toolset |
+| the assistant (`list_validated_mcp_servers`) | every prepared MCP server, whatever the team: the factory does not know yet which creator it acts for |
+| factory-api, in OpenBao (token `dev-factory-api-vault-token`, `company-tools/subkeys/*`) | the names of the values entered, never a value |
+
+A definition's toolset that carries access (type `mcp`, `api`, `openapi`, `a2a`, or an address, a command, headers,
+an environment) must copy a company tool exactly, except `tools` and `instruction`; otherwise it is refused, as a key
+of its own when a header or environment value names no variable. Publishing checks again that each tool is still
+prepared and that each of its variables has a value in OpenBao. Which agents use a tool is read from the last accepted
+definitions. The scenarios stand in for the IT with `dev-it-vault-token` (writes and deletes, never reads).
+
 ## Requested tools
 
-When no validated MCP server provides what an agent needs, the assistant requests the tool with the MCP tool
-`request_tool {name, title?, description, agent}`. The request is an `MCPServer` of the agent registry without URL
-(`spec.source: {}`), labelled `la-fabrique.github.io/tool-state` (`requested`, `being-built`, `refused`) and annotated
-`la-fabrique.github.io/needed-by` (the agents waiting for it, comma-separated). The catalog of validated servers leaves
-out every labelled server. Before offering a request, the assistant reads the tools already requested with
+When no company tool provides what an agent needs, the assistant requests the tool with the MCP tool
+`request_tool {name, title?, description, agent}`. The request is a `CompanyTool` of the agent registry without a
+toolset, labelled `la-fabrique.github.io/tool-state` (`requested`, `being-built`, `refused`) and annotated
+`la-fabrique.github.io/needed-by` (the agents waiting for it, comma-separated). The catalog of company tools leaves
+out every labelled tool. Before offering a request, the assistant reads the tools already requested with
 `list_requested_tools` (name, description, state, agents waiting): when one serves the need, it adds the agent to it
 with `request_tool` under that name instead of requesting it twice, and the tool's reply names the agents already
 waiting.
@@ -95,10 +118,11 @@ waiting.
 |---|---|---|
 | request | the assistant | the agent waits for the tool; its ready mark is erased and it cannot be declared ready until the tool is validated |
 | `requested` → `being-built` → `refused` → `requested` | anyone, in the factory (`PATCH /api/tool-requests/<name>`) | a refused tool blocks the agents waiting for it |
-| validation | the company, by applying the server with its streamable HTTP URL and without the label | the agents stop waiting; Paul declares them ready again |
+| validation | the IT, by applying the `CompanyTool` with its toolset and its teams, without the label | the agents stop waiting; Paul declares them ready again |
 
-The scenarios remove every labelled server, and every server annotated `la-fabrique.github.io/applied-by-scenario`
-(what "the company validates the MCP server" applies), before each scenario; the e2e reset removes the labelled ones.
+The scenarios remove every labelled tool, every tool annotated `la-fabrique.github.io/applied-by-scenario` (what the
+IT prepares in a scenario) and the values they entered in OpenBao, before each scenario; the e2e reset does the same in
+the registry.
 
 ## Deleting an agent
 
@@ -186,12 +210,17 @@ script before Paul sends it (`rename-conges-rh`, `add-rtt-to-the-need`, `propose
 requests nothing, and `join-donnees-paie`, chosen when the factory already lists `donnees-paie`, adds the agent to
 that request.
 
+The leave agent `conges` reaches the payroll software at `http://payroll.dev.internal/mcp`: `recap-conges` answers
+Paul's description, and `finish-conges-with-leave-balances`, `finish-conges-with-payroll-data`,
+`finish-conges-without-a-tool` and `finish-conges-with-its-own-key` submit its definition through each tool, through
+none, or with a key written in it; `publish-conges` publishes it.
+
 ## Publishing an agent
 
 Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api checks
 the agent, then asks the agent deployer (`AGENT_DEPLOYER_URL`) to run it: `PUT /agents/<name>` with names and
 references only (image `PUBLISHED_AGENT_IMAGE`, workspace reference and digest, AG-UI entry, LLM provider and models,
-MCP servers, groups), never a secret, a path or a runtime detail. It then reads `GET /agents/<name>` until the agent
+company tools, groups), never a secret, a path or a runtime detail. It then reads `GET /agents/<name>` until the agent
 is `ready` at the requested `revision`, or `failed` with its reason: the agent is then offered in the chat.
 
 - Paul chooses who uses the agent among the groups of `AGENT_GROUPS` (comma-separated; the `list_agent_groups`
@@ -210,7 +239,7 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
 - Once the container answers, the deployer declares the Agent (annotations `la-fabrique.github.io/published-by:
   factory` and `la-fabrique.github.io/auth: static`) and its Deployment on the registry's External runtime
   (`AGENT_REGISTRY_RUNTIME`, `external`), with the host `agent-<name>`.
-- The revision is a hash of what the agent runs (image, workspace digest, entry, LLM, MCP servers), not of its groups:
+- The revision is a hash of what the agent runs (image, workspace digest, entry, LLM, company tools), not of its groups:
   publishing again unchanged keeps the running container, its token and its key, and only renews the declaration; if
   the registry refuses it, the agent keeps running as it was. A new revision replaces the container only once its
   image is there and its LLM key declared: until then a failure leaves the running agent untouched. The previous LLM
@@ -244,7 +273,7 @@ Three Compose files, loaded on top of each other, so that nothing simulated or t
 
 The agents the agent deployer runs live beside the platform, in its own Compose project `<project>-runtime`
 (`compose.runtime.yml`, driven by `scripts/agent-runtime.sh`). Start order: runtime (`up`, creates the networks), then
-platform, then `apply` (declares the External runtime, the MCP servers and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
+platform, then `apply` (declares the External runtime, the company tools and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
 networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the agent deployer and the Docker proxy only:
 an agent never reaches the proxy). The platform adds `factory-docker` (factory-api and `factory-docker-proxy` only). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
 

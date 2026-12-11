@@ -8,13 +8,12 @@ Feature: Read the tools of an agent
 
   Rule: The factory shows the tools an agent uses
 
-    @todo @e2e
+    @e2e
     Scenario: Paul reads the tools of the leave agent
       Given the leave agent is ready and uses the tool "Leave balances"
       When Paul opens the agent "conges" in the factory
       Then the factory shows that the agent "conges" uses the tool "Leave balances"
 
-    @todo
     Scenario: An agent that uses no tool
       Given the leave agent is ready and uses no tool
       When Paul opens the agent "conges" in the factory

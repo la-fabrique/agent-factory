@@ -21,6 +21,12 @@ services:
       - AGENT_REGISTRY_SCOPE
       # The company's groups Paul may publish an agent for, comma-separated; unset, every agent is for everyone.
       - AGENT_GROUPS
+      # The vault where the IT enters the access of each company tool, at <OPENBAO_COMPANY_TOOLS_MOUNT>/<tool>
+      # (company-tools by default): the factory's token only reads which values exist, to block an incomplete
+      # publication.
+      - OPENBAO_URL
+      - OPENBAO_TOKEN
+      - OPENBAO_COMPANY_TOOLS_MOUNT
       - PUBLISHED_AGENT_IMAGE
       # The evaluated agents reach the LLM there.
       - LLM_BASE_URL

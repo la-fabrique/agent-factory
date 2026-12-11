@@ -13,12 +13,15 @@ import (
 
 	"github.com/agentregistry-dev/agentregistry/pkg/api/v1alpha1"
 	"github.com/agentregistry-dev/agentregistry/pkg/registry"
+	"github.com/agentregistry-dev/agentregistry/pkg/registry/auth"
+	"github.com/agentregistry-dev/agentregistry/pkg/registry/database"
 	"github.com/agentregistry-dev/agentregistry/pkg/types"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/deka/ai-build/agent-registry/internal/access"
 	"github.com/deka/ai-build/agent-registry/internal/agentauth"
+	"github.com/deka/ai-build/agent-registry/internal/companytool"
 	"github.com/deka/ai-build/agent-registry/internal/external"
 )
 
@@ -53,14 +56,21 @@ func run(ctx context.Context) error {
 	}
 	defer db.Close()
 	rules := access.NewRules(db)
+	authorizers := rules.Authorizers()
 	// The registry is a catalog: the agents run outside it, through the agent deployer.
 	externalRuntime := external.New()
 	return registry.App(ctx, types.AppOptions{
 		DeploymentAdapters: map[string]types.DeploymentAdapter{externalRuntime.Type(): externalRuntime},
 		Prepares:           map[string]types.Prepare{v1alpha1.KindAgent: allOf(agentauth.Check, access.CheckGroups)},
 		AuthnProvider:      access.NewAuthn(ctx, issuer, audience),
-		Authorizers:        rules.Authorizers(),
+		Authorizers:        authorizers,
 		ListFilters:        rules.ListFilters(),
+		// agentregistry migrates its own tables first; the factory's kinds get theirs next.
+		DatabaseFactory: func(ctx context.Context, databaseURL string, base database.Store, _ auth.Authorizer) (database.Store, error) {
+			return base, companytool.Migrate(ctx, databaseURL)
+		},
+		V1Alpha1StoreTables: map[string]string{companytool.Kind: companytool.Table},
+		ExtraResourceRoutes: companytool.Routes(authorizers[companytool.Kind]),
 	})
 }
 

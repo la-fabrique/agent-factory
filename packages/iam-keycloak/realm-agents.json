@@ -62,6 +62,24 @@
           "IT"
         ]
       }
+    },
+    {
+      "name": "payroll-managers",
+      "path": "/payroll-managers",
+      "attributes": {
+        "displayName": [
+          "Payroll managers"
+        ]
+      }
+    },
+    {
+      "name": "sales",
+      "path": "/sales",
+      "attributes": {
+        "displayName": [
+          "Sales"
+        ]
+      }
     }
   ],
   "users": [
@@ -155,7 +173,27 @@
         }
       ],
       "groups": [
-        "/agent-creators"
+        "/agent-creators",
+        "/human-resources"
+      ]
+    },
+    {
+      "username": "julie",
+      "enabled": true,
+      "email": "julie@example.com",
+      "emailVerified": true,
+      "firstName": "Julie",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "julie",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/agent-creators",
+        "/sales"
       ]
     },
     {
@@ -252,7 +290,7 @@
     {
       "clientId": "factory-ui",
       "name": "factory-ui",
-      "description": "Agent factory web app: public client, authorization code with PKCE. The person's token targets the factory API (aud factory-api), which refuses any other. http://factory-ui:8080 is the origin seen by the browser of the e2e container.",
+      "description": "Factory web app: public client, PKCE. The person's token targets the factory API (aud factory-api) and carries their groups, for the tools of their teams. http://factory-ui:8080 is the origin seen by the e2e browser.",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -280,6 +318,18 @@
             "included.custom.audience": "factory-api",
             "access.token.claim": "true",
             "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
           }
         }
       ]

@@ -2,7 +2,7 @@
 # Usage: scripts/agent-runtime.sh up | apply | down
 #   up     starts the runtime of the published agents (compose.runtime.yml), before the platform: it creates the
 #          networks the platform joins.
-#   apply  declares the development MCP servers and the assistant, with the External runtime the agent deployer also
+#   apply  declares the development company tools and the assistant, with the External runtime the agent deployer also
 #          declares the published agents on, to the agent registry, once the platform is up.
 #   down   stops the runtime, after the platform and its published agents: they hold its networks.
 set -euo pipefail
@@ -41,18 +41,26 @@ down)
   ;;
 apply)
   token=$(publisher_token)
-  # The MCP servers the company has validated, as it would declare them. Their hosts resolve to nothing that serves MCP.
-  for server in rh-documents:"Documents RH" calendrier-equipe:"Calendrier d'équipe"; do
+  # The MCP servers the IT has prepared for the HR team, as it would declare them: the toolset is the one the
+  # assistant copies into a definition. Their hosts resolve to nothing that serves MCP.
+  for server in rh-documents:"Documents RH":"Les accords et le règlement RH" calendrier-equipe:"Calendrier d'équipe":"Les absences de l'équipe"; do
+    IFS=: read -r name title description <<<"$server"
     apply <<YAML
 apiVersion: ar.dev/v1alpha1
-kind: MCPServer
+kind: CompanyTool
 metadata:
-  name: ${server%%:*}
+  name: $name
+  annotations:
+    la-fabrique.github.io/groups: human-resources
 spec:
-  title: "${server#*:}"
-  remote:
-    type: streamable-http
-    url: http://${server%%:*}.dev.internal/mcp
+  title: "$title"
+  description: "$description"
+  toolset:
+    type: mcp
+    allow_private_ips: true
+    remote:
+      url: http://$name.dev.internal/mcp
+      transport_type: streamable
 YAML
   done
   # One document per call: the registry applies only the first one of a multi-document body.

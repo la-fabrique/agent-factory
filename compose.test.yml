@@ -39,6 +39,8 @@ services:
       AGENT_REGISTRY_URL: http://agent-registry:8080
       VAULT_URL: http://openbao:8200
       VAULT_TOKEN: dev-chat-vault-token
+      # Stands in for the IT: enters and removes the access of the company tools, without reading it.
+      IT_VAULT_TOKEN: dev-it-vault-token
       # mock: steps select the LLM replies; real (stack:verify:real-llm): steps skip scenarios that force an LLM reply.
       LLM: ${TEST_LLM:-mock}
       FACTORY_API_WITHOUT_CHAT_URL: http://factory-api-without-chat:8080

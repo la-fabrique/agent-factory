@@ -1,5 +1,7 @@
-# Secrets vault of the development stack: holds the token of each published agent, at agent-tokens/<agent>. The agent
-# deployer writes it when it starts the agent; the company's chat reads it to call the agent.
+# Secrets vault of the development stack: holds the token of each published agent, at agent-tokens/<agent>, and the
+# access of each company tool, at company-tools/<tool>. The agent deployer writes the token when it starts the agent;
+# the company's chat reads it to call the agent. The IT enters the access of a tool; the factory only sees which
+# values exist.
 # Docs: https://openbao.org/docs/configuration/ (v2.7.3).
 
 ui = false
@@ -119,6 +121,62 @@ initialize "chat" {
     data = {
       id        = "dev-chat-vault-token"
       policies  = ["chat"]
+      ttl       = "768h"
+      no_parent = true
+    }
+  }
+}
+
+# One entry per company tool, one key per variable of its toolset. Version 2: its subkeys endpoint gives the names of
+# the keys without their values.
+initialize "company-tools" {
+  request "mount-company-tools" {
+    operation = "update"
+    path      = "sys/mounts/company-tools"
+    data = {
+      type    = "kv"
+      options = { version = "2" }
+    }
+  }
+}
+
+# The factory blocks a publication whose tool misses a value: it reads which keys exist, never a value.
+initialize "factory-api" {
+  request "read-company-tool-keys" {
+    operation = "update"
+    path      = "sys/policies/acl/factory-api"
+    data = {
+      policy = "path \"company-tools/subkeys/*\" { capabilities = [\"read\"] }"
+    }
+  }
+  request "factory-api-token" {
+    operation = "update"
+    path      = "auth/token/create"
+    data = {
+      id        = "dev-factory-api-vault-token"
+      policies  = ["factory-api"]
+      ttl       = "768h"
+      no_parent = true
+    }
+  }
+}
+
+# A known token with the IT's access to the company tools, for the test scenarios that stand in for the IT: it enters
+# and removes values without reading them.
+initialize "it" {
+  request "enter-company-tool-access" {
+    operation = "update"
+    path      = "sys/policies/acl/it"
+    data = {
+      policy = "path \"company-tools/data/*\" { capabilities = [\"create\", \"update\"] }\npath \"company-tools/metadata/*\" { capabilities = [\"delete\"] }"
+    }
+  }
+  request "it-token" {
+    operation = "update"
+    path      = "auth/token/create"
+    data = {
+      id        = "dev-it-vault-token"
+      policies  = ["it"]
       ttl       = "768h"
       no_parent = true
     }

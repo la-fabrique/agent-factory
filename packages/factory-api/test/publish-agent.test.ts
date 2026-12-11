@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { CompanyTool } from '../src/modules/catalog/index.ts';
 import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness } from '../src/modules/publication/index.ts';
 import { PublishAgent } from '../src/modules/publication/index.ts';
 import type { Json } from '../src/shared/json.ts';
@@ -14,6 +15,20 @@ const WITH_RH_DOCUMENTS: Json = {
     mcps: { rh: { remote: { url: RH_DOCUMENTS } } },
     models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } }
 };
+const LEAVE_TOOLSET: Json = { type: 'mcp', remote: { url: 'http://payroll/mcp', headers: { Authorization: 'Bearer ${env.PAYROLL_KEY_RO}' } } };
+const WITH_LEAVE_BALANCES: Json = {
+    agents: { root: { model: 'haiku', toolsets: [LEAVE_TOOLSET] } },
+    models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } }
+};
+const tool = (name: string, title: string, toolset: Json): CompanyTool => ({
+    name,
+    title,
+    description: title,
+    toolset: toolset as CompanyTool['toolset'],
+    teams: []
+});
+const DOCUMENTS = tool('rh-documents', 'Documents RH', { type: 'mcp', remote: { url: RH_DOCUMENTS } });
+const LEAVE_BALANCES = tool('leave-balances', 'Leave balances', LEAVE_TOOLSET);
 
 // Plateforme en mémoire : agents prêts et brouillons, leurs définitions, agents du registre et leurs déploiements.
 function platform(
@@ -24,7 +39,8 @@ function platform(
         owners?: Record<string, 'factory' | 'other'>;
         registryDown?: boolean;
         neverAnswers?: boolean;
-        validated?: { name: string; url: string }[];
+        tools?: CompanyTool[];
+        entered?: Record<string, string[]>;
     } = {}
 ) {
     const deployed = new Map<string, AgentDeployment>();
@@ -44,7 +60,8 @@ function platform(
             deployed.set(deployment.name, deployment);
         }
     };
-    const catalog = { list: async () => options.validated ?? [{ name: 'rh-documents', url: RH_DOCUMENTS }] };
+    const catalog = { list: async () => options.tools ?? [DOCUMENTS, LEAVE_BALANCES] };
+    const access = { enteredVariablesOf: async (name: string) => options.entered?.[name] ?? [] };
     return {
         deployed,
         publish: new PublishAgent({
@@ -53,6 +70,7 @@ function platform(
             owners,
             deployer,
             catalog,
+            access,
             knownGroups: ['human-resources', 'it', 'executive-committee']
         })
     };
@@ -148,23 +166,36 @@ describe('donner à l’agent publié l’accès au LLM', () => {
     });
 });
 
-describe('nommer au deployer les serveurs MCP de l’agent publié', () => {
-    it('nomme une seule fois le serveur validé de chaque toolset mcp, retrouvé par son URL', async () => {
+describe('name to the deployer the company tools of the published agent', () => {
+    it('names once the company tool of each toolset, found by its access', async () => {
         const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS });
         assert.equal((await publish.execute('support-rh')).status, 'published');
         assert.deepEqual(deployed.get('support-rh')?.tools, ['rh-documents']);
     });
 
-    it('ne nomme aucun serveur pour un agent sans toolset mcp', async () => {
+    it('names no tool for an agent without any', async () => {
         const { publish, deployed } = platform();
         await publish.execute('support-rh');
         assert.deepEqual(deployed.get('support-rh')?.tools, []);
     });
 
-    it('refuse un agent dont le serveur MCP n’est plus validé, sans rien déployer', async () => {
-        const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS, validated: [] });
+    it('refuses an agent whose tool the IT withdrew, without deploying anything', async () => {
+        const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS, tools: [] });
         const result = await publish.execute('support-rh');
-        assert.ok(result.status === 'refused' && result.reason.includes(`n'est plus validé : ${RH_DOCUMENTS}`));
+        assert.ok(result.status === 'refused' && result.reason.includes('a tool the IT no longer prepares'), JSON.stringify(result));
         assert.equal(deployed.size, 0);
+    });
+
+    it('refuses an agent whose tool still misses a value the IT has to enter, naming the tool', async () => {
+        const { publish, deployed } = platform({ definition: WITH_LEAVE_BALANCES });
+        const result = await publish.execute('support-rh');
+        assert.ok(result.status === 'refused' && result.reason.includes('the access of the tool « Leave balances » is missing'), JSON.stringify(result));
+        assert.equal(deployed.size, 0);
+    });
+
+    it('publishes an agent once the IT entered the access of its tool', async () => {
+        const { publish, deployed } = platform({ definition: WITH_LEAVE_BALANCES, entered: { 'leave-balances': ['PAYROLL_KEY_RO'] } });
+        assert.equal((await publish.execute('support-rh')).status, 'published');
+        assert.deepEqual(deployed.get('support-rh')?.tools, ['leave-balances']);
     });
 });

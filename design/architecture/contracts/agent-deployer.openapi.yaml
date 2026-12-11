@@ -237,7 +237,7 @@ components:
             models: { type: array, minItems: 1, items: { type: string } }
         tools:
           type: array
-          description: Names of the validated MCP servers of the definition, as in the registry
+          description: Names of the company tools of the definition, as in the registry
           items: { type: string }
         settings:
           type: object

@@ -132,16 +132,12 @@ func (c *Client) agentOf(agent deployer.Listing) map[string]any {
 	if len(agent.Groups) > 0 {
 		annotations[groupsAnnotation] = strings.Join(agent.Groups, ",")
 	}
-	servers := make([]map[string]string, 0, len(agent.Tools))
-	for _, tool := range agent.Tools {
-		servers = append(servers, map[string]string{"kind": "MCPServer", "name": tool})
-	}
 	endpoint := map[string]any{"protocol": agent.Endpoint.Protocol, "port": agent.Endpoint.Port, "path": agent.Endpoint.Path}
 	return map[string]any{
 		"apiVersion": "ar.dev/v1alpha1",
 		"kind":       "Agent",
 		"metadata":   map[string]any{"name": agent.Name, "annotations": annotations},
-		"spec":       map[string]any{"source": map[string]any{"endpoints": []any{endpoint}}, "mcpServers": servers},
+		"spec":       map[string]any{"source": map[string]any{"endpoints": []any{endpoint}}},
 	}
 }
 

@@ -9,6 +9,9 @@ const agentRegistryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:121
 const agentDeployerUrl = process.env.AGENT_DEPLOYER_URL ?? 'http://localhost:12123';
 const devLlmProxyUrl = process.env.DEV_LLM_PROXY_URL ?? 'http://localhost:8082';
 
+const TOOL_STATE = 'la-fabrique.github.io/tool-state';
+const BY_SCENARIO = 'la-fabrique.github.io/applied-by-scenario';
+
 const oidcIssuer = process.env.OIDC_ISSUER ?? 'http://keycloak.chat.local:8180/realms/agents';
 
 // The scenarios clean the registry and the deployer up as the company's pipelines would: with the agent-publisher
@@ -219,15 +222,28 @@ export class Stack {
         await this.removeToolRequests();
     }
 
-    // The tools requested by the factory, and only those: the company's validated MCP servers stay.
+    // The tools requested by the factory or prepared by a scenario, and only those: the company's own tools stay.
     private async removeToolRequests(): Promise<void> {
-        const response = await this.request.get(`${agentRegistryUrl}/v0/mcpservers?latestOnly=true`, await asPublisher());
+        const response = await this.request.get(`${agentRegistryUrl}/v0/companytools?latestOnly=true`, await asPublisher());
         expect(response.status(), await response.text()).toBe(200);
-        const { items = [] } = (await response.json()) as { items?: { metadata?: { name?: string; labels?: Record<string, string> } }[] };
+        type Metadata = { name?: string; labels?: Record<string, string>; annotations?: Record<string, string> };
+        const { items = [] } = (await response.json()) as { items?: { metadata?: Metadata }[] };
         for (const { metadata } of items) {
-            if (metadata?.labels?.['la-fabrique.github.io/tool-state'] === undefined || metadata.name === undefined) continue;
-            await this.request.delete(`${agentRegistryUrl}/v0/mcpservers/${metadata.name}/latest`, await asPublisher());
+            const byScenario = metadata?.labels?.[TOOL_STATE] !== undefined || metadata?.annotations?.[BY_SCENARIO] !== undefined;
+            if (byScenario && metadata?.name !== undefined)
+                await this.request.delete(`${agentRegistryUrl}/v0/companytools/${metadata.name}/latest`, await asPublisher());
         }
+    }
+
+    /** As the IT prepares a company tool, outside the factory, for some teams. */
+    async prepareCompanyTool(tool: { name: string; title: string; description: string; toolset: unknown }, teams: string[]): Promise<void> {
+        const { name, ...spec } = tool;
+        const annotations = { 'la-fabrique.github.io/groups': teams.join(','), [BY_SCENARIO]: 'true' };
+        const response = await this.request.post(`${agentRegistryUrl}/v0/apply`, {
+            ...(await asPublisher()),
+            data: { apiVersion: 'ar.dev/v1alpha1', kind: 'CompanyTool', metadata: { name, annotations }, spec }
+        });
+        expect(await response.text()).not.toContain('"status":"failed"');
     }
 
     // The agents the factory published, and only those: the registry's own agents stay.

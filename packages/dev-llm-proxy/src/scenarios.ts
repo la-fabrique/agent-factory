@@ -34,6 +34,15 @@ const remoteMcp = (url: string): string => `      - type: mcp
           transport_type: streamable`;
 
 const RH_DOCUMENTS_YAML = supportRhYaml(remoteMcp('http://rh-documents.dev.internal/mcp'));
+// The leave agent reaches the payroll software: through a tool the IT prepared, with the key the IT enters, or not.
+const PAYROLL = 'http://payroll.dev.internal/mcp';
+const withAuthorization = (url: string, value: string): string => `${remoteMcp(url)}
+          headers:
+            Authorization: ${value}`;
+const LEAVE_BALANCES_YAML = supportRhYaml(withAuthorization(PAYROLL, 'Bearer ${env.PAYROLL_KEY_RO}'));
+const PAYROLL_DATA_YAML = supportRhYaml(withAuthorization(PAYROLL, 'Bearer ${env.PAYROLL_KEY_RW}'));
+const PAYROLL_ALONE_YAML = supportRhYaml(remoteMcp(PAYROLL));
+const OWN_KEY_YAML = supportRhYaml(withAuthorization(PAYROLL, 'Bearer sk-payroll-1234'));
 // Paul asks for a change once the agent is ready: the definition differs from the one he declared ready.
 const REVISED_YAML = RH_DOCUMENTS_YAML.replace("règlement de l'entreprise.", "règlement de l'entreprise, en citant l'article.");
 const GOOGLE_DRIVE_YAML = supportRhYaml(remoteMcp('https://google-drive.example.com/mcp'));
@@ -52,7 +61,7 @@ const declareReady = (name: string): Scenario => {
     return { turns: { 0: replies, 1: replies, 2: replies, 3: replies } };
 };
 
-const submit = (yaml: string): Reply => ({ tool: 'submit_agent_definition', input: { name: 'support-rh', yaml } });
+const submit = (yaml: string, name = 'support-rh'): Reply => ({ tool: 'submit_agent_definition', input: { name, yaml } });
 
 // Once the definition is accepted, the assistant offers examples, one the agent must not answer included, and asks
 // Paul for his team's questions.
@@ -65,9 +74,9 @@ Lesquels gardez-vous ? Et quelles questions votre équipe pose-t-elle souvent, a
 
 // The assistant submits the definition, then concludes whatever the verdict: after Paul's answers (third message),
 // at once for an agent it has already started, or once Paul has agreed with the need (fifth message).
-const finish = (yaml: string, followUp?: string): Scenario => {
+const finish = (yaml: string, followUp?: string, name?: string): Scenario => {
     const conclusion: Reply = { conclusion: 'Voici le résultat de la vérification de la définition.', ...(followUp === undefined ? {} : { followUp }) };
-    const replies: Reply[] = [submit(yaml), conclusion];
+    const replies: Reply[] = [submit(yaml, name), conclusion];
     return { turns: { 0: replies, 1: replies, 2: replies, 4: replies } };
 };
 
@@ -179,6 +188,16 @@ export const SCENARIOS: Record<string, Scenario> = {
         }
     },
     'finish-with-rh-documents': finish(RH_DOCUMENTS_YAML, OFFER_EXAMPLES),
+    'recap-conges': {
+        turns: {
+            0: [QUESTIONS],
+            1: [{ text: "J'ai tout ce qu'il me faut : un agent qui donne aux salariés leur solde de congés. Je termine la définition ?" }]
+        }
+    },
+    'finish-conges-with-leave-balances': finish(LEAVE_BALANCES_YAML, undefined, 'conges'),
+    'finish-conges-with-payroll-data': finish(PAYROLL_DATA_YAML, undefined, 'conges'),
+    'finish-conges-without-a-tool': finish(PAYROLL_ALONE_YAML, undefined, 'conges'),
+    'finish-conges-with-its-own-key': finish(OWN_KEY_YAML, undefined, 'conges'),
     'accept-the-offered-example': { turns: { 5: RECORD_OFFERED_EXAMPLE } },
     'decline-the-offered-example': { turns: { 5: [{ text: "D'accord, je ne garde pas cet exemple." }] } },
     'record-the-rtt-example': { turns: { 0: [addExample(RTT_QUESTION, '10 days'), { conclusion: "Voici ce que dit la factory de l'exemple." }] } },
@@ -210,6 +229,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     'publish-agent-inconnu': publish('agent-inconnu'),
     'publish-builder-assistant': publish('builder-assistant'),
     'publish-conges-paie': publish('conges-paie'),
+    'publish-conges': publish('conges'),
     'publish-support-rh-for-human-resources': publish('support-rh', ['human-resources']),
     'publish-support-rh-for-it': publish('support-rh', ['it']),
     'publish-support-rh-for-human-resources-and-it': publish('support-rh', ['human-resources', 'it']),

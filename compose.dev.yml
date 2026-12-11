@@ -15,6 +15,9 @@ services:
       FACTORY_API_CLIENT_SECRET: factory-api-dev-secret
       # Groups of the development realm; agent-creators is left out: only the assistant is for them.
       AGENT_GROUPS: human-resources,it,executive-committee
+      OPENBAO_URL: http://openbao:8200
+      # Created by packages/vault-openbao/openbao.hcl, with the factory-api policy.
+      OPENBAO_TOKEN: dev-factory-api-vault-token
       # Built locally by npm run produced-agent:build, never pushed to a registry.
       PUBLISHED_AGENT_IMAGE: ai-build-produced-agent:dev
       LLM_BASE_URL: http://dev-llm-proxy:8080
@@ -31,6 +34,8 @@ services:
       agent-deployer:
         condition: service_healthy
       keycloak:
+        condition: service_healthy
+      openbao:
         condition: service_healthy
 
   builder-assistant:
