@@ -10,10 +10,12 @@ import (
 	"fmt"
 )
 
-// Vault keeps the token each agent requires from its callers; the chat reads it there.
+// Vault keeps the token each agent requires from its callers, which the chat reads there, and the access the IT
+// entered for each company tool.
 type Vault interface {
 	WriteAgentToken(ctx context.Context, agent, token string) error
 	DeleteAgentToken(ctx context.Context, agent string) error
+	CompanyToolAccess(ctx context.Context, tool string) (map[string]string, error)
 }
 
 // LLMKeys tells the LLM which keys to accept, and for which models.

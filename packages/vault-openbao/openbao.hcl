@@ -1,7 +1,7 @@
 # Secrets vault of the development stack: holds the token of each published agent, at agent-tokens/<agent>, and the
 # access of each company tool, at company-tools/<tool>. The agent deployer writes the token when it starts the agent;
 # the company's chat reads it to call the agent. The IT enters the access of a tool; the factory only sees which
-# values exist.
+# values exist; the agent deployer reads them to start the agents that use the tool.
 # Docs: https://openbao.org/docs/configuration/ (v2.7.3).
 
 ui = false
@@ -35,13 +35,14 @@ initialize "agent-tokens" {
   }
 }
 
-# The agent deployer's own credential: it writes and deletes the tokens, never reads another secret.
+# The agent deployer's own credential: it writes and deletes the tokens, and reads the access of the company tools to
+# give each agent the access of its own tools.
 initialize "agent-deployer" {
   request "manage-agent-tokens" {
     operation = "update"
     path      = "sys/policies/acl/agent-deployer"
     data = {
-      policy = "path \"agent-tokens/*\" { capabilities = [\"create\", \"update\", \"read\", \"delete\"] }"
+      policy = "path \"agent-tokens/*\" { capabilities = [\"create\", \"update\", \"read\", \"delete\"] }\npath \"company-tools/data/*\" { capabilities = [\"read\"] }"
     }
   }
   request "agent-deployer-token" {

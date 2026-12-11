@@ -84,3 +84,37 @@ func TestRevokingAnUnknownKeySucceeds(t *testing.T) {
 		t.Errorf("Revoke: %v, want nil", err)
 	}
 }
+
+func TestReadsTheLatestAccessOfACompanyTool(t *testing.T) {
+	server, calls := recordingServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"data":{"PAYROLL_KEY_RO":"k1"},"metadata":{"version":2}}}`))
+	})
+	vault, _ := NewVault(server.URL, "deployer-credential")
+
+	access, err := vault.CompanyToolAccess(context.Background(), "leave-balances")
+	if err != nil || access["PAYROLL_KEY_RO"] != "k1" || len(access) != 1 {
+		t.Fatalf("CompanyToolAccess = %v, %v; want PAYROLL_KEY_RO=k1", access, err)
+	}
+	if got := (*calls)[0]; got.method != http.MethodGet || got.path != "/v1/company-tools/data/leave-balances" || got.vaultToken != "deployer-credential" {
+		t.Errorf("call = %+v", got)
+	}
+}
+
+func TestACompanyToolThatNeedsNoAccessHasNone(t *testing.T) {
+	server, _ := recordingServer(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
+	vault, _ := NewVault(server.URL, "deployer-credential")
+
+	access, err := vault.CompanyToolAccess(context.Background(), "rh-documents")
+	if err != nil || len(access) != 0 {
+		t.Errorf("CompanyToolAccess = %v, %v; want no access", access, err)
+	}
+}
+
+func TestReportsAVaultThatRefusesToGiveTheAccess(t *testing.T) {
+	server, _ := recordingServer(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	vault, _ := NewVault(server.URL, "wrong")
+
+	if _, err := vault.CompanyToolAccess(context.Background(), "leave-balances"); err == nil {
+		t.Error("CompanyToolAccess succeeded, want the refusal")
+	}
+}

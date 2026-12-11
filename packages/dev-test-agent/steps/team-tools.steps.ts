@@ -26,14 +26,17 @@ const TOOLS: Record<string, CompanyTool & { variable: string }> = {
 };
 // The assistant's scripted definition for each tool, in the LLM mock.
 const FINISH_WITH: Record<string, string> = { 'Leave balances': 'finish-conges-with-leave-balances', 'Payroll data': 'finish-conges-with-payroll-data' };
-const LEAVE_AGENT = 'conges';
+export const LEAVE_AGENT = 'conges';
 
-const toolOf = (title: string) => {
+export const toolOf = (title: string) => {
     const tool = TOOLS[title];
     if (tool === undefined) throw new Error(`no tool "${title}" in the scenarios`);
     return tool;
 };
 const personOf = (name: string): string => name.toLowerCase();
+
+/** The value the IT enters for the tool's key; a replaced key is the next version. */
+export const keyOf = (title: string, version = 1): string => `${toolOf(title).name}-key${version === 1 ? '' : `-${version}`}`;
 
 const leaveAgentYaml = (toolsets: Record<string, unknown>[]): string =>
     JSON.stringify({
@@ -50,7 +53,7 @@ Given(
         ] as const) {
             const tool = toolOf(title);
             await prepareCompanyTool(tool, [team]);
-            await enterAccess(tool.name, { [tool.variable]: `${tool.name}-key` });
+            await enterAccess(tool.name, { [tool.variable]: keyOf(title) });
         }
     }
 );
@@ -59,10 +62,15 @@ Given('{word} is in the {quoted} team', async (person: string, team: string) => 
     assert.ok((await teamsOf(personOf(person))).includes(team), `${person}'s teams: ${await teamsOf(personOf(person))}`);
 });
 
-Given('the leave agent is ready and uses the tool {quoted}', async function (this: ScenarioWorld, title: string) {
-    await submitAgentDefinition(LEAVE_AGENT, leaveAgentYaml([toolOf(title).toolset]));
+// Its shell is what the published agent shows its environment with.
+export async function prepareLeaveAgent(world: ScenarioWorld, title: string): Promise<void> {
+    await submitAgentDefinition(LEAVE_AGENT, leaveAgentYaml([{ type: 'shell' }, toolOf(title).toolset]));
     await declareAgentReady(LEAVE_AGENT);
-    this.readyAgent = LEAVE_AGENT;
+    world.readyAgent = LEAVE_AGENT;
+}
+
+Given('the leave agent is ready and uses the tool {quoted}', async function (this: ScenarioWorld, title: string) {
+    await prepareLeaveAgent(this, title);
 });
 
 Given('the leave agent is ready and uses no tool', async function (this: ScenarioWorld) {
@@ -119,7 +127,7 @@ Then('Paul reads what the tool {quoted} does', function (this: ScenarioWorld, ti
 
 Then('nothing the factory shows holds the access of the tool {quoted}', function (this: ScenarioWorld, title: string) {
     const raw = this.companyTools?.raw ?? '';
-    for (const secret of [toolOf(title).variable, `${toolOf(title).name}-key`, PAYROLL, 'Authorization']) {
+    for (const secret of [toolOf(title).variable, keyOf(title), PAYROLL, 'Authorization']) {
         assert.ok(!raw.includes(secret), `the factory shows "${secret}": ${raw}`);
     }
 });

@@ -9,7 +9,6 @@ Feature: Replace the access of a tool
 
   Rule: A new access reaches the agent at its next publication at the latest
 
-    @todo
     Scenario: The IT replaces the key of the leave balances tool
       Given the leave agent is published and uses the tool "Leave balances"
       And the IT replaces the key of the tool "Leave balances"

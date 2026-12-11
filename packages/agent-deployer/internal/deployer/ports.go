@@ -23,13 +23,17 @@ type Workload struct {
 	// The agent's workspace, by reference.
 	Workspace string
 	Env       map[string]string
-	Port      int
-	Path      string
+	// Digest of the company tools' access in Env.
+	Access string
+	Port   int
+	Path   string
 }
 
-// Instance is the running agent: the revision it serves and the address it answers at.
+// Instance is the running agent: the revision it serves, the digest of the tools' access it started with and the
+// address it answers at.
 type Instance struct {
 	Revision string
+	Access   string
 	Endpoint string
 }
 

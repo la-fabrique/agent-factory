@@ -25,6 +25,23 @@ services:
     environment:
       PUBLISHED_AGENT_IMAGE: alpine:3.22
 
+  # The payroll software the company tools "Leave balances" and "Payroll data" reach: the published agents call it on
+  # the agents network, and the scenarios read there which key each call carried.
+  dev-payroll-mcp:
+    build: packages/dev-payroll-mcp
+    image: ai-build-dev-payroll-mcp:dev
+    networks:
+      agents:
+        aliases:
+          - payroll.dev.internal
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:80/health"]
+      interval: 2s
+      retries: 15
+
   # The test profile keeps the runners out of `up`: started only by `compose run`, otherwise every start would
   # play a full run.
   test-agent:
@@ -50,6 +67,8 @@ services:
       # Where the scenarios read what the deployer runs, and withdraw the published agents between scenarios.
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
       LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
+      # Where the scenarios read which key each call to the payroll software carried.
+      PAYROLL_URL: http://payroll.dev.internal
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
       DEFINITIONS_DIR: /definitions
@@ -69,6 +88,8 @@ services:
       factory-api-without-deployer:
         condition: service_healthy
       factory-api-with-unstartable-agent:
+        condition: service_healthy
+      dev-payroll-mcp:
         condition: service_healthy
 
   factory-ui-e2e:

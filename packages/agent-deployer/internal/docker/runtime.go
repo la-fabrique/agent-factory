@@ -20,6 +20,7 @@ const (
 	agentLabel     = "ai-build.published-agent"
 	projectLabel   = "ai-build.project"
 	revisionLabel  = "ai-build.revision"
+	accessLabel    = "ai-build.tools-access"
 	endpointLabel  = "ai-build.endpoint"
 	pollInterval   = 500 * time.Millisecond
 	removalTimeout = 30 * time.Second
@@ -128,7 +129,7 @@ func (r *Runtime) specOf(w deployer.Workload) map[string]any {
 		"Env":          envList(w.Env),
 		"ExposedPorts": map[string]struct{}{port: {}},
 		"Labels": map[string]string{
-			agentLabel: w.Name, projectLabel: r.config.Project, revisionLabel: w.Revision,
+			agentLabel: w.Name, projectLabel: r.config.Project, revisionLabel: w.Revision, accessLabel: w.Access,
 			endpointLabel: fmt.Sprintf("http://%s:%d%s", r.Host(w.Name), w.Port, w.Path),
 		},
 		"HostConfig": map[string]any{
@@ -179,7 +180,7 @@ func (r *Runtime) waitHealthy(ctx context.Context, name string) error {
 }
 
 func instanceOf(labels map[string]string) deployer.Instance {
-	return deployer.Instance{Revision: labels[revisionLabel], Endpoint: labels[endpointLabel]}
+	return deployer.Instance{Revision: labels[revisionLabel], Access: labels[accessLabel], Endpoint: labels[endpointLabel]}
 }
 
 func envList(env map[string]string) []string {
