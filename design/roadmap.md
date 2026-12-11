@@ -274,7 +274,9 @@ Epics:
 
 ## Journeys
 
-### J1. Paul creates and publishes his agent, which Marie uses in the chat
+### J1. Paul creates and publishes his agent, which Marie uses in the chat (on hold)
+
+On hold: not built, and its epic not written, until decided otherwise.
 
 Demo: in the chat, Paul describes the HR support agent to the assistant, declares it ready and has it
 published; Marie finds it in the chat, writes to it and gets a reply.
