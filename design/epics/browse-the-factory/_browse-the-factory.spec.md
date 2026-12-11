@@ -1,6 +1,6 @@
 ---
 name: Browse the factory
-status: in progress
+status: done
 milestone: F3
 priority: 3
 adr: [3, 5, 10]
