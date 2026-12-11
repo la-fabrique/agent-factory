@@ -71,6 +71,7 @@ None for now.
 - **R4.** The agent deployer reaches the Docker API's container and image endpoints through `docker-proxy` ([ADR 19](decisions/0019-published-agents-run-through-an-agent-deployer.md)): a deployer flaw can create a container that mounts the host, pull any image or remove images.
 - **R6.** The factory builds images and creates containers through its own Docker proxy ([ADR 16](decisions/0016-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)): a factory flaw can start any container on the host.
 - **R7.** An evaluated agent can read the fixed evaluation key and use it beyond its own models ([ADR 17](decisions/0017-one-fixed-llm-key-for-evaluations.md)).
+- **R8.** A published agent holds the secrets of its tools ([exploration](explorations/tools-prepared-by-the-it.md)): a program it starts, such as `shell`, reads every value given at start, so a chat user can make the agent show them. It only gets the values of its own tools, and nothing but an egress proxy that adds them outside the agent would keep them out.
 
 ## Open points
 

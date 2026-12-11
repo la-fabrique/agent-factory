@@ -127,16 +127,19 @@ Consequences:
   Not tested: the same in OpenBao's web interface, which the stack turns off today (`ui = false`), and the IT's
   sign-in through Keycloak (the documentation gives OIDC sign-in from the interface:
   <https://openbao.org/docs/auth/jwt/>).
+- The IT may read a value back in OpenBao: writing without reading is possible, not required.
+- A published agent holds the secrets of its tools, for now: accepted risk R8 of the
+  [architecture README](../README.md#accepted-risks). The demo of D2 no longer promises that a chat user cannot get
+  a secret. An egress proxy that adds the secret outside the agent is a later milestone; it changes where the value
+  is added, not the model above.
 
 ## Left to decide, one at a time
 
-1. Whether the platform accepts that an agent holds the secrets of its tools: an agent that has Shell reads every
-   value given at start, and only an egress proxy would keep them out.
-2. Rewrite with `write-spec`, on the leave example:
+1. Rewrite with `write-spec`, on the leave example:
    - F9 "Use the tools of the team", replacing "Use the company settings";
    - B5 "Offer the tools of the team", replacing "Choose the agent settings";
    - D2 "Give their access to the tools of a published agent", replacing "Give the settings to a published agent";
    - the tool request sent to the channel (epic "Request a missing tool").
-3. Whether a published agent's audience must fit its tools' teams (Paul's HR agent opened to everyone, with an
+2. Whether a published agent's audience must fit its tools' teams (Paul's HR agent opened to everyone, with an
    HR-only tool).
-4. The C4 drifts above, then the ADRs and the model (OpenBao, the channel, where a tool lives, IT role).
+3. The C4 drifts above, then the ADRs and the model (OpenBao, the channel, where a tool lives, IT role).
