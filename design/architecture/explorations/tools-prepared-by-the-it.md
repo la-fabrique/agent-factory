@@ -105,11 +105,18 @@ Consequences:
   [Docker Agent capabilities for autonomous agents](docker-agent-capabilities.md).
 - A tool request is sent to an abstract channel; in development a mailbox receives it, so the IT is told a request
   is waiting. The request itself is still followed in the factory (epic "Follow the tool requests").
+- A tool is a new kind of resource of the agent registry, `Tool`, next to `Agent`: business name, description,
+  teams, the Docker Agent toolset it gives, its state when it is still a request. The registry already keeps the
+  tool requests (an `MCPServer` with the `tool-state` label) and lets our package add a kind (`RegisterKind`; its
+  integration test applies one through `POST /v0/apply`). Inès declares a tool by applying a file to the registry,
+  and enters its values in OpenBao under the tool's name: no identifier of another sort. Not verified: the database
+  table of a new kind, and our access filters on it.
 
 ## Left to decide, one at a time
 
-1. Where the definition of a tool lives (business name, description, teams, the Docker Agent toolset it gives, the
-   names of its variables): an `MCPServer` of the agent registry only describes a remote MCP server.
+1. How an agent is linked to its tools: read from the toolsets of its definition, or listed in a file of its
+   workspace. Two tools of the same software have the same address and differ only by their variables, so the
+   address alone, which links an agent to an MCP server today, no longer tells them apart.
 2. How the factory sees that a tool's values are present in OpenBao without reading them, and whether OpenBao lets
    the IT write a secret without reading it back (policy, not verified).
 3. Whether the platform accepts that an agent holds the secrets of its tools: an agent that has Shell reads every
