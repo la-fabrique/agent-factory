@@ -1,6 +1,6 @@
 import { factoryTokenOf } from './oidc.ts';
 
-export type ValidatedMcpServer = { name: string; title?: string; description?: string; url: string };
+export type ValidatedMcpServer = { name: string; title?: string; description?: string; toolset: Record<string, unknown> };
 
 /** What the factory shows of a company tool: never its toolset, which holds its access. */
 export type CompanyToolSummary = { name: string; title: string; description: string };

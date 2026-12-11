@@ -73,11 +73,10 @@ describe('the company tools of a team', () => {
         assert.deepEqual(await catalog.ofTeams(['sales']), []);
     });
 
-    it('gives the assistant the prepared MCP servers with their URL, never their access', async () => {
-        assert.deepEqual(await catalog.validatedMcpServers(), [
-            { name: 'leave-balances', title: 'Leave balances', description: 'Reads the leave balances', url: 'http://payroll.internal/mcp' },
-            { name: 'payroll-data', title: 'Payroll data', description: 'Reads the leave balances', url: 'http://payroll.internal/mcp' },
-            { name: 'rh-documents', title: 'Documents RH', description: 'Reads the leave balances', url: 'http://rh/mcp' }
-        ]);
+    it('gives the assistant every prepared tool with the toolset it copies, which names its keys only', async () => {
+        assert.deepEqual(
+            await catalog.preparedTools(),
+            tools.map(({ name, title, description, toolset }) => ({ name, title, description, toolset }))
+        );
     });
 });

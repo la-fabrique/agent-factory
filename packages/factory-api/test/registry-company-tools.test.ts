@@ -85,10 +85,10 @@ describe('company tools read in the agent registry', () => {
 
     it('fails when the registry does not answer the list', async () => {
         status = 503;
-        await assert.rejects(new RegistryCompanyTools(access(apiUrl)).list(), /registre d'agents indisponible \(HTTP 503\)/);
+        await assert.rejects(new RegistryCompanyTools(access(apiUrl)).list(), /agent registry unavailable \(HTTP 503\)/);
     });
 
     it('fails when the registry cannot be reached', async () => {
-        await assert.rejects(new RegistryCompanyTools(access(new URL('http://127.0.0.1:1'))).list(), /registre d'agents injoignable/);
+        await assert.rejects(new RegistryCompanyTools(access(new URL('http://127.0.0.1:1'))).list(), /agent registry unreachable/);
     });
 });

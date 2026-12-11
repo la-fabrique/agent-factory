@@ -31,10 +31,10 @@ export class RegistryCompanyTools implements CompanyToolCatalog {
 
     private async page(path: string): Promise<{ items: Json[]; nextCursor?: string }> {
         const response = await callAgentRegistry(this.registry, path);
-        if (response === undefined) throw new Error("registre d'agents injoignable");
-        if (!response.ok) throw new Error(`registre d'agents indisponible (HTTP ${response.status})`);
+        if (response === undefined) throw new Error('agent registry unreachable');
+        if (!response.ok) throw new Error(`agent registry unavailable (HTTP ${response.status})`);
         const body = (await response.json()) as Json;
-        if (!isJsonObject(body) || !Array.isArray(body.items)) throw new Error("registre d'agents : réponse illisible (liste items attendue)");
+        if (!isJsonObject(body) || !Array.isArray(body.items)) throw new Error('agent registry: unreadable response (items list expected)');
         const nextCursor = typeof body.nextCursor === 'string' && body.nextCursor !== '' ? body.nextCursor : undefined;
         return { items: body.items, nextCursor };
     }

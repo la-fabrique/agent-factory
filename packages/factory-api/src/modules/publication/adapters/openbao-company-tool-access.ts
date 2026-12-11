@@ -14,9 +14,9 @@ export class OpenBaoCompanyToolAccess implements CompanyToolAccess {
     async enteredVariablesOf(tool: string): Promise<string[]> {
         const url = new URL(`v1/${this.vault.mount}/subkeys/${encodeURIComponent(tool)}?depth=1`, this.vault.url);
         const response = await fetch(url, { headers: { 'X-Vault-Token': this.vault.token } }).catch(() => undefined);
-        if (response === undefined) throw new Error('coffre-fort injoignable');
+        if (response === undefined) throw new Error('vault unreachable');
         if (response.status === 404) return [];
-        if (!response.ok) throw new Error(`coffre-fort indisponible (HTTP ${response.status})`);
+        if (!response.ok) throw new Error(`vault unavailable (HTTP ${response.status})`);
         const body = (await response.json()) as { data?: { subkeys?: Record<string, unknown> } };
         return Object.keys(body.data?.subkeys ?? {});
     }

@@ -1,4 +1,4 @@
-import { asValidatedMcpServer, type CompanyTool, isOfferedTo, type ValidatedMcpServer } from '../domain/company-tool.ts';
+import { asPreparedTool, type CompanyTool, isOfferedTo, type PreparedTool } from '../domain/company-tool.ts';
 import type { CompanyToolCatalog } from './ports.ts';
 
 export class ListCompanyTools {
@@ -18,8 +18,8 @@ export class ListCompanyTools {
         return (await this.catalog.list()).filter(tool => isOfferedTo(tool, teams));
     }
 
-    /** The prepared tools that are MCP servers, as the assistant writes them in a definition. */
-    async validatedMcpServers(): Promise<ValidatedMcpServer[]> {
-        return (await this.catalog.list()).flatMap(tool => asValidatedMcpServer(tool) ?? []);
+    /** Every prepared tool, with the toolset the assistant copies into a definition. */
+    async preparedTools(): Promise<PreparedTool[]> {
+        return (await this.catalog.list()).map(asPreparedTool);
     }
 }
