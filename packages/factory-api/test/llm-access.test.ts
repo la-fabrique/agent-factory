@@ -8,7 +8,7 @@ describe('modèles et fournisseurs d’une définition', () => {
             agents: { root: { model: 'haiku' }, helper: { model: 'anthropic/claude-sonnet-5-5' } },
             models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } }
         };
-        assert.deepEqual(llmAccessOf(definition), { ok: true, access: { providers: ['anthropic'], models: ['claude-haiku-5-5', 'claude-sonnet-5-5'] } });
+        assert.deepEqual(llmAccessOf(definition), { ok: true, access: { provider: 'anthropic', models: ['claude-haiku-5-5', 'claude-sonnet-5-5'] } });
     });
 
     it('refuse un modèle ni décrit, ni de la forme fournisseur/modèle', () => {

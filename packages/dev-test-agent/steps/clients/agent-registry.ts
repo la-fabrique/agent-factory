@@ -1,6 +1,6 @@
 // The test runner stands in for the company's chat: it reads the agents it offers to a person from the agent registry,
 // with that person's token, the token of each agent from the vault, and talks to the agent over AG-UI at the address
-// its deployment gives. What a scenario cleans up or declares, it does as the company's publisher.
+// its deployment gives. What a scenario reads or declares as the company, it does as the company's publisher.
 import { publisherToken, registryTokenOf } from './oidc.ts';
 
 const registryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
@@ -61,26 +61,16 @@ export async function listOfferedAgents(person: string = SOMEONE): Promise<strin
     });
 }
 
-// A deleted deployment answers 404 at once but keeps its name until the registry purges it: republishing earlier is refused.
-async function untilDeploymentPurged(name: string): Promise<void> {
-    for (let attempt = 0; attempt < 120; attempt++) {
-        const remaining = await readAll('/v0/deployments?includeTerminating=true');
-        if (!remaining.some(deployment => deployment.metadata?.name === name)) return;
-        await new Promise(resolve => setTimeout(resolve, 500));
-    }
-    throw new Error(`agent registry: deployment ${name} is still there`);
-}
-
-/** Withdraws every agent the factory published, and only those: the registry's own agents stay. */
-export async function withdrawPublishedAgents(): Promise<void> {
-    const published = (await readAll('/v0/agents')).flatMap(agent =>
+/** Every agent the factory published, and only those: the registry's own agents stay. */
+export async function listFactoryPublishedAgents(): Promise<string[]> {
+    return (await readAll('/v0/agents')).flatMap(agent =>
         agent.metadata?.annotations?.[PUBLISHED_BY] === 'factory' && agent.metadata.name !== undefined ? [agent.metadata.name] : []
     );
-    for (const name of published) {
-        await registry('DELETE', `/v0/deployments/${name}`);
-        await untilDeploymentPurged(name);
-        await registry('DELETE', `/v0/agents/${name}/latest`);
-    }
+}
+
+/** The runtimes the registry knows, by type: an External one runs nothing, it only gives the chat an address. */
+export async function listRegistryRuntimeTypes(): Promise<string[]> {
+    return (await readAll('/v0/runtimes')).map(runtime => (runtime as { spec?: { type?: string } }).spec?.type ?? '');
 }
 
 // Marks what the scenarios declared in the registry, so that the next scenario finds only the dev seeds again.
@@ -113,7 +103,8 @@ export async function removeScenarioMcpServers(): Promise<void> {
     for (const name of servers) await registry('DELETE', `/v0/mcpservers/${name}/latest`);
 }
 
-async function tokenOf(agent: string): Promise<string> {
+/** The token the chat calls the agent with, as it reads it in the vault. */
+export async function tokenOf(agent: string): Promise<string> {
     const response = await fetch(`${vaultUrl}/v1/agent-tokens/${encodeURIComponent(agent)}`, { headers: { 'x-vault-token': vaultToken } });
     if (response.status !== 200) throw new Error(`vault: token of ${agent}: HTTP ${response.status}`);
     return ((await response.json()) as { data: { token: string } }).data.token;

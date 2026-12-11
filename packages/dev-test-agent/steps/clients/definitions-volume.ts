@@ -17,3 +17,10 @@ export async function readDefinitions(): Promise<string[]> {
     const files = await readdir(definitionsDir, { recursive: true });
     return Promise.all(files.filter(file => file.endsWith('.yaml')).map(file => readFile(join(definitionsDir, file), 'utf8')));
 }
+
+/** Every file the factory keeps in its volume, whatever it holds: workspaces, ready marks, evaluations. */
+export async function readAllFactoryFiles(): Promise<string[]> {
+    if (definitionsDir === undefined) throw new Error('DEFINITIONS_DIR missing: the definitions volume must be mounted to read the factory files');
+    const entries = await readdir(definitionsDir, { recursive: true, withFileTypes: true });
+    return Promise.all(entries.filter(entry => entry.isFile()).map(entry => readFile(join(entry.parentPath, entry.name), 'utf8')));
+}

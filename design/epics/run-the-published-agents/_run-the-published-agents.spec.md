@@ -30,7 +30,4 @@ another one, for micro-VMs or Kubernetes, without changing the factory.
 - Publishing an agent again unchanged keeps it as it runs
 - An agent that does not start is not published
 - The factory never holds the agent's credentials
-
-## Open questions
-
-- The deployer is down when Paul deletes a published agent: is the deletion refused, or done later?
+- A deletion the deployer does not confirm leaves the agent as it was

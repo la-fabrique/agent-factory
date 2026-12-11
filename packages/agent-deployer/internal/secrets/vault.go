@@ -1,4 +1,4 @@
-// Package secrets holds the clients of the company's systems that keep a deployed agent's secrets: the vault where
+// Package secrets holds the clients of the company's systems that keep a running agent's secrets: the vault where
 // whoever calls the agent reads its token, and the LLM key registry that tells the LLM which keys to accept.
 package secrets
 

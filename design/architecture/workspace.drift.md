@@ -1,8 +1,20 @@
-# C4 drift — Factory UI, Factory API
+# Écarts C4 — Agent Deployer, publication, registre
 
-Scope: Factory UI, Factory API and its components (Factory REST API, Assistant MCP tools, Validated MCP servers access, Tool requests, Definition check, Docker Agent CLI, Publication, Agent states, Agent workspaces).
+Date : 2026-12-11. Périmètre : agentDeployer, deployerApi, agentPublication, registryApi.
 
-## To do
-- Docker Agent CLI → LLM (API Anthropic/OpenAI)
-- Assistant MCP tools → Docker Agent CLI
-- Docker Agent CLI → Docker proxy (API Docker)
+## Non modélisé
+- registryApi → dockerProxy (API Docker)
+- registryApi → vault (KV API)
+- registryApi → llmKeyRegistry (management API)
+
+## Diffère
+- agentPublication → registryApi : le code déclare et supprime Agent et Deployment, le modèle ne fait que lire
+
+## À faire
+- Docker deployer : pas de code
+- deployerApi → dockerProxy (API Docker)
+- deployerApi → registryApi (agentregistry API)
+- deployerApi → vault (KV API)
+- deployerApi → llmKeyRegistry (management API)
+- deployerApi → keycloak (OIDC)
+- agentPublication → deployerApi (deployer contract)

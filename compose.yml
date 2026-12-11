@@ -5,23 +5,24 @@ services:
     build: packages/factory-api
     image: ai-build-factory-api:dev
     environment:
-      # Publication: the agent registry deploys each published agent on its runtime, from the produced-agent image
-      # at a pinned tag, with the agent's own directory of the definitions volume; it gives the agent its token and
-      # its own LLM key, and the agent reaches the LLM at LLM_BASE_URL.
+      # Publication: the agent deployer runs each published agent from the produced-agent image at a pinned tag,
+      # with the agent's own workspace; the factory reads the published agents in the agent registry.
+      - AGENT_DEPLOYER_URL
       - AGENT_REGISTRY_URL
-      # The factory calls the registry as its publisher: a token of its own Keycloak client, for the agent-registry
-      # scope (AGENT_REGISTRY_SCOPE, agent-registry by default). Its /api routes take only a token of a person signed
-      # in to the same realm, for the factory-api audience (FACTORY_API_AUDIENCE, factory-api by default).
+      # The factory calls the deployer and the registry as their publisher: a token of its own Keycloak client, for
+      # the agent-deployer and agent-registry scopes (AGENT_DEPLOYER_SCOPE, AGENT_REGISTRY_SCOPE). Its /api routes
+      # take only a token of a person signed in to the same realm, for the factory-api audience (FACTORY_API_AUDIENCE,
+      # factory-api by default).
       - KEYCLOAK_ISSUER
       - FACTORY_API_AUDIENCE
       - FACTORY_API_CLIENT_ID
       - FACTORY_API_CLIENT_SECRET
+      - AGENT_DEPLOYER_SCOPE
       - AGENT_REGISTRY_SCOPE
       # The company's groups Paul may publish an agent for, comma-separated; unset, every agent is for everyone.
       - AGENT_GROUPS
-      - AGENT_REGISTRY_RUNTIME
       - PUBLISHED_AGENT_IMAGE
-      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
+      # The evaluated agents reach the LLM there.
       - LLM_BASE_URL
       # Base address of the company's chat, where the factory leads: a published agent opens at <CHAT_URL>/?agent=<name>.
       - CHAT_URL
@@ -35,6 +36,8 @@ services:
       - EVALUATION_JUDGE_MODEL
       - EVALUATION_LLM_KEY
       - EVALUATION_NETWORK=${COMPOSE_PROJECT_NAME}-runtime_agents
+      # Each evaluated agent mounts only its own folder of this volume.
+      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
     volumes:
       - definitions:/definitions
     networks: [default, factory-docker]
@@ -66,8 +69,7 @@ services:
     security_opt: [no-new-privileges:true]
     networks: [factory-docker]
 
-  # Lists the company's agents and deploys the published ones on the runtime (compose.runtime.yml), whose Docker proxy
-  # it alone reaches, on the control network.
+  # The company's catalog of agents, where the chat finds them: it runs none of them.
   agent-registry:
     build: packages/agent-registry
     image: ai-build-agent-registry:dev
@@ -78,17 +80,50 @@ services:
       # Every call carries a Keycloak token of this realm for the agent-registry audience: a person sees only the
       # agents meant for their groups; only the agent-publisher role changes the registry.
       - AGENT_REGISTRY_OIDC_ISSUER
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "/agent-registry", "healthcheck", "localhost:8080"]
+      start_period: 30s
+      start_interval: 2s
+      interval: 60s
+      timeout: 2s
+      retries: 3
+
+  # Runs the published agents on the runtime (compose.runtime.yml), whose Docker proxy it alone reaches, on the control
+  # network. It draws each agent's token, written in the vault for the chat, and its own LLM key, declared by its hash
+  # in the LLM key registry; it then declares the agent in the agent registry (AGENT_REGISTRY_RUNTIME, an External
+  # runtime) with its own Keycloak client. Only a token with the agent-publisher role, for the agent-deployer audience,
+  # may call it.
+  agent-deployer:
+    build: packages/agent-deployer
+    image: ai-build-agent-deployer:dev
+    environment:
+      - KEYCLOAK_ISSUER
+      - DEPLOYER_CLIENT_ID
+      - DEPLOYER_CLIENT_SECRET
+      - AGENT_REGISTRY_URL
+      - AGENT_REGISTRY_RUNTIME
       - OPENBAO_URL
       - OPENBAO_TOKEN
       - LLM_KEY_REGISTRY_URL
+      # The agents reach the LLM there, in the native variables of their provider.
+      - LLM_BASE_URL
+      - DOCKER_API_URL=http://agent-docker-proxy:2375
+      - AGENTS_NETWORK=${COMPOSE_PROJECT_NAME}-runtime_agents
+      # Labels the agents' containers: scripts/remove-published-agents.sh removes them by this label.
+      - AGENTS_PROJECT=${COMPOSE_PROJECT_NAME}
+      # Until the workspace travels as an OCI artifact, each agent mounts its own folder of factory-api's volume.
+      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     networks: [default, control]
     healthcheck:
-      test: ["CMD", "/agent-registry", "healthcheck", "localhost:8080"]
+      test: ["CMD", "/agent-deployer", "healthcheck", "localhost:8080"]
       start_period: 30s
-      start_interval: 2s
+      start_interval: 1s
       interval: 60s
       timeout: 2s
       retries: 3
@@ -138,6 +173,7 @@ networks:
   agents:
     external: true
     name: ${COMPOSE_PROJECT_NAME}-runtime_agents
+  # The agent deployer and the Docker proxy only.
   control:
     external: true
     name: ${COMPOSE_PROJECT_NAME}-runtime_control

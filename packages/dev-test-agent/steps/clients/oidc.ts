@@ -11,6 +11,7 @@ const FACTORY_UI: WebApp = { id: 'factory-ui', redirect: 'http://factory-ui:8080
 const CHAT_API = { id: 'chat-api', secret: process.env.CHAT_API_CLIENT_SECRET ?? 'chat-api-dev-secret' };
 const PUBLISHER = { id: 'agent-publisher', secret: process.env.AGENT_PUBLISHER_SECRET ?? 'agent-publisher-dev-secret' };
 const REGISTRY_SCOPE = 'agent-registry';
+const DEPLOYER_SCOPE = 'agent-deployer';
 // Tokens of the development realm live five minutes: one is reused well within that.
 const REUSE_MS = 60_000;
 
@@ -82,6 +83,14 @@ export const registryTokenOf = cachedBy(async (username: string) =>
 /** What the company's pipelines declare with: the only role that changes the registry, and sees all of it. */
 export const publisherToken = cachedBy(async (_: 'publisher') =>
     token({ grant_type: 'client_credentials', client_id: PUBLISHER.id, client_secret: PUBLISHER.secret, scope: REGISTRY_SCOPE }, PUBLISHER.id)
+);
+
+/** What a company pipeline calls the agent deployer with, as the factory does: the same publisher role. */
+export const deployerPublisherToken = cachedBy(async (_: 'publisher') =>
+    token(
+        { grant_type: 'client_credentials', client_id: PUBLISHER.id, client_secret: PUBLISHER.secret, scope: DEPLOYER_SCOPE },
+        `${PUBLISHER.id} at the agent deployer`
+    )
 );
 
 /** What the factory's web app calls the factory API with once the person has signed in. */

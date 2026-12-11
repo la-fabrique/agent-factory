@@ -3,6 +3,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import { isPublishedAgentRunning, listOfferedAgents, sendToAgent } from './clients/agent-registry.ts';
 import { declareAgentReady, findAgentState, publishAgentIn, submitAgentDefinition } from './clients/factory.ts';
 import { expectReplies, imposeReplies } from './clients/llm.ts';
+import { llmKeysOf } from './clients/llm-key-registry.ts';
 import type { ScenarioWorld } from './world.ts';
 
 // The definition the assistant obtains in "Describe an agent", accepted by the same factory-api tool. Its shell is what
@@ -28,8 +29,8 @@ models:
 
 /** Without groups, Paul publishes the agent for everyone. */
 export async function askToPublish(world: ScenarioWorld, agent: string, groups: string[] = []): Promise<void> {
-    // The assistant only reaches the platform's factory: the one without a registry gets the tool call directly.
-    if (world.factory === 'without-registry') {
+    // The assistant only reaches the platform's factory: the test factories get the tool call directly.
+    if (world.factory !== 'with-chat') {
         world.openConversation();
         world.receivesReply(await publishAgentIn(world.factory, agent, groups));
         return;
@@ -58,6 +59,11 @@ export async function publishReadyAgent(world: ScenarioWorld, agent: string, gro
     assert.equal(await findAgentState(agent), 'published', `assistant's reply: ${world.lastReply()}`);
     // The opposite check, "no agent runs", only holds if this one can see a running agent.
     assert.ok(await isPublishedAgentRunning(agent), 'the published agent does not respond on the platform');
+    // Each start of the agent draws a new LLM key: the same keys later tell that it was not restarted.
+    world.llmKeysAtPublication.set(
+        agent,
+        (await llmKeysOf(agent)).map(key => key.id)
+    );
 }
 
 Given('the HR support agent is published', async function (this: ScenarioWorld) {

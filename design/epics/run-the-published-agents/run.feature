@@ -8,7 +8,6 @@ Feature: Run the published agent
 
   Rule: The deployer runs the agent the factory publishes
 
-    @todo
     Scenario: The deployer runs the HR support agent
       Given the HR support agent is ready
       When Paul asks the assistant to publish the agent
@@ -16,7 +15,6 @@ Feature: Run the published agent
       And the agent registry runs no agent
       And the chat offers the agent "support-rh"
 
-    @todo
     Scenario: The deployer does not respond
       Given the HR support agent is ready
       And the deployer does not respond
@@ -27,7 +25,6 @@ Feature: Run the published agent
 
   Rule: Publishing an agent again unchanged keeps it as it runs
 
-    @todo
     Scenario: Paul publishes the HR support agent again unchanged
       Given the HR support agent is published
       When Paul asks the assistant to publish the agent
@@ -35,7 +32,6 @@ Feature: Run the published agent
 
   Rule: An agent that does not start is not published
 
-    @todo
     Scenario: The HR support agent does not start
       Given the HR support agent is ready
       And the agent "support-rh" cannot start
@@ -46,8 +42,17 @@ Feature: Run the published agent
 
   Rule: The factory never holds the agent's credentials
 
-    @todo
     Scenario: The deployer draws the HR support agent's token and LLM key
       Given the HR support agent is ready
       When Paul asks the assistant to publish the agent
       Then nothing the factory writes holds the token or the LLM key of the agent "support-rh"
+
+  Rule: A deletion the deployer does not confirm leaves the agent as it was
+
+    Scenario: The deployer does not respond when Paul deletes the HR support agent
+      Given the HR support agent is published
+      And the deployer does not respond
+      When Paul deletes the agent "support-rh" in the factory
+      Then Paul sees why the agent is not deleted
+      And the factory shows the agent "support-rh" in the state "Published"
+      And the chat offers the agent "support-rh"

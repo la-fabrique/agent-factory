@@ -1,5 +1,6 @@
 import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
-import { removeScenarioMcpServers, sendToAgent, withdrawPublishedAgents } from './clients/agent-registry.ts';
+import { removeDeployedAgent } from './clients/agent-deployer.ts';
+import { listFactoryPublishedAgents, removeScenarioMcpServers, sendToAgent } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
 import type { Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply, ValidatedMcpServer } from './clients/factory.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
@@ -41,6 +42,8 @@ export class ScenarioWorld extends World {
     evaluation: Evaluation | undefined;
     /** The factory's home page: what Paul has to do, the validated tools, and the requested ones. */
     home: { toDo: ToDo[]; validatedTools: number; requestedTools: string[] } | undefined;
+    /** The ids of each published agent's LLM keys once it was published. */
+    llmKeysAtPublication = new Map<string, string[]>();
     /** The requested tool Paul opened in the factory. */
     openedTool: OpenedTool | undefined;
 
@@ -77,11 +80,11 @@ BeforeStep(function (this: ScenarioWorld, { pickleStep }) {
 
 // Each scenario starts from the LLM mock's default replies, the registries' own agents and MCP servers only, no LLM
 // key, no requested tool, and no draft nor ready agent, whatever the previous one selected, requested, prepared or
-// published. The published agents are withdrawn first: the registry revokes their keys and the definitions they mount
-// are then emptied.
+// published. The published agents are withdrawn first, by the deployer that runs them: it revokes their keys, and the
+// definitions they mount are then emptied.
 Before(async () => {
     await expectReplies('build-support-rh');
-    await withdrawPublishedAgents();
+    for (const agent of await listFactoryPublishedAgents()) await removeDeployedAgent(agent);
     await removeScenarioMcpServers();
     await selectLlmKeyRegistryScenario('dev');
     await emptyDefinitions();

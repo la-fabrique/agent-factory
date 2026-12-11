@@ -1,5 +1,5 @@
-# Secrets vault of the development stack: holds the token of each deployed agent, at agent-tokens/<agent>. The agent
-# registry writes it when it starts the agent; the company's chat reads it to call the agent.
+# Secrets vault of the development stack: holds the token of each published agent, at agent-tokens/<agent>. The agent
+# deployer writes it when it starts the agent; the company's chat reads it to call the agent.
 # Docs: https://openbao.org/docs/configuration/ (v2.7.3).
 
 ui = false
@@ -33,21 +33,21 @@ initialize "agent-tokens" {
   }
 }
 
-# The registry's own credential: it writes and deletes the tokens, never reads another secret.
-initialize "agent-registry" {
+# The agent deployer's own credential: it writes and deletes the tokens, never reads another secret.
+initialize "agent-deployer" {
   request "manage-agent-tokens" {
     operation = "update"
-    path      = "sys/policies/acl/agent-registry"
+    path      = "sys/policies/acl/agent-deployer"
     data = {
       policy = "path \"agent-tokens/*\" { capabilities = [\"create\", \"update\", \"read\", \"delete\"] }"
     }
   }
-  request "agent-registry-token" {
+  request "agent-deployer-token" {
     operation = "update"
     path      = "auth/token/create"
     data = {
-      id       = "dev-agent-registry-vault-token"
-      policies = ["agent-registry"]
+      id       = "dev-agent-deployer-vault-token"
+      policies = ["agent-deployer"]
       ttl      = "768h"
       # A child of the root token would be revoked with it at the end of the initialization.
       no_parent = true
@@ -55,7 +55,7 @@ initialize "agent-registry" {
   }
 }
 
-# The assistant runs outside the registry, which draws no token for it: the administrator stores the one the assistant
+# The assistant is not run by the deployer, which draws no token for it: the administrator stores the one the assistant
 # is started with (BUILDER_ASSISTANT_TOKEN in compose.dev.yml).
 initialize "builder-assistant" {
   request "builder-assistant-token" {

@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// engine speaks the Docker Engine API over plain HTTP: the registry reaches it only through docker-socket-proxy,
+// engine speaks the Docker Engine API over plain HTTP: the deployer reaches it only through docker-socket-proxy,
 // which opens the container and image endpoints and nothing else.
 type engine struct {
 	baseURL *url.URL

@@ -13,6 +13,18 @@ services:
     environment:
       AGENT_REGISTRY_URL: http://agent-registry:1
 
+  # The same factory with an agent deployer that does not answer: nothing listens on that port.
+  factory-api-without-deployer:
+    extends: { file: compose.dev.yml, service: factory-api }
+    environment:
+      AGENT_DEPLOYER_URL: http://agent-deployer:1
+
+  # The same factory publishing its agents from an image that serves nothing: the agent's container stops at once.
+  factory-api-with-unstartable-agent:
+    extends: { file: compose.dev.yml, service: factory-api }
+    environment:
+      PUBLISHED_AGENT_IMAGE: alpine:3.22
+
   # The test profile keeps the runners out of `up`: started only by `compose run`, otherwise every start would
   # play a full run.
   test-agent:
@@ -31,6 +43,10 @@ services:
       LLM: ${TEST_LLM:-mock}
       FACTORY_API_WITHOUT_CHAT_URL: http://factory-api-without-chat:8080
       FACTORY_API_WITHOUT_REGISTRY_URL: http://factory-api-without-registry:8080
+      FACTORY_API_WITHOUT_DEPLOYER_URL: http://factory-api-without-deployer:8080
+      FACTORY_API_WITH_UNSTARTABLE_AGENT_URL: http://factory-api-with-unstartable-agent:8080
+      # Where the scenarios read what the deployer runs, and withdraw the published agents between scenarios.
+      AGENT_DEPLOYER_URL: http://agent-deployer:8080
       LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
@@ -48,6 +64,10 @@ services:
         condition: service_healthy
       factory-api-without-registry:
         condition: service_healthy
+      factory-api-without-deployer:
+        condition: service_healthy
+      factory-api-with-unstartable-agent:
+        condition: service_healthy
 
   factory-ui-e2e:
     build:
@@ -58,6 +78,7 @@ services:
       FACTORY_UI_URL: http://factory-ui:8080
       FACTORY_API_URL: http://factory-api:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
+      AGENT_DEPLOYER_URL: http://agent-deployer:8080
       # The evaluation scenarios choose what the evaluated agent answers.
       DEV_LLM_PROXY_URL: http://dev-llm-proxy:8080
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}

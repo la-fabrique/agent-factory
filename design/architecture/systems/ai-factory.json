@@ -103,7 +103,7 @@
               {
                 "id": "agentPublication",
                 "name": "Publication",
-                "description": "Declares the ready agent, with the MCP servers it uses, and its deployment to the agent registry",
+                "description": "Checks the ready agent, has the agent deployer run it with the MCP servers it uses, and reads the published agents in the agent registry",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -329,11 +329,6 @@
         "from": "agentPublication",
         "to": "definitionCheck",
         "description": "Reads the MCP toolsets of the definition with"
-      },
-      {
-        "from": "agentPublication",
-        "to": "agentWorkspaces",
-        "description": "Gets the workspace folder the agent mounts from"
       },
       {
         "from": "agentStates",
