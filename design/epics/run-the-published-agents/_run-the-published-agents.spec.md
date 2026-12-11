@@ -20,7 +20,7 @@ another one, for micro-VMs or Kubernetes, without changing the factory.
 
 - Publishing, deleting and choosing who uses an agent, as Paul lives them: epics "Publish an agent", "Delete an
   agent" and "Choose who uses an agent", whose scenarios must keep passing through the deployer.
-- Giving the company settings to the agent: epic "Give the settings to a published agent".
+- Giving their access to the tools of the agent: epic "Give their access to the tools of a published agent".
 - Another runtime than Docker (micro-VMs, Kubernetes), and moving the published agents to it.
 - Running the evaluations through the deployer: they still start their containers from the factory.
 

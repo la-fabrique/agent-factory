@@ -1,0 +1,30 @@
+@ADR-19
+Feature: Use the tools once published
+  The published agent reaches each of its tools with the access the IT entered for it, and receives nothing of the
+  other tools. Neither Paul nor the factory handles a key.
+
+  Background:
+    Given the IT has prepared the tool "Leave balances" for the "human-resources" team and the tool "Payroll data" for the "payroll-managers" team
+    And Paul is in the "human-resources" team
+    And the leave agent is ready and uses the tool "Leave balances"
+
+  Rule: The published agent reaches each of its tools with the access the IT entered
+
+    @todo
+    Scenario: The published leave agent reaches the payroll software
+      When Paul asks the assistant to publish the agent
+      Then the agent "conges" reaches the payroll software with the key of the tool "Leave balances"
+
+  Rule: The published agent receives only the access of its own tools
+
+    @todo
+    Scenario: The published leave agent does not receive the key of the payroll data tool
+      When Paul asks the assistant to publish the agent
+      Then the agent "conges" does not receive the key of the tool "Payroll data"
+
+  Rule: The factory never handles the access of a tool
+
+    @todo
+    Scenario: The factory publishes the agent without the key
+      When Paul asks the assistant to publish the agent
+      Then nothing the factory writes holds the key of the tool "Leave balances"

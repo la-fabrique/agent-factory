@@ -132,14 +132,16 @@ Consequences:
   [architecture README](../README.md#accepted-risks). The demo of D2 no longer promises that a chat user cannot get
   a secret. An egress proxy that adds the secret outside the agent is a later milestone; it changes where the value
   is added, not the model above.
+- The teams of a tool say who may build an agent with it, not who may use the published agent: Paul (HR) opens the
+  leave agent to every employee. Limiting an agent's audience to its tools' teams may come later, as a mark the IT
+  puts on a sensitive tool.
 
-## Left to decide, one at a time
+## Left to do
 
 1. Rewrite with `write-spec`, on the leave example:
    - F9 "Use the tools of the team", replacing "Use the company settings";
    - B5 "Offer the tools of the team", replacing "Choose the agent settings";
    - D2 "Give their access to the tools of a published agent", replacing "Give the settings to a published agent";
-   - the tool request sent to the channel (epic "Request a missing tool").
-2. Whether a published agent's audience must fit its tools' teams (Paul's HR agent opened to everyone, with an
-   HR-only tool).
-3. The C4 drifts above, then the ADRs and the model (OpenBao, the channel, where a tool lives, IT role).
+   - the tool request sent to the channel, so the IT is told: a new milestone, or a rule of an existing epic.
+2. The C4 drifts above, then the ADRs and the model (the `Tool` kind replacing ADR 3, OpenBao for the tools' values,
+   the channel, the IT role), and the glossary of the architecture README.
