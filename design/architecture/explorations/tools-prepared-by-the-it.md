@@ -93,15 +93,32 @@ Consequences:
     [ADR 19](../decisions/0019-published-agents-run-through-an-agent-deployer.md);
   - two ADRs share number 0015, two share 0016.
 
+## Decided since
+
+- No screen for the IT in this repository, so no "IT" product in the roadmap. Inès works directly in OpenBao, which
+  holds both the variables and the secrets of the tools. Products of the market were compared first: no MCP gateway
+  or secret manager covers the whole need (IBM ContextForge comes closest, with its own users and teams on top of
+  Keycloak; Infisical keeps OIDC sign-in for its paid plan).
+- A tool is wider than an MCP server: any Docker Agent capability that an autonomous agent can use (API, OpenAPI,
+  MCP, a command-line program…), with the variables and secrets it needs. One mechanism serves them all: the
+  definition names a variable, `${env.VAR}`, and its value is given when the agent starts. See
+  [Docker Agent capabilities for autonomous agents](docker-agent-capabilities.md).
+- A tool request is sent to an abstract channel; in development a mailbox receives it, so the IT is told a request
+  is waiting. The request itself is still followed in the factory (epic "Follow the tool requests").
+
 ## Left to decide, one at a time
 
-1. Roadmap: the IT's milestone in a new product "IT" (prefix I, recommended) or in Factory (F10, before F9).
-2. Rewrite with `write-spec`, on the leave example:
-   - new epic "Prepare a tool" (IT): validate, enter access never shown again, replace it, choose teams;
+1. Where the definition of a tool lives (business name, description, teams, the Docker Agent toolset it gives, the
+   names of its variables): an `MCPServer` of the agent registry only describes a remote MCP server.
+2. How the factory sees that a tool's values are present in OpenBao without reading them, and whether OpenBao lets
+   the IT write a secret without reading it back (policy, not verified).
+3. Whether the platform accepts that an agent holds the secrets of its tools: an agent that has Shell reads every
+   value given at start, and only an egress proxy would keep them out.
+4. Rewrite with `write-spec`, on the leave example:
    - F9 "Use the tools of the team", replacing "Use the company settings";
    - B5 "Offer the tools of the team", replacing "Choose the agent settings";
-   - D2 "Give their access to the tools of a published agent", replacing "Give the settings to a published agent".
-3. Whether the IT works in a dedicated brick or in the factory (later, with an ADR).
-4. Whether a published agent's audience must fit its tools' teams (Paul's HR agent opened to everyone, with an
+   - D2 "Give their access to the tools of a published agent", replacing "Give the settings to a published agent";
+   - the tool request sent to the channel (epic "Request a missing tool").
+5. Whether a published agent's audience must fit its tools' teams (Paul's HR agent opened to everyone, with an
    HR-only tool).
-5. The C4 drifts above, then the ADRs and the model (where a prepared tool lives, write-only vault, IT role).
+6. The C4 drifts above, then the ADRs and the model (OpenBao, the channel, where a tool lives, IT role).
