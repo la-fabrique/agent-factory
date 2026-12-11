@@ -151,7 +151,17 @@ Consequences:
 
 ## Left to do
 
-1. The C4 model: the IT role, the agent registry holding company tools, the vault holding their access.
+1. The C4 model (skill `c4-design`; nothing changed yet, the model validates as it is):
+   - a person `it`, who declares the company tools in the agent registry, enters their access in the vault, signs
+     in with Keycloak and follows the tool requests in the factory UI;
+   - the external system `validatedMcpServers` becomes the systems the company tools reach, called over MCP or HTTP;
+   - the component `validatedMcpCatalog` reads `CompanyTool` resources; its relationships, and those of
+     `toolRequests`, `definitionCheck` and `agentPublication`, no longer say "MCP server";
+   - new relationships: `agentPublication` reads in the vault which access exists; `deployerApi` reads the access
+     of the agent's company tools in the vault;
+   - descriptions that still say "validated MCP servers": `agentRegistry`, `registryDb`, `restApi`,
+     `agentPublication`, `vault`;
+   - then `validate`, `inspect`, `render`, and commit `workspace.json` with `workspace.html`.
 2. The C4 drifts above.
 3. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
    agent", the tool requests): rewrite them on tools with teams.
