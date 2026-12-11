@@ -22,6 +22,7 @@ need.
 - Keeping a key out of the published agent itself: the agent holds the access of its tools, so someone who talks
   with it may get them. An accepted risk for now; a later milestone.
 - Several environments (staging, production).
+- Withdrawing a tool: the IT does it outside the factory.
 - Simulating a tool during an evaluation, so that a tool that writes changes nothing in the company: later. Until
   then, an evaluation reaches the real tools.
 - Acting with the identity of the person who talks with the agent instead of a company key (vision: the identity
@@ -34,7 +35,8 @@ need.
 - The factory never handles the access of a tool
 - A new access reaches the agent at its next publication at the latest
 - An agent under evaluation reaches its tools with the access the IT entered
+- A published agent is deactivated when the IT withdraws one of its tools
 
 ## Open questions
 
-- A tool withdrawn while the agent is published: does the agent stop, or keep running and fail where it uses it?
+- After its deactivation, does the agent go back to draft, so that Paul builds it again without the tool?
