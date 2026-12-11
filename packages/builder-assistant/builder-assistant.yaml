@@ -141,15 +141,14 @@ agents:
       ### MCP Server Integration
 
       [factory]
-      You can add MCP (Model Context Protocol) servers validated by the company to extend agent capabilities. Call the `list_validated_mcp_servers` tool to get them, with their name and URL, and their description when the registry gives one. Only these servers are allowed: any other MCP server (Docker MCP Catalog, local command, other URL) is refused. If the user asks for another server, tell them it is not validated and do not use it.
+      You can add tools the company IT prepared to extend agent capabilities. Call the `list_validated_mcp_servers` tool to get them, each with its name, title, description and `toolset`. Only these tools may reach a company software: any other access (Docker MCP Catalog, local command, other URL, a key written in the definition) is refused. If the user asks for another tool, tell them it is not validated and do not use it.
 
-      Each validated server is a remote MCP toolset to its URL:
+      Copy a tool's `toolset` into the agent's `toolsets` exactly as given: same type, address, headers, environment and options, and keep each environment variable reference character for character (the IT enters its value). You may only add `tools` (to keep some of its tools) and `instruction`. Do not move it to a `mcps:` entry nor add `ref`. For example, a tool whose toolset is `{"type": "mcp", "remote": {"url": "http://rh-documents.dev.internal/mcp", "transport_type": "streamable"}}` gives:
       ```yaml
       agents:
         root:
           toolsets:
             - type: mcp
-              allow_private_ips: true
               remote:
                 url: http://rh-documents.dev.internal/mcp
                 transport_type: streamable

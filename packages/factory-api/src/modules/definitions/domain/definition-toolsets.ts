@@ -24,11 +24,16 @@ function toolsetsOf(agentConfig: Json): JsonObject[] {
     return agentConfig.toolsets.filter(isJsonObject);
 }
 
+// What a toolset may add to the `mcps:` entry it refers to without changing the access it gets.
+const ADDED_TO_REF = new Set(['type', 'tools', 'instruction']);
+
 // A reference to another entry of `mcps:`, or to a catalog outside the file, stays a reference: no company tool
-// matches it.
+// matches it. So does a reference with access fields of its own: the check would see the entry's access while Docker
+// Agent may run the toolset's.
 function resolved(toolset: JsonObject, sharedServers: JsonObject): JsonObject {
     const { ref, ...rest } = toolset;
     if (toolset.type !== 'mcp' || typeof ref !== 'string') return toolset;
+    if (Object.keys(rest).some(field => !ADDED_TO_REF.has(field))) return toolset;
     const shared = sharedServers[ref];
     if (!isJsonObject(shared) || shared.ref !== undefined) return toolset;
     return { ...rest, ...shared };

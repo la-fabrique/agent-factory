@@ -94,7 +94,7 @@ of type `mcp`.
 | Who | Reads |
 |---|---|
 | Paul, in the factory (`GET /api/company-tools`) | the tools of the teams of his token (`groups` claim of the `factory-ui` client): title and description, never the toolset |
-| the assistant (`list_validated_mcp_servers`) | every prepared MCP server, whatever the team: the factory does not know yet which creator it acts for |
+| the assistant (`list_validated_mcp_servers`) | every prepared tool with its toolset to copy, whatever the team: the factory does not know yet which creator it acts for |
 | factory-api, in OpenBao (token `dev-factory-api-vault-token`, `company-tools/subkeys/*`) | the names of the values entered, never a value |
 
 A definition's toolset that carries access (type `mcp`, `api`, `openapi`, `a2a`, or an address, a command, headers,

@@ -53,11 +53,11 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
         'list_validated_mcp_servers',
         {
             description:
-                "Liste les serveurs MCP que l'IT de l'entreprise a préparés. L'agent produit n'atteint un logiciel de l'entreprise que par eux, chacun comme toolset mcp distant vers son URL.",
+                "Liste les outils que l'IT de l'entreprise a préparés, chacun avec son toolset. L'agent produit n'atteint un logiciel de l'entreprise que par eux : recopier le toolset tel quel dans la définition (seuls tools et instruction peuvent être ajoutés), sans rien changer à son accès.",
             annotations: { readOnlyHint: true }
         },
         async (): Promise<CallToolResult> => {
-            const servers = await listCompanyTools.validatedMcpServers();
+            const servers = await listCompanyTools.preparedTools();
             return { content: [{ type: 'text', text: JSON.stringify(servers, null, 2) }], structuredContent: { servers } };
         }
     );
