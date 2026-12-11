@@ -103,8 +103,8 @@ Consequences:
   MCP, a command-line program…), with the variables and secrets it needs. One mechanism serves them all: the
   definition names a variable, `${env.VAR}`, and its value is given when the agent starts. See
   [Docker Agent capabilities for autonomous agents](docker-agent-capabilities.md).
-- A tool request is sent to an abstract channel; in development a mailbox receives it, so the IT is told a request
-  is waiting. The request itself is still followed in the factory (epic "Follow the tool requests").
+- The IT is not told of a tool request for now: it sees the waiting requests in the factory (epic "Follow the tool
+  requests"). Sending them to a channel, a mailbox for instance, comes later.
 - A tool is a new kind of resource of the agent registry, `Tool`, next to `Agent`: business name, description,
   teams, the Docker Agent toolset it gives, its state when it is still a request. The registry already keeps the
   tool requests (an `MCPServer` with the `tool-state` label) and lets our package add a kind (`RegisterKind`; its
@@ -136,12 +136,17 @@ Consequences:
   leave agent to every employee. Limiting an agent's audience to its tools' teams may come later, as a mark the IT
   puts on a sensitive tool.
 
+## Done since
+
+- Roadmap and epics rewritten on the leave example: F9 "Use the tools of the team", B5 "Offer the tools of the
+  team", D2 "Give their access to the tools of a published agent". Every scenario is still to implement.
+
 ## Left to do
 
-1. Rewrite with `write-spec`, on the leave example:
-   - F9 "Use the tools of the team", replacing "Use the company settings";
-   - B5 "Offer the tools of the team", replacing "Choose the agent settings";
-   - D2 "Give their access to the tools of a published agent", replacing "Give the settings to a published agent";
-   - the tool request sent to the channel, so the IT is told: a new milestone, or a rule of an existing epic.
-2. The C4 drifts above, then the ADRs and the model (the `Tool` kind replacing ADR 3, OpenBao for the tools' values,
-   the channel, the IT role), and the glossary of the architecture README.
+1. The ADRs and the model: the `Tool` kind replacing
+   [ADR 3](../decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md), OpenBao for the tools'
+   values, the link read from the definition, the IT role; then the glossary of the architecture README, which
+   still speaks of company settings.
+2. The C4 drifts above.
+3. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
+   agent", the tool requests): rewrite them on tools with teams.
