@@ -1,5 +1,5 @@
 import { type EvaluationMark, type EvaluationView, failedExamplesOf, isOutOfDate, markOf, summaryOf, viewOf } from '../domain/evaluation.ts';
-import { type Example, exampleOf } from '../domain/example.ts';
+import { examplesById } from '../domain/example.ts';
 import type { EvaluationStore } from './ports.ts';
 
 // What the factory shows of an agent's evaluation, and what keeps it from being ready.
@@ -34,13 +34,4 @@ export class AgentEvaluations {
         const summary = summaryOf(content);
         return { examples, summary, outOfDate: summary !== undefined && isOutOfDate(summary, definition, examples) };
     }
-}
-
-function examplesById(cases: Map<string, string>): Map<string, Example> {
-    return new Map(
-        [...cases].flatMap(([id, content]): [string, Example][] => {
-            const example = exampleOf(content);
-            return example === undefined ? [] : [[id, example]];
-        })
-    );
 }

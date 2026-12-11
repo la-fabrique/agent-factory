@@ -84,7 +84,9 @@ function replyTo(request: MessagesRequest): StreamedReply {
     if (!hasTools(request)) return TITLE_REPLY;
     const { turn, step } = positionOf(request);
     const reply = SCENARIOS[current]?.turns[turn]?.[step] ?? UNSCRIPTED_REPLY;
-    return 'conclusion' in reply ? { text: `${reply.conclusion}\n\n${lastToolResultOf(request)}` } : reply;
+    if (!('conclusion' in reply)) return reply;
+    const followUp = reply.followUp === undefined ? '' : `\n\n${reply.followUp}`;
+    return { text: `${reply.conclusion}\n\n${lastToolResultOf(request)}${followUp}` };
 }
 
 async function readJson(request: IncomingMessage): Promise<unknown> {

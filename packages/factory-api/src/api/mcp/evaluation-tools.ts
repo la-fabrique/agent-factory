@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import type { EvaluateAgent, EvaluationRun, ExampleRecord, RecordExample } from '../../modules/evaluations/index.ts';
+import type { EvaluateAgent, EvaluationRun, ExampleRecord, ExampleView, RecordExample } from '../../modules/evaluations/index.ts';
 
 export type EvaluationToolsUseCases = { recordExample: RecordExample; evaluateAgent: EvaluateAgent };
 
@@ -23,7 +23,7 @@ export function registerEvaluationTools(server: McpServer, { recordExample, eval
         'evaluate_agent',
         {
             description:
-                "Évalue l'agent : chaque exemple de l'utilisateur est posé à sa dernière définition, et la factory montre lesquels passent et pourquoi les autres échouent. Un agent dont un exemple échoue ne peut pas être déclaré prêt. Prend une à plusieurs minutes.",
+                "Évalue l'agent : chaque exemple de l'utilisateur est posé à sa dernière définition. Renvoie, exemple par exemple, s'il passe et pourquoi il échoue ; la factory montre le même détail. Un agent dont un exemple échoue ne peut pas être déclaré prêt. Prend une à plusieurs minutes.",
             inputSchema: { agent: z.string().describe("Nom de l'agent (exemple : support-rh)") }
         },
         async ({ agent }): Promise<CallToolResult> => toEvaluationResult(await evaluateAgent.execute(agent))
@@ -39,8 +39,14 @@ function toRecordResult(result: ExampleRecord): CallToolResult {
 
 function toEvaluationResult(result: EvaluationRun): CallToolResult {
     if (result.status === 'evaluated') {
-        const text = `Agent « ${result.agent} » évalué : ${result.passed} exemple(s) sur ${result.total} passent. Le détail est dans la factory.`;
+        const lines = result.examples.map(lineOf);
+        const text = [`Agent « ${result.agent} » évalué : ${result.passed} exemple(s) sur ${result.total} passent.`, ...lines].join('\n');
         return { content: [{ type: 'text', text }], structuredContent: result };
     }
     return { content: [{ type: 'text', text: `Agent non évalué : ${result.reason}` }], structuredContent: result, isError: true };
+}
+
+function lineOf({ question, expected, result }: ExampleView): string {
+    if (result?.passed === true) return `- « ${question} » : passe.`;
+    return `- « ${question} » : échoue, la réponse doit dire « ${expected} ». Pourquoi : ${result?.reason ?? 'aucune raison donnée'}`;
 }

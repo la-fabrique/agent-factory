@@ -143,7 +143,7 @@ Paul gives the assistant examples: a question and what the answer must say. Two 
 - `evaluate_agent {agent}`: runs `docker-agent eval` on the agent's definition and its cases, and keeps the report in
   `.evaluations/<agent>/results/` (timestamped report, and `last.summary` with the results and the fingerprints of the
   definition and examples evaluated). The JSON report decides which examples pass, never the exit code; an example
-  without a result fails.
+  without a result fails. Its reply lists each example: passes, or fails with what the answer must say and why.
 
 eval builds one image per run from `EVALUATION_BASE_IMAGE` and the Docker Agent of `EVALUATION_AGENT_IMAGE`, then runs
 each case in a container. Its `--container-runtime` is `bin/evaluation-container-runtime.sh`: the `docker` CLI, except
@@ -160,6 +160,7 @@ evaluated can be declared ready. Deleting an agent deletes its evaluations.
 With the LLM mock, every call with the evaluation key (`EVALUATION_API_KEY` of `dev-llm-proxy`) is an evaluation: a
 judge request (with `output_config`) passes when the response holds the text quoted in the criterion, and the
 evaluated agent answers the `evaluatedAnswer` of the active script (`answer-without-rtt`, `answer-every-example`).
+Both scripts also have the assistant evaluate the agent when Paul asks it first thing.
 
 ## Building an agent step by step
 
@@ -168,7 +169,15 @@ only once Paul agrees to it), the need, then the tools and the definition. The m
 skill in `packages/builder-assistant/skills/<step>/SKILL.md`, which the image installs in
 `/home/docker-agent/.agents/skills/` (`skills: true` in `builder-assistant.yaml`). The first one, `need`, writes
 `need.md` (who uses the agent, what it answers, what it must not do, its sources) with `write_workspace_file`, gives
-Paul the link and asks him to check it.
+Paul the link and asks him to check it. The last one, `examples`, starts once the factory accepts the definition: the
+assistant offers examples (one the agent must not answer included), records with `add_example` only those Paul accepts
+or gives with what the answer must say, has the agent evaluated, and fixes the agent, never the example, until all pass.
+
+With the LLM mock, `finish-with-rh-documents` follows the accepted definition with the examples offer, and each of
+Paul's answers selects its script: `accept-the-offered-example`, `decline-the-offered-example`,
+`record-the-rtt-example`, `ask-what-the-answer-must-say`, `fix-the-agent-for-rtt` (new definition, evaluated again,
+every example passing), `keep-the-rtt-example` (refuses to change what the example expects) and
+`correct-the-rtt-example`.
 
 With the LLM mock, `build-support-rh` (the default script) plays this conversation turn by turn: name proposed, agent
 started, need written, tools offered, definition submitted. A message that changes the course selects its own

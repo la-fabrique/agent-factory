@@ -2,35 +2,42 @@
   "model": "design/architecture/workspace.json",
   "date": "2026-12-11",
   "scope": {
-    "request": "containers of packages agent-deployer, factory-api (agentPublication), agent-registry (registryApi)",
-    "elements": ["agentDeployer", "deployerApi", "agentPublication", "registryApi"],
+    "request": "assistant (packages/builder-assistant), for the epic check-an-agent-on-examples",
+    "elements": ["assistant"],
     "notAssessed": []
   },
   "mapping": [
-    { "element": "deployerApi", "kind": "code", "code": [] },
-    { "element": "agentPublication", "kind": "code", "code": ["packages/factory-api/src/modules/publication/"] },
-    { "element": "registryApi", "kind": "code", "code": ["packages/agent-registry/", "compose.yml:71"] }
+    { "element": "assistant", "kind": "code", "code": ["packages/builder-assistant/"] },
+    { "element": "mcpToolsServer", "kind": "code", "code": ["packages/factory-api/src/api/mcp/"] },
+    { "element": "llm", "kind": "infrastructure", "code": [] }
   ],
-  "elements": [
-    { "status": "noCode", "element": "deployerApi", "code": null, "model": "systems/agent-deployer.json#/model/softwareSystems/0/containers/0", "summary": "no code for the Docker deployer" }
-  ],
+  "elements": [],
   "links": [
-    { "status": "missing", "from": "deployerApi", "to": "dockerProxy", "external": false, "code": null, "model": "systems/agent-deployer.json#/model/relationships/0", "summary": "the deployer starts and removes the agents via the Docker proxy" },
-    { "status": "missing", "from": "deployerApi", "to": "registryApi", "external": false, "code": null, "model": "systems/agent-deployer.json#/model/relationships/1", "summary": "the deployer declares the agents in the registry" },
-    { "status": "missing", "from": "deployerApi", "to": "vault", "external": false, "code": null, "model": "systems/agent-deployer.json#/model/relationships/2", "summary": "the deployer writes the agent token in the vault" },
-    { "status": "missing", "from": "deployerApi", "to": "llmKeyRegistry", "external": false, "code": null, "model": "systems/agent-deployer.json#/model/relationships/3", "summary": "the deployer declares the agent's LLM key" },
-    { "status": "missing", "from": "deployerApi", "to": "keycloak", "external": false, "code": null, "model": "systems/agent-deployer.json#/model/relationships/4", "summary": "the deployer gets its token and checks the factory's" },
-    { "status": "missing", "from": "agentPublication", "to": "deployerApi", "external": false, "code": null, "model": "systems/ai-factory.json#/model/relationships/24", "summary": "publication deploys, lists and removes agents via the deployer contract" },
-    { "status": "differs", "from": "agentPublication", "to": "registryApi", "external": false, "code": "packages/factory-api/src/modules/publication/adapters/registry-agent-deployments.ts:54", "model": "systems/ai-factory.json#/model/relationships/43", "summary": "the code applies and deletes Agent and Deployment resources; the model only reads the published agents" },
-    { "status": "matched", "from": "agentPublication", "to": "agentWorkspaces", "external": false, "code": "packages/factory-api/src/modules/publication/adapters/registry-agent-deployments.ts:3", "model": "systems/ai-factory.json#/model/relationships/29", "summary": "publication gets the workspace folder the agent mounts" },
-    { "status": "matched", "from": "registryApi", "to": "registryDb", "external": false, "code": "packages/agent-registry/cmd/agent-registry/main.go:58", "model": "systems/agent-registry.json#/model/relationships/0", "summary": "SQL" },
-    { "status": "matched", "from": "registryApi", "to": "keycloak", "external": false, "code": "packages/agent-registry/cmd/agent-registry/main.go:71", "model": "systems/agent-registry.json#/model/relationships/7", "summary": "OIDC" },
-    { "status": "unmodelled", "from": "registryApi", "to": "dockerProxy", "external": false, "code": "packages/agent-registry/internal/docker/engine.go:16", "model": null, "summary": "the registry's Docker runtime starts the agents via the Docker proxy" },
-    { "status": "unmodelled", "from": "registryApi", "to": "vault", "external": false, "code": "packages/agent-registry/internal/secrets/vault.go:1", "model": null, "summary": "the registry writes the agent token in the vault" },
-    { "status": "unmodelled", "from": "registryApi", "to": "llmKeyRegistry", "external": false, "code": "packages/agent-registry/internal/secrets/llmkeys.go:1", "model": null, "summary": "the registry declares the agent's LLM key" }
+    {
+      "status": "matched",
+      "from": "assistant",
+      "to": "mcpToolsServer",
+      "external": false,
+      "code": "packages/builder-assistant/builder-assistant.yaml:15",
+      "model": "/model/relationships/2",
+      "summary": "the assistant calls the factory MCP tools over streamable HTTP"
+    },
+    {
+      "status": "matched",
+      "from": "assistant",
+      "to": "llm",
+      "external": true,
+      "code": "packages/builder-assistant/builder-assistant.yaml:223",
+      "model": "systems/ai-builder.json#/model/relationships/0",
+      "summary": "the assistant calls an Anthropic model"
+    }
   ],
   "decisions": [
-    { "status": "consistent", "adr": "design/architecture/decisions/0019-published-agents-run-through-an-agent-deployer.md", "elements": ["agentDeployer", "deployerApi", "agentPublication", "registryApi", "dockerProxy", "producedAgent", "vault", "llmKeyRegistry"], "model": null, "summary": "the model shows the deployer, its contract and the registry as a catalog" },
-    { "status": "consistent", "adr": "design/architecture/decisions/0020-agent-deployers-are-written-in-go.md", "elements": ["deployerApi"], "model": null, "summary": "Go in the model" }
+    { "status": "consistent", "adr": "design/architecture/decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md", "elements": ["assistant"], "model": null, "summary": "the assistant is a Docker Agent agent served over AG-UI" },
+    { "status": "consistent", "adr": "design/architecture/decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md", "elements": ["assistant", "mcpToolsServer"], "model": null, "summary": "the assistant acts through the factory MCP tools" },
+    { "status": "consistent", "adr": "design/architecture/decisions/0007-native-tools-in-hardened-container.md", "elements": ["assistant"], "model": null, "summary": "native tools allowed" },
+    { "status": "consistent", "adr": "design/architecture/decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md", "elements": ["assistant", "llm"], "model": null, "summary": "the model is configured in the Docker Agent YAML" },
+    { "status": "consistent", "adr": "design/architecture/decisions/0013-the-assistant-reads-the-requested-tools.md", "elements": ["assistant", "mcpToolsServer"], "model": null, "summary": "the assistant reads the requested tools through MCP" },
+    { "status": "consistent", "adr": "design/architecture/decisions/0016-publication-groups-listed-in-the-factory-configuration.md", "elements": ["assistant", "mcpToolsServer"], "model": null, "summary": "the assistant lists the groups through MCP" }
   ]
 }
