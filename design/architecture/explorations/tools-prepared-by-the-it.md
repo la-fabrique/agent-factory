@@ -111,21 +111,32 @@ Consequences:
   integration test applies one through `POST /v0/apply`). Inès declares a tool by applying a file to the registry,
   and enters its values in OpenBao under the tool's name: no identifier of another sort. Not verified: the database
   table of a new kind, and our access filters on it.
+- An agent is linked to its tools by its definition alone, no file is added to its workspace. The assistant copies
+  the tool's toolset into the definition; the factory finds the tool back by the fields that carry access (type,
+  address, headers, environment, command), and leaves the others (`tools`, `instruction`) to the assistant. A
+  variable name belongs to one tool only, which the registry enforces: two tools of the same software have the same
+  address and differ by their variables. A toolset that carries access and matches no tool of the creator's team is
+  refused. When publishing, the factory gives the deployer the tools it found.
+- OpenBao keeps a tool's values in a KV version 2 mount, at the tool's name. Tested on OpenBao 2.7.3, the version
+  of the stack, through its CLI:
+  - the IT, with `create` and `update` on `tools/data/*` and no `read`, writes and replaces a value and is denied
+    when reading it back;
+  - the factory, with `read` and `list` on `tools/metadata/*` and `read` on `tools/subkeys/*`, lists the tools,
+    reads the names of their variables and their version, and is denied the values;
+  - only the deployer gets `read` on `tools/data/*`.
+  Not tested: the same in OpenBao's web interface, which the stack turns off today (`ui = false`), and the IT's
+  sign-in through Keycloak (the documentation gives OIDC sign-in from the interface:
+  <https://openbao.org/docs/auth/jwt/>).
 
 ## Left to decide, one at a time
 
-1. How an agent is linked to its tools: read from the toolsets of its definition, or listed in a file of its
-   workspace. Two tools of the same software have the same address and differ only by their variables, so the
-   address alone, which links an agent to an MCP server today, no longer tells them apart.
-2. How the factory sees that a tool's values are present in OpenBao without reading them, and whether OpenBao lets
-   the IT write a secret without reading it back (policy, not verified).
-3. Whether the platform accepts that an agent holds the secrets of its tools: an agent that has Shell reads every
+1. Whether the platform accepts that an agent holds the secrets of its tools: an agent that has Shell reads every
    value given at start, and only an egress proxy would keep them out.
-4. Rewrite with `write-spec`, on the leave example:
+2. Rewrite with `write-spec`, on the leave example:
    - F9 "Use the tools of the team", replacing "Use the company settings";
    - B5 "Offer the tools of the team", replacing "Choose the agent settings";
    - D2 "Give their access to the tools of a published agent", replacing "Give the settings to a published agent";
    - the tool request sent to the channel (epic "Request a missing tool").
-5. Whether a published agent's audience must fit its tools' teams (Paul's HR agent opened to everyone, with an
+3. Whether a published agent's audience must fit its tools' teams (Paul's HR agent opened to everyone, with an
    HR-only tool).
-6. The C4 drifts above, then the ADRs and the model (OpenBao, the channel, where a tool lives, IT role).
+4. The C4 drifts above, then the ADRs and the model (OpenBao, the channel, where a tool lives, IT role).
