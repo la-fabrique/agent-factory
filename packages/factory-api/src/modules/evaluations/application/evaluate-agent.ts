@@ -1,5 +1,13 @@
 import { digestOf } from '../../../shared/digest.ts';
-import { type EvaluationMark, type EvaluationSummary, type ExampleView, examplesDigestOf, markOf, resultsFor, viewOf } from '../domain/evaluation.ts';
+import {
+    type EvaluationMark,
+    type EvaluationSummary,
+    type ExampleView,
+    evaluatedExamplesOf,
+    examplesDigestOf,
+    markOf,
+    resultsFor
+} from '../domain/evaluation.ts';
 import { examplesById } from '../domain/example.ts';
 import type { EvaluationStore, Evaluator } from './ports.ts';
 
@@ -31,6 +39,6 @@ export class EvaluateAgent {
         };
         await this.store.writeEvaluation(agent, JSON.stringify(summary), run.report);
         // Each example's result goes back to the assistant, which tells Paul which fail and why.
-        return { status: 'evaluated', agent, ...markOf(summary, false), examples: viewOf(examplesById(examples), summary, false).examples };
+        return { status: 'evaluated', agent, ...markOf(summary, false), examples: evaluatedExamplesOf(examplesById(examples), summary) };
     }
 }

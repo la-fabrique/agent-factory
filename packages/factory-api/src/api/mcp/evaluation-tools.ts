@@ -48,5 +48,6 @@ function toEvaluationResult(result: EvaluationRun): CallToolResult {
 
 function lineOf({ question, expected, result }: ExampleView): string {
     if (result?.passed === true) return `- « ${question} » : passe.`;
-    return `- « ${question} » : échoue, la réponse doit dire « ${expected} ». Pourquoi : ${result?.reason ?? 'aucune raison donnée'}`;
+    const mustSay = expected === '' ? '' : `, la réponse doit dire « ${expected} »`;
+    return `- « ${question} » : échoue${mustSay}. Pourquoi : ${result?.reason ?? 'aucune raison donnée'}`;
 }

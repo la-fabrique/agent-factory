@@ -85,6 +85,19 @@ describe('evaluating an agent', () => {
         assert.match(view.examples[1]?.result?.reason ?? '', /10 days/);
     });
 
+    it('gives a result for a case the factory cannot read, named by its id', async () => {
+        const { workspaces, record, evaluate } = await factory({ definition: 'v1' });
+        await record.execute({ agent: 'support-rh', ...LEAVE });
+        await workspaces.writeExample('support-rh', 'written-by-hand', JSON.stringify({ evals: { relevance: ['Mentions "RTT"'] } }));
+        const run = await evaluate.execute('support-rh');
+        assert.ok(run.status === 'evaluated', JSON.stringify(run));
+        assert.equal(run.examples.length, run.total);
+        assert.deepEqual(
+            run.examples.map(example => example.question),
+            [LEAVE.question, 'written-by-hand']
+        );
+    });
+
     it('refuses to evaluate an agent without examples', async () => {
         const { evaluate, evaluator } = await factory({ definition: 'v1' });
         const result = await evaluate.execute('support-rh');

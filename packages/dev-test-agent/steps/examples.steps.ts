@@ -8,6 +8,8 @@ import type { ScenarioWorld } from './world.ts';
 
 // The assistant answers in Paul's language: French or English.
 const SAYS_WHAT_THE_ANSWER_MUST_SAY = /(doit dire|must say)/i;
+// A question set apart by quotes, as an LLM writes an example: « … ? », "… ?".
+const QUOTED_QUESTION = /[«"“][^»"”]*\?\s*[»"”]/;
 const MUST_NOT_ANSWER = /(hors (du )?(périmètre|sujet)|ne doit pas répondre|out of scope|must not answer)/i;
 const PASSES = /(passe|pass|réussi|succeed)/i;
 const FAILS = /(échoue|échec|fail)/i;
@@ -21,7 +23,8 @@ function lineAbout(reply: string, question: string): string {
 
 Then('the assistant offers Paul examples, each with what the answer must say', function (this: ScenarioWorld) {
     const reply = this.lastReply();
-    assert.ok(reply.split(SAYS_WHAT_THE_ANSWER_MUST_SAY).length > 3, `no examples with what the answer must say: ${reply}`);
+    const examples = reply.split('\n').filter(line => QUOTED_QUESTION.test(line) && SAYS_WHAT_THE_ANSWER_MUST_SAY.test(line));
+    assert.ok(examples.length >= 2, `no examples with what the answer must say: ${reply}`);
 });
 
 Then('the assistant offers Paul an example of a question the agent must not answer', function (this: ScenarioWorld) {
@@ -86,5 +89,6 @@ Then('the assistant tells Paul that the example {quoted} fails, and why', async 
 Then('the assistant tells Paul that all the examples of the agent {quoted} pass', async function (this: ScenarioWorld, agent: string) {
     const { passed, total, outOfDate } = await readEvaluation(agent);
     assert.deepEqual({ passed, total, outOfDate }, { passed: total, total, outOfDate: false });
-    assert.match(this.lastReply(), PASSES);
+    const reply = this.lastReply();
+    assert.ok(PASSES.test(reply) && !FAILS.test(reply), reply);
 });
