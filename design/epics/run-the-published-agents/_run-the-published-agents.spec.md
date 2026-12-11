@@ -1,6 +1,6 @@
 ---
 name: Run the published agents
-status: todo
+status: done
 milestone: D1
 priority: 15
 adr: [19]
