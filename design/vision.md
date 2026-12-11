@@ -23,20 +23,25 @@ within the company rules. With it, people:
   the previous one.
 
 The builder is itself an agent, provided with the platform and ready to use from day one. It does
-not define the company rules: it relies on what the company already provides, such as its list of
-validated tools, and only offers those.
+not define the company rules: it relies on the tools the company's IT has validated, and only offers
+those the agent creator's team may use.
+
+The **IT** defines on the platform the company rules that agents must respect: it validates the tools
+and prepares each one for the agents, entering the passwords and addresses the tool needs, which
+agent creators never see, and choosing which teams may use it.
 
 The **factory** checks every agent against these rules before publishing it: an agent that uses a
-tool the company has not validated is never published. It shows what exists: the agents, in
-preparation or available, and the tools they can use. What a published agent does afterwards is
-controlled elsewhere.
+tool the company has not validated, or that its creator's team may not use, is never published. It
+shows what exists: the agents, in preparation or available, and the tools they can use. What a
+published agent does afterwards is controlled elsewhere.
 
 The platform is **sovereign**: a company deploys it on its own infrastructure, without depending on
 any vendor. It is built from open-source building blocks, so no third party can lock it in.
 
 Example: Paul writes to the builder "I want an agent that answers employees about leave". The
 builder asks him two questions and suggests the "HR documents" tool validated by the company. Paul
-also wants payroll data; the builder tells him this tool is not validated and who to ask. Paul tries
+also wants payroll data; the builder tells him his team has no such tool and who to ask: the IT
+prepares one for the payroll managers only, with the access it needs, never shown to Paul. Paul tries
 the agent on five questions his team often asks: one answer is wrong, he tells the builder, which
 fixes the agent. All five pass; Paul publishes it. A month later, the leave policy changes: Paul
 updates the agent and the two examples the new policy changes; all pass and the new version
@@ -45,12 +50,13 @@ replaces the old one.
 ## For whom
 
 | Role          | What they expect                                                            |
-| :------------ | :-------------------------------------------------------------------------- |
-| Agent creator | Build, evaluate and improve an agent by chatting, without technical skills. |
+| :------------ | :--------------------------------------------------------------------------------- |
+| Agent creator | Build, evaluate and improve an agent by chatting, without technical skills.        |
+| IT            | Define the rules agents respect: the validated tools, their access, who uses each. |
 
 ## Out of scope
 
-- Defining the company rules and validating tools: the company does it in its own lists.
+- Who belongs to which team: the company keeps it in its own lists.
 - The chat where colleagues talk with published agents: an existing one is used, not built here.
 - Control over what published agents do: their identity, their usage limits, the tracking of their
   actions.
