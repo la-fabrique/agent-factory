@@ -36,7 +36,4 @@ need.
 - A new access reaches the agent at its next publication at the latest
 - An agent under evaluation reaches its tools with the access the IT entered
 - A published agent is deactivated when the IT withdraws one of its tools
-
-## Open questions
-
-- After its deactivation, does the agent go back to draft, so that Paul builds it again without the tool?
+- A deactivated agent goes back to draft

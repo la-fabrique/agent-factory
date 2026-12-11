@@ -43,3 +43,11 @@ Feature: Use the tools once published
       Given the leave agent is published and uses the tool "Leave balances"
       When the IT withdraws the tool "Payroll data"
       Then the chat offers the agent "conges"
+
+  Rule: A deactivated agent goes back to draft
+
+    @todo
+    Scenario: Paul builds the leave agent again after the IT withdraws the leave balances tool
+      Given the leave agent is published and uses the tool "Leave balances"
+      When the IT withdraws the tool "Leave balances"
+      Then the agent "conges" is a draft
