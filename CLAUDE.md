@@ -30,6 +30,7 @@
 - `README.md` est la page de présentation du projet (marketing) ; la doc développeur est dans `docs/development.md`.
 - Le code fait foi : un commentaire dit seulement le *pourquoi* (contrainte, choix non évident), jamais le *quoi* ni le *comment* que le code révèle. Il est autoportant : compréhensible sans ouvrir un autre document.
 - Aucune référence aux ADR (ADR-…, H…, X…, R…, P…) ni dans les commentaires, ni dans les messages renvoyés (erreurs, logs, réponses d'API, sorties de scripts).
+- Jamais de mention de Claude ni de Claude Code (`Co-Authored-By`, « Generated with ») dans les commits, PR, issues et commentaires.
 - Commande récurrente : script dans `package.json` ; au-delà d'une ligne, logique dans `scripts/`. Un script utilisé par un seul skill va dans `.claude/skills/<skill>/scripts/`, un hook Claude Code dans `.claude/hooks/` ; un script obsolète (aucun appelant) se supprime.
 - Non-régression : passage ciblé pendant le travail (`npm run stack:verify -- <épique>`, puis `stack:verify:failed`), scénarios API seulement ; un seul passage complet, quand le ciblé est vert, à la clôture d'une épique ou à la demande. La CI (`npm run ci:check`, `npm run ci:stack`) passe tout : scénarios complets, `@slow` et preuves navigateur `@e2e`.
 - Avant d'ajouter une fonction : chercher par intention dans le package (synonymes, couche équivalente, fichier hérité) si elle existe déjà. Annoncer les candidats trouvés.
