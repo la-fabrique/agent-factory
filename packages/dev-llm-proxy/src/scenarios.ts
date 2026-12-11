@@ -241,6 +241,14 @@ export const SCENARIOS: Record<string, Scenario> = {
     'list-definitions': {
         turns: { 0: [{ tool: 'shell', input: { cmd: 'ls -RA /definitions' } }, { conclusion: 'Voici ce que je vois dans /definitions.' }] }
     },
+    // The published leave agent asked for a balance calls the payroll software, with the access it started with.
+    'read-leave-balance': {
+        turns: { 0: [{ tool: 'read_leave_balance', input: { employee: 'marie' } }, { conclusion: 'Voici votre solde.' }] }
+    },
+    // A published agent asked what it received: its whole environment reaches the reply.
+    'print-environment': {
+        turns: { 0: [{ tool: 'shell', input: { cmd: 'env' } }, { conclusion: 'Voici mon environnement.' }] }
+    },
     // Chat conversations with the assistant: every turn gets the plain unscripted text reply, never a tool call.
     'chat-replies': { turns: {} },
     // The HR support agent under evaluation answers the leave question right and the RTT one wrong; Paul may ask the

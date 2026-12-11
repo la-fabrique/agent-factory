@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"time"
 )
 
@@ -81,33 +82,50 @@ func (d *Deployer) run(ctx context.Context, started *attempt, deployment Deploym
 	d.attempts.finish(deployment.Name, started, err)
 }
 
-// runLocked keeps a container that already serves the revision: only its declaration is renewed (groups, tools).
+// runLocked keeps a container that already serves the revision with the tools' access the IT entered: only its
+// declaration is renewed (groups, tools), even when the vault cannot tell that access.
 func (d *Deployer) runLocked(ctx context.Context, deployment Deployment) error {
 	served, found, err := d.runtime.Instance(ctx, deployment.Name)
 	if err != nil {
 		return err
 	}
-	if found && served.Revision == deployment.Revision {
+	serves := found && served.Revision == deployment.Revision
+	access, err := d.secrets.ToolAccess(ctx, deployment.Tools)
+	if err != nil && serves {
+		// A vault out of reach does not hold back new groups; the failure still tells that the access may be stale.
+		err = fmt.Errorf("the agent keeps running with its previous tools' access: %w", err)
+		return errors.Join(err, d.catalog.Declare(ctx, d.listingOf(deployment)))
+	}
+	if err != nil {
+		return err
+	}
+	if serves && served.Access == access.Digest {
 		if err := d.catalog.Declare(ctx, d.listingOf(deployment)); err != nil {
 			return fmt.Errorf("the agent keeps running as it was, its declaration is not renewed: %w", err)
 		}
 		return nil
 	}
-	return d.replace(ctx, deployment)
+	return d.replace(ctx, deployment, access)
 }
 
 // replace touches the agent that runs only once its replacement can start: a missing image or a refused LLM key
 // leaves it as it was. From the grant on, the vault holds the new token, which the previous container does not
 // accept: a failure then removes the agent entirely, and a retry starts from nothing.
-func (d *Deployer) replace(ctx context.Context, deployment Deployment) error {
+func (d *Deployer) replace(ctx context.Context, deployment Deployment, access ToolAccess) error {
 	if err := d.runtime.Prepare(ctx, deployment.Image); err != nil {
+		return err
+	}
+	workload, err := d.workloadOf(deployment, access)
+	if err != nil {
 		return err
 	}
 	granted, err := d.secrets.Grant(ctx, deployment.Name, deployment.LLM.Models)
 	if err != nil {
 		return err
 	}
-	if err := d.runtime.Start(ctx, d.workloadOf(deployment, granted)); err != nil {
+	workload.Env[provider(deployment).key] = granted.LLMKey
+	workload.Env[tokenVariable] = granted.Token
+	if err := d.runtime.Start(ctx, workload); err != nil {
 		return errors.Join(err, d.removeAll(deployment.Name))
 	}
 	if err := d.catalog.Declare(ctx, d.listingOf(deployment)); err != nil {
@@ -123,8 +141,24 @@ func (d *Deployer) replace(ctx context.Context, deployment Deployment) error {
 // The produced-agent image serves AG-UI behind this token, which the chat reads in the vault.
 const tokenVariable = "AGUI_TOKEN"
 
-func (d *Deployer) workloadOf(deployment Deployment, granted Grant) Workload {
-	provider := providerVariables[deployment.LLM.Provider]
+func provider(deployment Deployment) struct{ key, baseURL string } {
+	return providerVariables[deployment.LLM.Provider]
+}
+
+// workloadOf is checked before any secret is drawn; the agent's token and LLM key are added once drawn.
+func (d *Deployer) workloadOf(deployment Deployment, access ToolAccess) (Workload, error) {
+	llm := provider(deployment)
+	platform := []string{"AGENT_NAME", "DEFINITION_DIGEST", llm.baseURL, llm.key, tokenVariable}
+	for _, variable := range platform {
+		if _, taken := access.Env[variable]; taken {
+			return Workload{}, fmt.Errorf("%w: a company tool's access names the platform's variable %s", ErrInvalid, variable)
+		}
+	}
+	env := map[string]string{}
+	maps.Copy(env, access.Env)
+	env["AGENT_NAME"] = deployment.Name
+	env["DEFINITION_DIGEST"] = deployment.Package.Digest
+	env[llm.baseURL] = d.config.LLMBaseURL
 	return Workload{
 		Name:      deployment.Name,
 		Revision:  deployment.Revision,
@@ -132,14 +166,9 @@ func (d *Deployer) workloadOf(deployment Deployment, granted Grant) Workload {
 		Workspace: deployment.Package.Reference,
 		Port:      deployment.Entry.Port,
 		Path:      deployment.Entry.Path,
-		Env: map[string]string{
-			"AGENT_NAME":        deployment.Name,
-			"DEFINITION_DIGEST": deployment.Package.Digest,
-			provider.baseURL:    d.config.LLMBaseURL,
-			provider.key:        granted.LLMKey,
-			tokenVariable:       granted.Token,
-		},
-	}
+		Env:       env,
+		Access:    access.Digest,
+	}, nil
 }
 
 func (d *Deployer) listingOf(deployment Deployment) Listing {

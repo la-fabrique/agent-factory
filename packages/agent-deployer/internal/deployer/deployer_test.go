@@ -3,6 +3,8 @@ package deployer
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -48,7 +50,7 @@ func (f *fakeRuntime) Start(ctx context.Context, w Workload) error {
 	if f.failStart != nil {
 		return f.failStart
 	}
-	f.running[w.Name] = Instance{Revision: w.Revision, Endpoint: "http://agent-" + w.Name + ":8084/ag-ui"}
+	f.running[w.Name] = Instance{Revision: w.Revision, Access: w.Access, Endpoint: "http://agent-" + w.Name + ":8084/ag-ui"}
 	return nil
 }
 
@@ -104,8 +106,24 @@ func (f *fakeCatalog) Withdraw(_ context.Context, name string) error {
 }
 
 type fakeVault struct {
-	mu     sync.Mutex
-	tokens map[string]string
+	mu         sync.Mutex
+	tokens     map[string]string
+	access     map[string]map[string]string
+	failAccess error
+}
+
+// The version follows the values, as a new write in the vault would.
+func (f *fakeVault) CompanyToolAccess(_ context.Context, tool string) (map[string]string, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failAccess != nil {
+		return nil, "", f.failAccess
+	}
+	access, found := f.access[tool]
+	if !found {
+		return map[string]string{}, "", nil
+	}
+	return maps.Clone(access), fmt.Sprint(access), nil
 }
 
 func (f *fakeVault) WriteAgentToken(_ context.Context, agent, token string) error {
@@ -179,7 +197,7 @@ func newFixture() fixture {
 	f := fixture{
 		runtime: &fakeRuntime{running: map[string]Instance{}},
 		catalog: &fakeCatalog{owners: map[string]Owner{}},
-		vault:   &fakeVault{tokens: map[string]string{}},
+		vault:   &fakeVault{tokens: map[string]string{}, access: map[string]map[string]string{}},
 		keys:    &fakeKeys{keys: map[string]string{}},
 	}
 	f.deployer = New(f.runtime, f.catalog, NewSecrets(f.vault, f.keys), Config{LLMBaseURL: "http://llm:8080", DeployTimeout: time.Minute})

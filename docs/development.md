@@ -23,7 +23,8 @@ a container. Scope: `design/vision.md`.
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
 | `agent-registry` | the company's agent registry: agentregistry (Go), a catalog with an External runtime only: it runs no agent, it gives the chat the address each agent answers at |
-| `agent-deployer` | the Docker agent deployer (Go): serves the deployer contract (`design/architecture/contracts/agent-deployer.openapi.yaml`), runs each published agent in a container, draws its token and its LLM key, and declares it in the agent registry |
+| `agent-deployer` | the Docker agent deployer (Go): serves the deployer contract (`design/architecture/contracts/agent-deployer.openapi.yaml`), runs each published agent in a container, draws its token and its LLM key, gives it the access of its company tools, and declares it in the agent registry |
+| `dev-payroll-mcp` | simulated payroll software (MCP, Streamable HTTP), reached by the scenarios' company tools at `http://payroll.dev.internal/mcp`; tells which `Authorization` each tool call carried (`GET /calls`); scenarios only (`compose.test.yml`) |
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the definitions volume |
 
 The chat where people talk with the agents is [Agent Chat](https://github.com/la-fabrique/agent-chat), outside this
@@ -96,6 +97,7 @@ of type `mcp`.
 | Paul, in the factory (`GET /api/company-tools`) | the tools of the teams of his token (`groups` claim of the `factory-ui` client): title and description, never the toolset |
 | the assistant (`list_validated_mcp_servers`) | every prepared tool with its toolset to copy, whatever the team: the factory does not know yet which creator it acts for |
 | factory-api, in OpenBao (token `dev-factory-api-vault-token`, `company-tools/subkeys/*`) | the names of the values entered, never a value |
+| the agent deployer, in OpenBao (token `dev-agent-deployer-vault-token`, `company-tools/data/*`) | the values of the tools a published agent uses, at each start |
 
 A definition's toolset that carries access (type `mcp`, `api`, `openapi`, `a2a`, or an address, a command, headers,
 an environment) must copy a company tool exactly, except `tools` and `instruction`; otherwise it is refused, as a key
@@ -236,14 +238,22 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   the LLM key registry with the definition's models only. The agent reaches the LLM at the deployer's `LLM_BASE_URL`
   in the native variables of its provider (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`; only Anthropic is supported).
   `dev-llm-proxy` accepts only these keys, plus the assistant's and the evaluations' fixed keys.
+- For each start, the deployer also reads in OpenBao (`company-tools/<tool>`) the values the IT entered for the
+  company tools the factory named, and gives them to the agent as environment variables, the names Docker Agent reads
+  in `${env.NAME}`: nothing of the other tools. A tool without values in OpenBao, or whose latest version the IT
+  deleted, needs none, as the factory reads it; a missing `company-tools` mount fails the start. A variable that two tools
+  need, or that a platform variable already uses, fails the start.
 - Once the container answers, the deployer declares the Agent (annotations `la-fabrique.github.io/published-by:
   factory` and `la-fabrique.github.io/auth: static`) and its Deployment on the registry's External runtime
   (`AGENT_REGISTRY_RUNTIME`, `external`), with the host `agent-<name>`.
 - The revision is a hash of what the agent runs (image, workspace digest, entry, LLM, company tools), not of its groups:
-  publishing again unchanged keeps the running container, its token and its key, and only renews the declaration; if
-  the registry refuses it, the agent keeps running as it was. A new revision replaces the container only once its
-  image is there and its LLM key declared: until then a failure leaves the running agent untouched. The previous LLM
-  key is revoked once the new container answers.
+  publishing again unchanged, with the same versions of its company tools' access (label `ai-build.tools-access`, a
+  hash of the kv v2 versions, never of the values), keeps the running container, its token and its key, and only
+  renews the declaration: an access the IT wrote again restarts the agent at its next publication. If the vault cannot
+  be read, the declaration is still renewed and the publication fails, since the access may be stale. If the registry
+  refuses it, the agent keeps running as it was. A new
+  revision replaces the container only once its image is there and its LLM key declared: until then a failure leaves
+  the running agent untouched. The previous LLM key is revoked once the new container answers.
 - A newer request for the same agent, or its removal, stops the start in progress: only the last request decides
   what runs.
 - The containers restart by themselves (`unless-stopped`) after a crash or a restart of the Docker host.

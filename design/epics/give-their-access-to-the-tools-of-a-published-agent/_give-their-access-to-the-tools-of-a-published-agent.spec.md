@@ -1,6 +1,6 @@
 ---
 name: Give their access to the tools of a published agent
-status: todo
+status: done
 milestone: D2
 priority: 14
 adr: [6]

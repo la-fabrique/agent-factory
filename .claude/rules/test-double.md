@@ -2,6 +2,7 @@
 paths:
   - "packages/dev-llm-proxy/**"
   - "packages/dev-registry-llm-key/**"
+  - "packages/dev-payroll-mcp/**"
 ---
 
 # Archétype test-double : mock piloté par scénarios
