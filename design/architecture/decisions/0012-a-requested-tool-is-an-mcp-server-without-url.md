@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-08
 elements: [toolRequests, validatedMcpCatalog, mcpToolsServer, restApi, agentStates, registryApi]
 supersedes: null
-superseded-by: null
+superseded-by: "0022"
 ---
 # 0012. A requested tool is an MCP server without a URL
 

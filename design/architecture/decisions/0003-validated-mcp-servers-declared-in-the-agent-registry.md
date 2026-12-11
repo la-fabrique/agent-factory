@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-03
 elements: [validatedMcpCatalog, definitionCheck, agentPublication, registryApi, validatedMcpServers]
 supersedes: null
-superseded-by: null
+superseded-by: "0021"
 ---
 # 0003. Validated MCP servers declared in the agent registry
 

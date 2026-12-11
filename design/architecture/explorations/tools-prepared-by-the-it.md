@@ -141,12 +141,17 @@ Consequences:
 - Roadmap and epics rewritten on the leave example: F9 "Use the tools of the team", B5 "Offer the tools of the
   team", D2 "Give their access to the tools of a published agent". Every scenario is still to implement.
 
+- Decisions recorded: [ADR 21](../decisions/0021-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)
+  (replaces ADR 3), [ADR 22](../decisions/0022-a-requested-company-tool-is-a-companytool-without-a-toolset.md)
+  (replaces ADR 12) and
+  [ADR 23](../decisions/0023-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md).
+  The notion is named "company tool", kind `CompanyTool`, so it is never mixed with a Docker Agent toolset or a
+  built-in tool; creators still read "tool". One catalogue: a validated MCP server and a requested tool are company
+  tools too. Glossary, principles, risks and hypotheses of the architecture README follow.
+
 ## Left to do
 
-1. The ADRs and the model: the `Tool` kind replacing
-   [ADR 3](../decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md), OpenBao for the tools'
-   values, the link read from the definition, the IT role; then the glossary of the architecture README, which
-   still speaks of company settings.
+1. The C4 model: the IT role, the agent registry holding company tools, the vault holding their access.
 2. The C4 drifts above.
 3. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
    agent", the tool requests): rewrite them on tools with teams.
