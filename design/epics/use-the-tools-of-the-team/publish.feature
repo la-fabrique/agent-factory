@@ -10,7 +10,6 @@ Feature: Publish with the tools of the team
 
   Rule: A tool the creator's team no longer has blocks the publication
 
-    @todo
     Scenario: The IT withdraws the leave balances tool before the publication
       Given the IT withdraws the tool "Leave balances"
       When Paul asks the assistant to publish the agent
@@ -26,7 +25,6 @@ Feature: Publish with the tools of the team
 
   Rule: A tool whose access the IT has not entered blocks the publication
 
-    @todo
     Scenario: The key of the leave balances tool is missing
       Given the IT has not entered the access of the tool "Leave balances"
       When Paul asks the assistant to publish the agent

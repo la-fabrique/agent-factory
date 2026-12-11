@@ -17,7 +17,7 @@ export type AgentDeployment = {
     digest: string;
     /** The agent's own LLM key is limited to these models. */
     llm: { provider: string; models: string[] };
-    /** Names of the agent registry's MCP servers the agent uses. */
+    /** Names of the company tools the agent uses: the deployer gives it their access. */
     tools: string[];
     /** The company's groups the chat offers the agent to; none: everyone. */
     groups: string[];
@@ -33,4 +33,10 @@ export interface AgentOwners {
 export interface AgentDeployer {
     /** Resolves once the agent answers with this deployment and the chat offers it. */
     deploy(deployment: AgentDeployment): Promise<void>;
+}
+
+// The factory reads which values the IT entered, never a value.
+export interface CompanyToolAccess {
+    /** The variables of the company tool whose value the IT entered; none when it entered nothing. */
+    enteredVariablesOf(tool: string): Promise<string[]>;
 }

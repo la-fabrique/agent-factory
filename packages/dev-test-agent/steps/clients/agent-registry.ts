@@ -77,30 +77,36 @@ export async function listRegistryRuntimeTypes(): Promise<string[]> {
 const APPLIED_BY_SCENARIO = 'la-fabrique.github.io/applied-by-scenario';
 const TOOL_STATE = 'la-fabrique.github.io/tool-state';
 
-/** As the company does once the tool is built: declares it with its URL, as a validated MCP server. */
-export async function validateMcpServer(name: string): Promise<void> {
+/** Applies a resource as the company's publisher, marked as the scenario's own so that the next scenario removes it. */
+export async function applyAsCompany(resource: {
+    kind: string;
+    metadata: { name: string; annotations?: Record<string, string> };
+    spec: unknown;
+}): Promise<void> {
+    const { name, annotations } = resource.metadata;
     const response = await fetch(new URL('/v0/apply', registryUrl), {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${await registryBearerOf(PUBLISHER)}` },
-        body: JSON.stringify({
-            apiVersion: 'ar.dev/v1alpha1',
-            kind: 'MCPServer',
-            metadata: { name, annotations: { [APPLIED_BY_SCENARIO]: 'true' } },
-            spec: { remote: { type: 'streamable-http', url: `http://${name}.dev.internal/mcp` } }
-        })
+        body: JSON.stringify({ apiVersion: 'ar.dev/v1alpha1', ...resource, metadata: { name, annotations: { ...annotations, [APPLIED_BY_SCENARIO]: 'true' } } })
     });
     const body = (await response.json()) as { results?: { status?: string; error?: string }[] };
     if (!response.ok || body.results?.some(result => result.status === 'failed'))
-        throw new Error(`agent registry: ${name} not validated: ${JSON.stringify(body)}`);
+        throw new Error(`agent registry: ${resource.kind} ${name} refused: ${JSON.stringify(body)}`);
 }
 
-/** Removes the tools requested and the MCP servers validated by scenarios: the company's own servers stay. */
-export async function removeScenarioMcpServers(): Promise<void> {
-    const servers = (await readAll('/v0/mcpservers?latestOnly=true')).flatMap(server => {
-        const { name, labels, annotations } = (server.metadata ?? {}) as Resource['metadata'] & { labels?: Record<string, string> };
+/** Removes a company tool, as the IT withdraws it. */
+export async function removeCompanyTool(name: string): Promise<void> {
+    await registry('DELETE', `/v0/companytools/${encodeURIComponent(name)}/latest`);
+}
+
+/** Removes the tools requested and the company tools prepared by scenarios: the company's own tools stay. */
+export async function removeScenarioCompanyTools(): Promise<string[]> {
+    const tools = (await readAll('/v0/companytools?latestOnly=true')).flatMap(tool => {
+        const { name, labels, annotations } = (tool.metadata ?? {}) as Resource['metadata'] & { labels?: Record<string, string> };
         return name !== undefined && (labels?.[TOOL_STATE] !== undefined || annotations?.[APPLIED_BY_SCENARIO] !== undefined) ? [name] : [];
     });
-    for (const name of servers) await registry('DELETE', `/v0/mcpservers/${name}/latest`);
+    for (const name of tools) await removeCompanyTool(name);
+    return tools;
 }
 
 /** The token the chat calls the agent with, as it reads it in the vault. */

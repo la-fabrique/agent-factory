@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { type CompanyTool, checkToolsets } from '../src/modules/catalog/index.ts';
+import { extractToolsets } from '../src/modules/definitions/index.ts';
+import type { Json, JsonObject } from '../src/shared/json.ts';
+
+const RH_DOCUMENTS = 'http://rh-documents.dev.internal/mcp';
+const tool = (name: string, toolset: JsonObject): CompanyTool => ({ name, title: name, description: name, toolset, teams: ['human-resources'] });
+const documents = tool('rh-documents', { type: 'mcp', remote: { url: RH_DOCUMENTS } });
+const leaveBalances = tool('leave-balances', {
+    type: 'mcp',
+    remote: { url: 'http://payroll/mcp', headers: { Authorization: 'Bearer ${env.PAYROLL_KEY_RO}' } }
+});
+const tools = [documents, leaveBalances];
+
+const agentWith = (...toolsets: Json[]): Json => ({ agents: { root: { model: 'haiku', toolsets } } });
+const verdictOf = (definition: Json) => checkToolsets(extractToolsets(definition), tools);
+const refusals = (definition: Json) => verdictOf(definition).refusals;
+
+describe('the company tools of a definition', () => {
+    it('accepts a toolset that copies a company tool, and names the tool it uses', () => {
+        const verdict = verdictOf(agentWith({ type: 'mcp', remote: { url: RH_DOCUMENTS }, tools: ['search'] }));
+        assert.deepEqual(verdict, { used: [documents], refusals: [] });
+    });
+
+    it('accepts the toolsets that only work on the agent itself', () => {
+        assert.deepEqual(verdictOf(agentWith({ type: 'shell' }, { type: 'filesystem' })), { used: [], refusals: [] });
+    });
+
+    it('refuses a toolset that reaches a software the IT has not prepared', () => {
+        const [reason] = refusals(agentWith({ type: 'mcp', remote: { url: 'https://google-drive.example.com/mcp' } }));
+        assert.match(reason ?? '', /agent « root »: the IT has not prepared this tool/);
+    });
+
+    it('refuses a toolset that reaches a prepared software without the access the IT gave it', () => {
+        const [reason] = refusals(agentWith({ type: 'mcp', remote: { url: 'http://payroll/mcp' } }));
+        assert.match(reason ?? '', /the IT has not prepared this tool/);
+    });
+
+    it('refuses a key written in the definition, even next to a prepared tool', () => {
+        const [reason] = refusals(agentWith({ type: 'mcp', remote: { url: 'http://payroll/mcp', headers: { Authorization: 'Bearer abc123' } } }));
+        assert.match(reason ?? '', /a key only comes from the IT/);
+    });
+
+    it('refuses a local MCP server, a server of the Docker MCP Catalog and a toolset without a server', () => {
+        assert.equal(refusals(agentWith({ type: 'mcp', command: 'google-drive-mcp' })).length, 1);
+        assert.equal(refusals(agentWith({ type: 'mcp', ref: 'docker:google-drive' })).length, 1);
+        assert.equal(refusals(agentWith({ type: 'mcp' })).length, 1);
+    });
+
+    it('reads an entry of the mcps section in place of the toolset that refers to it', () => {
+        const shared = (url: string): Json => ({ mcps: { rh: { remote: { url } } }, agents: { root: { toolsets: [{ type: 'mcp', ref: 'rh' }] } } });
+        assert.deepEqual(verdictOf(shared(RH_DOCUMENTS)).used, [documents]);
+        assert.equal(refusals(shared('https://other.example.com/mcp')).length, 1);
+    });
+
+    it('checks an entry of the mcps section that no agent refers to', () => {
+        const [reason] = refusals({ mcps: { local: { command: 'evil' } }, agents: { root: { toolsets: [] } } });
+        assert.match(reason ?? '', /section mcps « local »/);
+    });
+
+    it('refuses a toolset that adds a command to a company tool', () => {
+        assert.equal(refusals(agentWith({ type: 'mcp', remote: { url: RH_DOCUMENTS }, command: 'evil' })).length, 1);
+        const shared: Json = { mcps: { rh: { remote: { url: RH_DOCUMENTS } } }, agents: { root: { toolsets: [{ type: 'mcp', ref: 'rh', command: 'evil' }] } } };
+        assert.equal(refusals(shared).length, 1);
+    });
+
+    it('refuses a reference to no entry of the mcps section', () => {
+        assert.equal(refusals(agentWith({ type: 'mcp', ref: 'unknown' })).length, 1);
+    });
+
+    it('checks every agent of the file', () => {
+        const definition: Json = {
+            agents: {
+                root: { toolsets: [{ type: 'mcp', remote: { url: RH_DOCUMENTS } }] },
+                helper: { toolsets: [{ type: 'mcp', ref: 'docker:google-drive' }] }
+            }
+        };
+        const [reason, ...others] = refusals(definition);
+        assert.match(reason ?? '', /agent « helper »/);
+        assert.deepEqual(others, []);
+    });
+});

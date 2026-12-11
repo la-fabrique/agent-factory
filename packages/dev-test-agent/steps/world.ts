@@ -1,8 +1,9 @@
 import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
 import { removeDeployedAgent } from './clients/agent-deployer.ts';
-import { listFactoryPublishedAgents, removeScenarioMcpServers, sendToAgent } from './clients/agent-registry.ts';
+import { listFactoryPublishedAgents, sendToAgent } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
-import type { Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply, ValidatedMcpServer } from './clients/factory.ts';
+import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
+import { removeScenarioTools } from './clients/it.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
 import { selectLlmKeyRegistryScenario } from './clients/llm-key-registry.ts';
 
@@ -24,7 +25,7 @@ export class ScenarioWorld extends World {
     /** What Paul sees in the factory. */
     factory: Factory = 'with-chat';
     agents: FactoryAgent[] = [];
-    mcpServers: { servers: ValidatedMcpServer[] } | { unavailable: string } | undefined;
+    mcpServers: { servers: CompanyToolSummary[] } | { unavailable: string } | undefined;
     settings: FactorySettings | undefined;
     /** The address Paul's browser goes to from the factory. */
     openedLink: string | undefined;
@@ -46,6 +47,10 @@ export class ScenarioWorld extends World {
     llmKeysAtPublication = new Map<string, string[]>();
     /** The requested tool Paul opened in the factory. */
     openedTool: OpenedTool | undefined;
+    /** The agent the scenario made ready: the one Paul asks to publish. */
+    readyAgent = 'support-rh';
+    /** What the last page of the factory showed of the company tools: a list, one tool, or the tools of an agent. */
+    companyTools: { page: 'list' | 'tool' | 'agent'; tools: CompanyToolSummary[]; agents: string[]; raw: string } | undefined;
 
     openConversation(): void {
         this.threadId = undefined;
@@ -85,7 +90,7 @@ BeforeStep(function (this: ScenarioWorld, { pickleStep }) {
 Before(async () => {
     await expectReplies('build-support-rh');
     for (const agent of await listFactoryPublishedAgents()) await removeDeployedAgent(agent);
-    await removeScenarioMcpServers();
+    await removeScenarioTools();
     await selectLlmKeyRegistryScenario('dev');
     await emptyDefinitions();
 });

@@ -31,7 +31,8 @@ export type ToolRequest = {
     offers: { description: boolean; states: ToolRequestMove[] };
 };
 
-export type McpServer = { name: string; description?: string; url: string };
+/** A tool the IT prepared for one of Paul's teams: the factory never shows its access. */
+export type CompanyTool = { name: string; title: string; description: string };
 
 /** chatUrl: the company's chat, absent when none is configured. */
 export type FactorySettings = { chatUrl?: string };
@@ -77,8 +78,18 @@ export async function readWorkspaceFile(agent: string, path: string): Promise<st
     return (await readJson<{ content: string }>(`/api/agents/${encodeURIComponent(agent)}/files/${filePath}`)).content;
 }
 
-export async function listMcpServers(): Promise<McpServer[]> {
-    return (await readJson<{ servers: McpServer[] }>('/api/mcp-servers')).servers;
+/** The tools of Paul's teams. */
+export async function listCompanyTools(): Promise<CompanyTool[]> {
+    return (await readJson<{ tools: CompanyTool[] }>('/api/company-tools')).tools;
+}
+
+/** A tool of Paul's teams, and the agents that use it. */
+export async function openCompanyTool(name: string): Promise<{ tool: CompanyTool; agents: string[] }> {
+    return readJson<{ tool: CompanyTool; agents: string[] }>(`/api/company-tools/${encodeURIComponent(name)}`);
+}
+
+export async function listAgentTools(agent: string): Promise<CompanyTool[]> {
+    return (await readJson<{ tools: CompanyTool[] }>(`/api/agents/${encodeURIComponent(agent)}/tools`)).tools;
 }
 
 export async function listToolRequests(): Promise<ToolRequest[]> {

@@ -67,3 +67,10 @@ function realmKeys(certsUrl: string): (kid: string) => Promise<KeyObject | undef
         return known.get(kid);
     };
 }
+
+/** The person's groups in a token already checked: their teams, as the company's identity provider names them. */
+export function groupsOf(authorization: string | undefined): string[] {
+    const payload = decoded(/^Bearer (\S+)$/.exec(authorization ?? '')?.[1]?.split('.')[1] ?? '');
+    const groups = payload?.groups;
+    return Array.isArray(groups) ? groups.filter((group): group is string => typeof group === 'string') : [];
+}

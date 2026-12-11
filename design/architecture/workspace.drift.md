@@ -1,13 +1,8 @@
-# C4 drift — whole model
+# C4 drift — containers of factory-api, factory-ui and agent-registry
 
-Date: 2026-12-11. Scope: every element of `workspace.json` and of the files it includes.
-
-## Unmodelled
-- Landing site (static site deployed to GitHub Pages)
+Date: 2026-12-11. Scope: Factory web app, Factory API and its components, Agent registry.
 
 ## Differs
-- Produced agent → Company tool systems: the code lets a definition reach a company system only as a remote MCP server by its URL, with no access given; the model says MCP or HTTP, through company tools
-- Docker deployer → Vault: the code only writes and deletes the agent token; the model also has it read the access of the agent's company tools
 - IT → Agent registry: the registry has no `CompanyTool` kind, company tools are declared as `MCPServer` resources without teams; the model says `CompanyTool` files
 - Company tools access → Agent registry: the code reads `MCPServer` resources; the model says `CompanyTool` resources
 - Tool requests → Agent registry: the code applies and reads `MCPServer` resources; the model says `CompanyTool` resources

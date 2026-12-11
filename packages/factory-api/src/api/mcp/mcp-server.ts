@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { DeclareAgentReady, ReadyDeclaration } from '../../modules/agents/index.ts';
-import type { ListValidatedMcpServers } from '../../modules/catalog/index.ts';
+import type { ListCompanyTools } from '../../modules/catalog/index.ts';
 import type { SubmissionResult, SubmitAgentDefinition } from '../../modules/definitions/index.ts';
 import type { PublicationResult, PublishAgent } from '../../modules/publication/index.ts';
 import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
@@ -12,7 +12,7 @@ import { pathOf, type RequestHandler } from '../http/index.ts';
 import { type EvaluationToolsUseCases, registerEvaluationTools } from './evaluation-tools.ts';
 
 export type AssistantToolsUseCases = {
-    listValidatedMcpServers: ListValidatedMcpServers;
+    listCompanyTools: ListCompanyTools;
     submitAgentDefinition: SubmitAgentDefinition;
     declareAgentReady: DeclareAgentReady;
     publishAgent: PublishAgent;
@@ -44,7 +44,7 @@ export function createAssistantToolsHandler(useCases: AssistantToolsUseCases, se
 }
 
 function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToolsSettings): McpServer {
-    const { listValidatedMcpServers, submitAgentDefinition, declareAgentReady, publishAgent } = useCases;
+    const { listCompanyTools, submitAgentDefinition, declareAgentReady, publishAgent } = useCases;
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
     registerRequestTools(server, useCases);
@@ -53,11 +53,11 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
         'list_validated_mcp_servers',
         {
             description:
-                "Liste les serveurs MCP validés par l'entreprise. Ce sont les seuls que l'agent produit peut utiliser, chacun comme toolset mcp distant vers son URL.",
+                "Liste les serveurs MCP que l'IT de l'entreprise a préparés. L'agent produit n'atteint un logiciel de l'entreprise que par eux, chacun comme toolset mcp distant vers son URL.",
             annotations: { readOnlyHint: true }
         },
         async (): Promise<CallToolResult> => {
-            const servers = await listValidatedMcpServers.execute();
+            const servers = await listCompanyTools.validatedMcpServers();
             return { content: [{ type: 'text', text: JSON.stringify(servers, null, 2) }], structuredContent: { servers } };
         }
     );
@@ -65,7 +65,7 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
         'submit_agent_definition',
         {
             description:
-                "Soumet la définition YAML Docker Agent de l'agent produit. Elle est refusée si un toolset mcp n'est pas un serveur validé ou si Docker Agent ne peut pas la charger ; le motif est rendu pour corriger et resoumettre.",
+                "Soumet la définition YAML Docker Agent de l'agent produit. Elle est refusée si un toolset atteint un logiciel autrement que par un outil préparé par l'IT, avec un accès écrit dans la définition, ou si Docker Agent ne peut pas la charger ; le motif est rendu pour corriger et resoumettre.",
             inputSchema: {
                 name: z.string().describe("Nom court de l'agent, en minuscules et tirets (exemple : support-rh)"),
                 yaml: z.string().describe('Définition YAML Docker Agent complète')

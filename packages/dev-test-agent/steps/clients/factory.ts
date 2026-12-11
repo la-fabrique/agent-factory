@@ -2,6 +2,9 @@ import { factoryTokenOf } from './oidc.ts';
 
 export type ValidatedMcpServer = { name: string; title?: string; description?: string; url: string };
 
+/** What the factory shows of a company tool: never its toolset, which holds its access. */
+export type CompanyToolSummary = { name: string; title: string; description: string };
+
 /** The factory of the platform, or the same one started without a chat, its agent registry or its agent deployer, or
  * publishing from an image whose agent never starts. */
 export type Factory = 'with-chat' | 'without-chat' | 'without-registry' | 'without-deployer' | 'with-unstartable-agent';
@@ -144,13 +147,13 @@ export async function findAgentState(name: string): Promise<FactoryAgent['state'
     return (await listAgents()).find(agent => agent.name === name)?.state;
 }
 
-/** The validated MCP servers the factory shows, or the reason it cannot list them. */
-export async function listMcpServersInFactory(factory: Factory): Promise<{ servers: ValidatedMcpServer[] } | { unavailable: string }> {
-    const response = await fetch(`${FACTORY_URLS[factory]}/api/mcp-servers`, await asPaul());
-    const body = (await response.json()) as { servers?: ValidatedMcpServer[]; error?: string };
-    if (response.status === 200 && body.servers !== undefined) return { servers: body.servers };
+/** The company tools the factory shows Paul, or the reason it cannot list them. */
+export async function listMcpServersInFactory(factory: Factory): Promise<{ servers: CompanyToolSummary[] } | { unavailable: string }> {
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/company-tools`, await asPaul());
+    const body = (await response.json()) as { tools?: CompanyToolSummary[]; error?: string };
+    if (response.status === 200 && body.tools !== undefined) return { servers: body.tools };
     if (response.status === 503 && body.error !== undefined) return { unavailable: body.error };
-    throw new Error(`MCP servers: HTTP ${response.status} ${JSON.stringify(body)}`);
+    throw new Error(`company tools: HTTP ${response.status} ${JSON.stringify(body)}`);
 }
 
 export async function readSettings(factory: Factory): Promise<FactorySettings> {

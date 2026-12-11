@@ -13,12 +13,15 @@ import (
 
 	"github.com/agentregistry-dev/agentregistry/pkg/api/v1alpha1"
 	"github.com/agentregistry-dev/agentregistry/pkg/registry"
+	"github.com/agentregistry-dev/agentregistry/pkg/registry/auth"
+	"github.com/agentregistry-dev/agentregistry/pkg/registry/database"
 	"github.com/agentregistry-dev/agentregistry/pkg/types"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/deka/ai-build/agent-registry/internal/access"
 	"github.com/deka/ai-build/agent-registry/internal/agentauth"
+	"github.com/deka/ai-build/agent-registry/internal/companytool"
 	"github.com/deka/ai-build/agent-registry/internal/external"
 )
 
@@ -61,6 +64,11 @@ func run(ctx context.Context) error {
 		AuthnProvider:      access.NewAuthn(ctx, issuer, audience),
 		Authorizers:        rules.Authorizers(),
 		ListFilters:        rules.ListFilters(),
+		// agentregistry migrates its own tables first; the factory's kinds get theirs next.
+		DatabaseFactory: func(ctx context.Context, databaseURL string, base database.Store, _ auth.Authorizer) (database.Store, error) {
+			return base, companytool.Migrate(ctx, databaseURL)
+		},
+		V1Alpha1StoreTables: map[string]string{companytool.Kind: companytool.Table},
 	})
 }
 

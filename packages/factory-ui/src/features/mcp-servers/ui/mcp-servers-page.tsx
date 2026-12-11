@@ -4,7 +4,7 @@ import { AlertDescription, AlertTitle } from 'core-ui/primitives/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'core-ui/primitives/table';
 import { CircleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { McpServer } from '../../../shared/api/factory.ts';
+import type { CompanyTool } from '../../../shared/api/factory.ts';
 import { ToolRequests } from '../../tool-requests/index.ts';
 import { useMcpServers } from '../model/use-mcp-servers.ts';
 
@@ -28,7 +28,7 @@ export function McpServersPage() {
     );
 }
 
-function McpServersTable({ servers }: { servers: McpServer[] }) {
+function McpServersTable({ servers }: { servers: CompanyTool[] }) {
     const { t } = useTranslation();
     if (servers.length === 0) return <p className="text-muted-foreground">{t('tools.none')}</p>;
     return (
@@ -42,7 +42,11 @@ function McpServersTable({ servers }: { servers: McpServer[] }) {
             <TableBody>
                 {servers.map(server => (
                     <TableRow key={server.name} data-mcp-server={server.name}>
-                        <TableCell className="font-medium">{server.name}</TableCell>
+                        <TableCell className="font-medium">
+                            <a className="underline-offset-4 hover:underline" href={`/tools/${encodeURIComponent(server.name)}`}>
+                                {server.title}
+                            </a>
+                        </TableCell>
                         <TableCell>{server.description}</TableCell>
                     </TableRow>
                 ))}

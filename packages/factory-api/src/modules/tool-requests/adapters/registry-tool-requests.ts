@@ -2,19 +2,18 @@ import { type AgentRegistryAccess, callAgentRegistry } from '../../../shared/age
 import type { ToolRegistry } from '../application/ports.ts';
 import { isRequestState, type RequestedTool } from '../domain/requested-tool.ts';
 
-// The company declares a validated tool as a remote streamable HTTP server without this label; a request has no URL
-// yet, so the label is what tells it apart.
+// The IT prepares a company tool with its toolset and without this label; a request has no toolset yet, so the label is
+// what tells it apart.
 export const TOOL_STATE = 'la-fabrique.github.io/tool-state';
 const NEEDED_BY = 'la-fabrique.github.io/needed-by';
-const STREAMABLE_HTTP = 'streamable-http';
-const MCP_SERVERS = '/v0/mcpservers';
+const COMPANY_TOOLS = '/v0/companytools';
 
-type McpServerResource = {
+type CompanyToolResource = {
     metadata?: { name?: unknown; labels?: Record<string, unknown>; annotations?: Record<string, unknown> };
-    spec?: { title?: unknown; description?: unknown; remote?: { type?: unknown; url?: unknown } };
+    spec?: { title?: unknown; description?: unknown; toolset?: unknown };
 };
 
-// The tools requested by the factory, kept as MCPServer resources of the agent registry.
+// The tools requested by the factory, kept as CompanyTool resources of the agent registry, without a toolset.
 export class RegistryToolRequests implements ToolRegistry {
     private readonly registry: AgentRegistryAccess;
 
@@ -26,7 +25,7 @@ export class RegistryToolRequests implements ToolRegistry {
         const tools: RequestedTool[] = [];
         let cursor: string | undefined;
         do {
-            const path = `${MCP_SERVERS}?latestOnly=true${cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`}`;
+            const path = `${COMPANY_TOOLS}?latestOnly=true${cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`}`;
             const page = (await this.call('GET', path)) as { items?: unknown[]; nextCursor?: unknown };
             if (!Array.isArray(page.items)) throw new Error("registre d'agents : réponse illisible (liste items attendue)");
             tools.push(...page.items.flatMap(item => toTool(item) ?? []).filter(tool => tool.state !== 'validated'));
@@ -36,18 +35,18 @@ export class RegistryToolRequests implements ToolRegistry {
     }
 
     async find(name: string): Promise<RequestedTool | undefined> {
-        const resource = await this.call('GET', `${MCP_SERVERS}/${encodeURIComponent(name)}/latest`, undefined);
+        const resource = await this.call('GET', `${COMPANY_TOOLS}/${encodeURIComponent(name)}/latest`, undefined);
         return resource === undefined ? undefined : toTool(resource);
     }
 
-    // Applying replaces the whole resource: every field of the request is written back, never a URL.
+    // Applying replaces the whole resource: every field of the request is written back, never a toolset.
     async save(tool: RequestedTool): Promise<void> {
         if (tool.state === 'validated') throw new Error(`l'outil « ${tool.name} » est validé : seule l'entreprise le déclare`);
         const resource = {
             apiVersion: 'ar.dev/v1alpha1',
-            kind: 'MCPServer',
+            kind: 'CompanyTool',
             metadata: { name: tool.name, labels: { [TOOL_STATE]: tool.state }, annotations: { [NEEDED_BY]: tool.neededBy.join(',') } },
-            spec: { ...(tool.title === undefined ? {} : { title: tool.title }), description: tool.description, source: {} }
+            spec: { ...(tool.title === undefined ? {} : { title: tool.title }), description: tool.description }
         };
         const { results } = ((await this.call('POST', '/v0/apply', resource)) ?? {}) as { results?: { status?: string; error?: string }[] };
         // The registry answers 200 even when it refuses the document: the refusal is in its results.
@@ -69,10 +68,10 @@ export class RegistryToolRequests implements ToolRegistry {
 }
 
 function toTool(item: unknown): RequestedTool | undefined {
-    const { metadata, spec } = (typeof item === 'object' && item !== null ? item : {}) as McpServerResource;
+    const { metadata, spec } = (typeof item === 'object' && item !== null ? item : {}) as CompanyToolResource;
     const name = metadata?.name;
     if (typeof name !== 'string') return undefined;
-    const state = stateOf(metadata?.labels?.[TOOL_STATE], spec?.remote);
+    const state = stateOf(metadata?.labels?.[TOOL_STATE], spec?.toolset);
     if (state === undefined) return undefined;
     const neededBy = metadata?.annotations?.[NEEDED_BY];
     return {
@@ -84,8 +83,8 @@ function toTool(item: unknown): RequestedTool | undefined {
     };
 }
 
-// A labelled server is a request, even with a URL; without a label, only a reachable server is a validated tool.
-function stateOf(label: unknown, remote: { type?: unknown; url?: unknown } | undefined): RequestedTool['state'] | undefined {
+// A labelled tool is a request, even with a toolset; without a label, only a tool with a toolset is prepared.
+function stateOf(label: unknown, toolset: unknown): RequestedTool['state'] | undefined {
     if (label !== undefined) return isRequestState(label) ? label : undefined;
-    return remote?.type === STREAMABLE_HTTP && typeof remote.url === 'string' ? 'validated' : undefined;
+    return typeof toolset === 'object' && toolset !== null ? 'validated' : undefined;
 }

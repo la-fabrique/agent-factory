@@ -130,7 +130,7 @@ describe('requested tools kept in the agent registry', () => {
 
     const resource = (name: string, metadata: Record<string, unknown>, spec: Record<string, unknown>) => ({
         apiVersion: 'ar.dev/v1alpha1',
-        kind: 'MCPServer',
+        kind: 'CompanyTool',
         metadata: { name, ...metadata },
         spec
     });
@@ -146,7 +146,7 @@ describe('requested tools kept in the agent registry', () => {
                 resources.set(applied.metadata.name, applied);
                 return json(200, applyResult);
             }
-            const one = /^\/v0\/mcpservers\/([^/]+)\/latest$/.exec(url.pathname);
+            const one = /^\/v0\/companytools\/([^/]+)\/latest$/.exec(url.pathname);
             if (one !== null) return resources.has(one[1] ?? '') ? json(200, resources.get(one[1] ?? '')) : json(404, {});
             const items = [...resources.values()];
             // Two pages, to read past the first one.
@@ -158,24 +158,24 @@ describe('requested tools kept in the agent registry', () => {
     });
     after(() => registry.close());
 
-    it('writes a request back without URL, and reads it again with the agents that wait for it', async () => {
+    it('writes a request back without a toolset, and reads it again with the agents that wait for it', async () => {
         resources.clear();
         const tools = new RegistryToolRequests(access(apiUrl));
         await tools.save(payroll('being-built', ['support-rh', 'conges-paie']));
         assert.deepEqual(await tools.find('donnees-paie'), payroll('being-built', ['support-rh', 'conges-paie']));
     });
 
-    it('lists the requests on every page, leaving out validated tools and unrelated servers', async () => {
+    it('lists the requests on every page, leaving out prepared tools and unreadable ones', async () => {
         resources.clear();
-        resources.set('rh-documents', resource('rh-documents', {}, { remote: { type: 'streamable-http', url: 'http://rh/mcp' } }));
-        resources.set('bundled', resource('bundled', {}, { source: {} }));
+        resources.set('rh-documents', resource('rh-documents', {}, { description: 'RH', toolset: { type: 'mcp' } }));
+        resources.set('unlabelled', resource('unlabelled', {}, { description: 'no toolset, no state' }));
         await new RegistryToolRequests(access(apiUrl)).save(payroll('requested'));
         assert.deepEqual(await new RegistryToolRequests(access(apiUrl)).listRequested(), [payroll('requested')]);
     });
 
-    it('reads the tool the company declared with its URL as validated', async () => {
+    it('reads the tool the IT prepared with its toolset as validated', async () => {
         resources.clear();
-        resources.set('donnees-paie', resource('donnees-paie', {}, { description: 'Paie', remote: { type: 'streamable-http', url: 'http://paie/mcp' } }));
+        resources.set('donnees-paie', resource('donnees-paie', {}, { description: 'Paie', toolset: { type: 'mcp' } }));
         assert.deepEqual(await new RegistryToolRequests(access(apiUrl)).find('donnees-paie'), {
             name: 'donnees-paie',
             description: 'Paie',

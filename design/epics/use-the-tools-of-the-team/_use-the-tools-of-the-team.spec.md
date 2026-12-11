@@ -42,3 +42,6 @@ and handles them by their name, never by a key.
 ## Open questions
 
 - Paul leaves the HR team after his agent is published: does the agent keep its tools?
+- How does the factory know which creator the assistant acts for, to keep the assistant to the tools of his team?
+  To work on later, from the OAuth capabilities of the latest MCP version. Until then, the assistant offers and
+  accepts every tool the IT prepared, whatever the team.

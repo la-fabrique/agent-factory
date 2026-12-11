@@ -4,6 +4,7 @@ import { AlertDescription, AlertTitle } from 'core-ui/primitives/alert';
 import { CircleAlert, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { fileLinkOf, type OpenedFile, useWorkspace, workspaceAddressOf } from '../model/use-workspace.ts';
+import { AgentTools } from './agent-tools.tsx';
 
 // Read only: Paul checks what the assistant understood; changing a file goes through the assistant.
 export function WorkspacePage() {
@@ -13,6 +14,7 @@ export function WorkspacePage() {
     return (
         <div className="h-full space-y-4 overflow-y-auto p-1">
             <PageHeading title={`${t('workspace.title')} · ${agent}`} lead={t('workspace.lead', { name: agent })} />
+            <AgentTools agent={agent} />
             {files.status === 'loading' && <Loading>{t('session.loading')}</Loading>}
             {files.status === 'unavailable' && <Unavailable reason={files.reason} />}
             {files.status === 'loaded' && (

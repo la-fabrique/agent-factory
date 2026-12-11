@@ -24,7 +24,6 @@ Feature: Check the tools of a definition
 
   Rule: A definition that uses a tool the IT has not prepared is refused
 
-    @todo
     Scenario: A definition reaches the payroll software on its own
       Given Paul has answered all the assistant's questions about the leave agent
       When the assistant finishes a definition that reaches the payroll software without a tool
@@ -33,7 +32,6 @@ Feature: Check the tools of a definition
 
   Rule: A definition never holds a key
 
-    @todo
     Scenario: The assistant writes a key in the definition
       Given Paul has answered all the assistant's questions about the leave agent
       When the assistant finishes a definition that uses the tool "Leave balances" with a key of its own

@@ -90,12 +90,14 @@
         "files": "Files",
         "none": "The assistant has written no file yet.",
         "unavailable": "The workspace is unavailable:",
-        "choose": "Choose a file to read it."
+        "choose": "Choose a file to read it.",
+        "tools": "Tools",
+        "noTool": "This agent uses no tool."
     },
     "tools": {
         "title": "Tool registry",
-        "lead": "The tools validated by the company: those the assistant can offer for your agents.",
-        "none": "No validated tool.",
+        "lead": "The tools the IT prepared for your teams: those your agents may use. Their access stays with the IT.",
+        "none": "No tool for your teams.",
         "unavailable": "The tool list is unavailable:",
         "name": "Tool",
         "description": "Description"
@@ -145,5 +147,10 @@
         "outOfDate": "Out of date: the definition or an example changed since the last evaluation",
         "passes": "Passes",
         "fails": "Fails"
+    },
+    "tool": {
+        "agents": "Agents that use it",
+        "noAgent": "No agent uses this tool.",
+        "unavailable": "The tool is unavailable:"
     }
 }

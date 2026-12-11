@@ -15,3 +15,9 @@ export interface DefinitionLoader {
 export interface DefinitionStore {
     save(name: string, yaml: string): Promise<void>;
 }
+
+// The agents the factory keeps, and the last definition it accepted for each.
+export interface AgentDrafts {
+    names(): Promise<string[]>;
+    draftOf(name: string): Promise<string | undefined>;
+}

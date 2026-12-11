@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { validateMcpServer } from './clients/agent-registry.ts';
 import { changeToolRequest, listAgents, listToolRequests, openToolRequest, requestTool } from './clients/factory.ts';
+import { validateMcpServer } from './clients/it.ts';
 import type { ScenarioWorld } from './world.ts';
 
 const TOOL_STATES: Record<string, string> = { Requested: 'requested', 'Being built': 'being-built', Refused: 'refused', Validated: 'validated' };

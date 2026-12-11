@@ -1,9 +1,9 @@
 import type { Json } from '../../../shared/json.ts';
-import type { ValidatedMcpCatalog } from '../../catalog/index.ts';
-import { extractMcpToolsets } from '../../definitions/index.ts';
+import { type CompanyTool, type CompanyToolCatalog, checkToolsets, variablesOf } from '../../catalog/index.ts';
+import { extractToolsets } from '../../definitions/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
 import { llmAccessOf } from '../domain/llm-access.ts';
-import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness } from './ports.ts';
+import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness, CompanyToolAccess } from './ports.ts';
 
 export type PublicationResult = { status: 'published'; name: string } | { status: 'refused'; reason: string };
 
@@ -12,7 +12,8 @@ type Dependencies = {
     definitions: AgentDefinitions;
     owners: AgentOwners;
     deployer: AgentDeployer;
-    catalog: ValidatedMcpCatalog;
+    catalog: CompanyToolCatalog;
+    access: CompanyToolAccess;
     /** The company's groups an agent may be published for. */
     knownGroups: string[];
 };
@@ -77,25 +78,33 @@ export class PublishAgent {
         if (ready === undefined) return `définition de l'agent « ${name} » illisible`;
         const outcome = llmAccessOf(ready.definition);
         if (!outcome.ok) return `modèle de l'agent « ${name} » : ${outcome.reason}`;
-        const mcpServers = await this.mcpServersOf(ready.definition);
-        if (typeof mcpServers === 'string') return mcpServers;
-        return { name, digest: ready.digest, llm: outcome.access, tools: mcpServers };
-    }
-
-    // The definition names its servers by URL, the registry by resource name. A server withdrawn since the agent was
-    // declared ready refuses the publication: the registry would refuse the agent anyway.
-    private async mcpServersOf(definition: Json): Promise<string[] | string> {
-        const urls = extractMcpToolsets(definition).flatMap(({ source }) => (source.kind === 'remote' ? [source.url] : []));
-        if (urls.length === 0) return [];
-        let validated: Map<string, string>;
         try {
-            validated = new Map((await this.deps.catalog.list()).map(server => [server.url, server.name]));
+            const tools = await this.companyToolsOf(ready.definition);
+            if (typeof tools === 'string') return tools;
+            return { name, digest: ready.digest, llm: outcome.access, tools: tools.map(tool => tool.name) };
         } catch (error) {
             return reasonOf(error);
         }
-        const withdrawn = urls.filter(url => !validated.has(url));
-        if (withdrawn.length > 0) return `serveur MCP qui n'est plus validé : ${[...new Set(withdrawn)].join(', ')}`;
-        return [...new Set(urls.map(url => validated.get(url) ?? url))];
+    }
+
+    // The tools are checked again: the IT may have withdrawn one, or not entered its access yet, since the agent was
+    // declared ready.
+    private async companyToolsOf(definition: Json): Promise<CompanyTool[] | string> {
+        const toolsets = extractToolsets(definition);
+        const { used, refusals } = checkToolsets(toolsets, toolsets.length === 0 ? [] : await this.deps.catalog.list());
+        if (refusals.length > 0) return `the agent uses a tool the IT no longer prepares (${refusals.join('; ')})`;
+        for (const tool of used) {
+            const missing = await this.missingAccessOf(tool);
+            if (missing.length > 0) return `the access of the tool « ${tool.title} » is missing: the IT has not entered ${missing.join(', ')}`;
+        }
+        return used;
+    }
+
+    private async missingAccessOf(tool: CompanyTool): Promise<string[]> {
+        const variables = variablesOf(tool.toolset);
+        if (variables.length === 0) return [];
+        const entered = new Set(await this.deps.access.enteredVariablesOf(tool.name));
+        return variables.filter(variable => !entered.has(variable));
     }
 }
 

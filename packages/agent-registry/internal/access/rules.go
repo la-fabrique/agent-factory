@@ -10,6 +10,8 @@ import (
 	"github.com/agentregistry-dev/agentregistry/pkg/types"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/deka/ai-build/agent-registry/internal/companytool"
 )
 
 // visibleAgent is true for an agent row `a` meant for everyone, or for one of the groups in $1.
@@ -62,7 +64,7 @@ func (r *Rules) Authorizers() map[string]types.Authorizer {
 	authorizers := map[string]types.Authorizer{}
 	for _, kind := range []string{
 		v1alpha1.KindMCPServer, v1alpha1.KindSkill, v1alpha1.KindPlugin, v1alpha1.KindPrompt,
-		v1alpha1.KindRuntime, v1alpha1.KindModel,
+		v1alpha1.KindRuntime, v1alpha1.KindModel, companytool.Kind,
 	} {
 		authorizers[kind] = r.authorizer("")
 	}

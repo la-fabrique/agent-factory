@@ -75,7 +75,7 @@ Given('the agent {quoted} is published', async function (this: ScenarioWorld, ag
 });
 
 When('Paul asks the assistant to publish the agent', async function (this: ScenarioWorld) {
-    await askToPublish(this, 'support-rh');
+    await askToPublish(this, this.readyAgent);
 });
 
 When('Paul asks the assistant to publish the agent {quoted}', async function (this: ScenarioWorld, agent: string) {
