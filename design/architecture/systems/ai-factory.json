@@ -202,6 +202,11 @@
         "description": "Reads the company tools of the creator's teams from"
       },
       {
+        "from": "restApi",
+        "to": "definitionCheck",
+        "description": "Reads the company tools an agent uses from"
+      },
+      {
         "from": "mcpToolsServer",
         "to": "validatedMcpCatalog",
         "description": "Reads the company tools of the creator's teams from"
