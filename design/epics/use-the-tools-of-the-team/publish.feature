@@ -1,4 +1,4 @@
-@ADR-19
+@ADR-6
 Feature: Publish with the tools of the team
   Paul publishes an agent that uses tools. The factory checks again that his team still has each one and that the IT
   entered its access: otherwise the agent is not published, and Paul sees why.

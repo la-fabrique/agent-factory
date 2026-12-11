@@ -3,7 +3,7 @@ name: Run the published agents
 status: done
 milestone: D1
 priority: 15
-adr: [19]
+adr: [6]
 packages: [agent-deployer, factory-api, agent-registry]
 ---
 

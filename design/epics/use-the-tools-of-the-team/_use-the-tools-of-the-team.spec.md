@@ -3,7 +3,7 @@ name: Use the tools of the team
 status: todo
 milestone: F9
 priority: 13
-adr: [4, 10, 19]
+adr: [4, 6, 10]
 packages: [factory-api, factory-ui, agent-registry]
 ---
 

@@ -1,4 +1,4 @@
-@ADR-19
+@ADR-6
 Feature: Replace the access of a tool
   The IT replaces the key of a tool, for instance when it expires. The agents that use the tool get the new key
   without Paul changing anything.

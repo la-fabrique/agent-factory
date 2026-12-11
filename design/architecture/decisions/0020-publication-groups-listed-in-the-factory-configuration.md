@@ -1,16 +1,16 @@
 ---
 status: accepted
 date: 2026-12-10
-elements: [agentPublication, mcpToolsServer, assistant, registryApi, agentChat, factoryUi]
+elements: [agentPublication, mcpToolsServer, assistant, deployerApi, registryApi, agentChat, factoryUi]
 supersedes: null
 superseded-by: null
 ---
-# 0025. Publication groups listed in the factory's configuration
+# 0020. Publication groups listed in the factory's configuration
 
 ## Context
 
 The registry offers an agent only to the groups of its `la-fabrique.github.io/groups` annotation
-([ADR 24](0024-the-agent-registry-requires-a-keycloak-token.md)). Paul chooses who uses his agent when he publishes
+([ADR 8](0008-the-agent-registry-requires-a-keycloak-token.md)). Paul chooses who uses his agent when he publishes
 it, through the assistant: none (everyone), one or several groups. A Keycloak realm also holds groups that are not
 meant for publication (the agent creators, technical groups).
 
@@ -25,8 +25,9 @@ meant for publication (the agent creators, technical groups).
 
 factory-api reads the groups from `AGENT_GROUPS`, comma-separated. The MCP tool `list_agent_groups` gives them to the
 assistant; `publish_agent` takes the groups Paul chose and refuses any other one, giving the possible ones. The
-factory writes them in the `la-fabrique.github.io/groups` annotation of the `Agent`, and leaves it out when Paul
-chose none. Republishing replaces them.
+factory gives them to the agent deployer
+([ADR 6](0006-published-agents-run-through-an-agent-deployer.md)), which writes them in the
+`la-fabrique.github.io/groups` annotation of the `Agent`, and leaves it out when Paul chose none. Republishing replaces them.
 
 The assistant and the chat's link to the factory (Agent Chat's app links, `APP_LINKS_FILE`) are both for the
 `agent-creators` group only: whoever reaches the assistant reaches the factory.
@@ -34,7 +35,8 @@ The assistant and the chat's link to the factory (Agent Chat's app links, `APP_L
 ```
 Paul ──"who can use it?"──▶ assistant ──list_agent_groups──▶ factory-api: human-resources, it, executive-committee
 Paul ──"for human-resources"──▶ assistant ──publish_agent support-rh [human-resources]──▶ factory-api
-factory-api ──Agent support-rh, groups: human-resources──▶ agent registry
+factory-api ──publish support-rh [human-resources]──▶ agent deployer
+agent deployer ──Agent support-rh, groups: human-resources──▶ agent registry
 Marie (human-resources) ──chat──▶ sees support-rh        Jean (it) ──chat──▶ does not
 ```
 

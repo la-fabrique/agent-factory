@@ -3,7 +3,7 @@ name: Give their access to the tools of a published agent
 status: todo
 milestone: D2
 priority: 14
-adr: [19]
+adr: [6]
 packages: [agent-deployer, factory-api]
 ---
 

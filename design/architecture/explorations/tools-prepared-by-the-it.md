@@ -84,14 +84,7 @@ Consequences:
 
 - Vision: the IT role, which defines on the platform the rules agents respect (validated tools, their access, the
   teams that may use each); out of scope reduced to "who belongs to which team". Commit `e94bfea`, not pushed.
-- C4 drift on factory-api and factory-ui (`workspace.drift.md`), not yet decided:
-  - unmodelled: publication → workspaces, Docker Agent CLI → workspaces, Docker Agent CLI → workspaces volume;
-  - [ADR 3](../decisions/0003-validated-mcp-servers-declared-in-the-agent-registry.md),
-    [ADR 24](../decisions/0024-the-agent-registry-requires-a-keycloak-token.md) and
-    [ADR 25](../decisions/0025-publication-groups-listed-in-the-factory-configuration.md) still show the factory
-    applying `Agent` to the registry, while the model has the deployer publish since
-    [ADR 19](../decisions/0019-published-agents-run-through-an-agent-deployer.md);
-  - two ADRs shared number 0015 and two 0016: the later pair is now 24 and 25.
+- C4 drift on factory-api and factory-ui (`workspace.drift.md`), closed since: see "Done since".
 
 ## Decided since
 
@@ -141,10 +134,10 @@ Consequences:
 - Roadmap and epics rewritten on the leave example: F9 "Use the tools of the team", B5 "Offer the tools of the
   team", D2 "Give their access to the tools of a published agent". Every scenario is still to implement.
 
-- Decisions recorded: [ADR 21](../decisions/0021-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)
-  (replaces ADR 3), [ADR 22](../decisions/0022-a-requested-company-tool-is-a-companytool-without-a-toolset.md)
-  (replaces ADR 12) and
-  [ADR 23](../decisions/0023-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md).
+- Decisions recorded: [ADR 3](../decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)
+  (company tool), [ADR 12](../decisions/0012-a-requested-company-tool-is-a-companytool-without-a-toolset.md)
+  (requested company tool) and
+  [ADR 19](../decisions/0019-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md).
   The notion is named "company tool", kind `CompanyTool`, so it is never mixed with a Docker Agent toolset or a
   built-in tool; creators still read "tool". One catalogue: a validated MCP server and a requested tool are company
   tools too. Glossary, principles, risks and hypotheses of the architecture README follow.
@@ -154,13 +147,14 @@ Consequences:
   labels moved from "validated MCP servers" to "company tools". The ids `validatedMcpServers` and
   `validatedMcpCatalog` are kept, since the ADRs name them.
 
-- C4 drift: the three unmodelled relationships are in the model. ADR 3 is superseded, so its drift is closed.
+- C4 drift: the three unmodelled relationships are in the model.
+- ADRs compacted and renumbered from 1 to 20: the replaced ones are merged into their successor, no number is shared
+  any more, and the ADRs on the registry token, the publication groups and the LLM key say that the agent deployer
+  writes the registry and draws the agent's secrets.
 
 ## Left to do
 
-1. The C4 drifts left, both to decide: ADR 24 (registry token) and ADR 25 (publication groups) still show the
-   factory applying `Agent`, which the deployer does since ADR 19; two ADRs shared number 0015 and two 0016: the later pair is now 24 and 25.
-   `workspace.drift.md` dates from before these changes: run the skill `c4-drift` again once they are decided.
+1. Run the skill `c4-drift` again: `workspace.drift.md` dates from before the model changes and the compaction.
 2. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
    agent", the tool requests): rewritten on tools with teams while F9 is built, file by file, as the code moves from
    `MCPServer` to `CompanyTool`. Not before: their scenarios are implemented and keep the non-regression until then.

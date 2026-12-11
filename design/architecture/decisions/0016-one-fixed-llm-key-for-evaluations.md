@@ -5,12 +5,12 @@ elements: [dockerAgentCli, llm]
 supersedes: null
 superseded-by: null
 ---
-# 0017. One fixed LLM key for evaluations
+# 0016. One fixed LLM key for evaluations
 
 ## Context
 
 An evaluation runs Paul's agent before it is published, and a judge LLM checks each answer
-([ADR 16](0016-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)). Only a published agent
+([ADR 14](0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)). Only a published agent
 gets an LLM key: the agent registry's runtime draws it at deployment, limited to the models of its definition
 ([ADR 9](0009-llm-configured-in-docker-agent-one-key-per-agent.md)). The judge runs inside the factory.
 
