@@ -28,14 +28,12 @@ Feature: Use the tools once published
 
   Rule: A published agent is deactivated when the IT withdraws one of its tools
 
-    @todo
     Scenario: The IT withdraws the leave balances tool used by the published leave agent
       Given the leave agent is published and uses the tool "Leave balances"
       When the IT withdraws the tool "Leave balances"
       Then the chat does not offer the agent "conges"
       And Paul sees why the agent is deactivated
 
-    @todo
     Scenario: The IT withdraws a tool the published leave agent does not use
       Given the leave agent is published and uses the tool "Leave balances"
       When the IT withdraws the tool "Payroll data"
@@ -43,7 +41,6 @@ Feature: Use the tools once published
 
   Rule: A deactivated agent goes back to draft
 
-    @todo
     Scenario: Paul builds the leave agent again after the IT withdraws the leave balances tool
       Given the leave agent is published and uses the tool "Leave balances"
       When the IT withdraws the tool "Leave balances"

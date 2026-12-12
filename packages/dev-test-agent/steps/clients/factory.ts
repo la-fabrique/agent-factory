@@ -19,6 +19,7 @@ export type FactoryAgent = {
     waitsFor: string[];
     blockedBy: string[];
     evaluation?: { passed: number; total: number; outOfDate: boolean };
+    deactivation?: string;
 };
 
 /** One of Paul's examples, with its result once evaluated. */
@@ -140,6 +141,26 @@ export async function listToDo(): Promise<ToDo[]> {
     const response = await fetch(`${factoryApiUrl}/api/to-do`, await asPaul());
     if (response.status !== 200) throw new Error(`to-do: HTTP ${response.status} ${await response.text()}`);
     return ((await response.json()) as { toDo: ToDo[] }).toDo;
+}
+
+// The factory notices a withdrawn tool only at its next round on the published agents.
+const toolsCheckIntervalMs = Number(process.env.PUBLISHED_TOOLS_CHECK_INTERVAL_MS ?? 2000);
+const DEACTIVATION_TIMEOUT_MS = 30_000;
+
+// The reason is the factory's last write on a deactivated agent, after its withdrawal and its ready mark.
+/** Waits until the factory shows why it deactivated the agent; false when it still does not at the deadline. */
+export async function waitUntilDeactivated(name: string): Promise<boolean> {
+    const deadline = Date.now() + toolsCheckIntervalMs + DEACTIVATION_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+        if ((await listAgents()).find(agent => agent.name === name)?.deactivation !== undefined) return true;
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    return false;
+}
+
+/** Lets the factory run two rounds on the published agents' tools. */
+export function waitForToolsCheck(): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, 2 * toolsCheckIntervalMs + 1000));
 }
 
 /** The state the factory shows for the agent, undefined when it does not list it. */
