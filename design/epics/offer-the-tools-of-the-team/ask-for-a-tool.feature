@@ -8,14 +8,12 @@ Feature: Ask for a tool of another team
 
   Rule: The assistant proposes to request a tool the team does not have
 
-    @todo
     Scenario: Julie, of the sales team, asks for the leave balances
       Given Julie is in the "sales" team
       When Julie asks the assistant for an agent that reads the leave balances
       Then the assistant does not offer the tool "Leave balances"
       And the assistant proposes to Julie to request the tool
 
-    @todo
     Scenario: Paul asks for the payroll data
       Given Paul is in the "human-resources" team
       When Paul asks the assistant for an agent that also reads the payroll data
@@ -24,7 +22,6 @@ Feature: Ask for a tool of another team
 
   Rule: The assistant never tells which team has a tool
 
-    @todo
     Scenario: Julie does not learn that the HR team has the leave balances tool
       Given Julie is in the "sales" team
       When Julie asks the assistant for an agent that reads the leave balances

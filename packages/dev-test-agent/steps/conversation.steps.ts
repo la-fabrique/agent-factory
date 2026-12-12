@@ -71,8 +71,13 @@ When('Paul agrees with the need', async function (this: ScenarioWorld) {
     await this.paulWrites(NEED_AGREED);
 });
 
+/** The person describes the agent, agrees to the name the assistant proposes, answers its questions and agrees with the need. */
+export async function agreeWithTheNeed(world: ScenarioWorld, person: string, description: string, answers: string): Promise<void> {
+    for (const text of [description, NAME_AGREED, answers, NEED_AGREED]) await world.writes(person, text);
+}
+
 export async function agreeWithTheNeedOfTheHrSupportAgent(world: ScenarioWorld): Promise<void> {
-    for (const text of [DESCRIPTION, NAME_AGREED, ANSWERS, NEED_AGREED]) await world.paulWrites(text);
+    await agreeWithTheNeed(world, 'paul', DESCRIPTION, ANSWERS);
 }
 
 Given('Paul has agreed with the need of the HR support agent', async function (this: ScenarioWorld) {
