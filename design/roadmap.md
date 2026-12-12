@@ -274,7 +274,7 @@ Epics:
 
 ### D3. Paul's agent under evaluation reaches its tools with the access the IT entered
 
-Demo: Paul evaluates the leave agent before publishing it; the deployer runs the evaluation, and the agent reaches the
+Demo: Paul evaluates the leave agent before publishing it; the evaluator runs the evaluation, and the agent reaches the
 payroll software with the key the IT entered for "Leave balances", a key the factory never handled.
 
 Requires: F7, D2.

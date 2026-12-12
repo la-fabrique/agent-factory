@@ -1,6 +1,4 @@
-import type { Json } from '../../../shared/json.ts';
-import { type CompanyTool, type CompanyToolCatalog, checkToolsets, offeredFirst, outsideTeamsRefusals, variablesOf } from '../../catalog/index.ts';
-import { extractToolsets } from '../../definitions/index.ts';
+import type { CompanyToolCatalog } from '../../catalog/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
 import { llmAccessOf } from '../domain/llm-access.ts';
 import type {
@@ -14,6 +12,7 @@ import type {
     PublicationRecords,
     PublishedTool
 } from './ports.ts';
+import { UsableCompanyTools } from './usable-company-tools.ts';
 
 /** The agent to publish, the groups it is offered to (none: everyone) and the teams of the creator who publishes it. */
 export type Publication = { name: string; groups?: string[]; creatorTeams: string[] };
@@ -36,9 +35,11 @@ type Dependencies = {
 // Everything is checked before the deployer runs anything; the deployer gives the agent its secrets.
 export class PublishAgent {
     private readonly deps: Dependencies;
+    private readonly usableTools: UsableCompanyTools;
 
     constructor(deps: Dependencies) {
         this.deps = deps;
+        this.usableTools = new UsableCompanyTools(deps);
     }
 
     /** The groups the agent may be published for, in the order the company lists them. */
@@ -114,34 +115,12 @@ export class PublishAgent {
         const outcome = llmAccessOf(ready.definition);
         if (!outcome.ok) return `modèle de l'agent « ${name} » : ${outcome.reason}`;
         try {
-            const tools = await this.companyToolsOf(ready.definition, creatorTeams);
+            const tools = await this.usableTools.of(ready.definition, creatorTeams);
             if (typeof tools === 'string') return tools;
             return { name, digest: ready.digest, llm: outcome.access, tools: tools.map(({ name, title }) => ({ name, title })) };
         } catch (error) {
             return reasonOf(error);
         }
-    }
-
-    // The tools are checked again: the IT may have withdrawn one, kept it for other teams, or not entered its access
-    // yet, since the agent was declared ready.
-    private async companyToolsOf(definition: Json, creatorTeams: string[]): Promise<CompanyTool[] | string> {
-        const toolsets = extractToolsets(definition);
-        const { used, refusals } = checkToolsets(toolsets, toolsets.length === 0 ? [] : offeredFirst(await this.deps.catalog.list(), creatorTeams));
-        if (refusals.length > 0) return `the agent uses a tool the IT no longer prepares (${refusals.join('; ')})`;
-        const outsideTeams = outsideTeamsRefusals(used, creatorTeams);
-        if (outsideTeams.length > 0) return `the agent uses a tool its creator's team no longer has (${outsideTeams.join('; ')})`;
-        for (const tool of used) {
-            const missing = await this.missingAccessOf(tool);
-            if (missing.length > 0) return `the access of the tool « ${tool.title} » is missing: the IT has not entered ${missing.join(', ')}`;
-        }
-        return used;
-    }
-
-    private async missingAccessOf(tool: CompanyTool): Promise<string[]> {
-        const variables = variablesOf(tool.toolset);
-        if (variables.length === 0) return [];
-        const entered = new Set(await this.deps.access.enteredVariablesOf(tool.name));
-        return variables.filter(variable => !entered.has(variable));
     }
 }
 

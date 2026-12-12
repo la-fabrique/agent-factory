@@ -1,9 +1,9 @@
 #!/bin/sh
 # The container runtime Docker Agent's eval calls: the docker CLI, but each evaluated agent runs like a published one.
-# eval bind-mounts the agent's folder from a host path the factory does not have, joins the default network, where the
+# eval bind-mounts the agent's folder from a host path the evaluator does not have, joins the default network, where the
 # agent reaches neither the LLM nor the company's MCP servers, and runs privileged. Here the folder comes from the
 # definitions volume, read-only, on the agents network, without any privilege.
-#   DEFINITIONS_DIR     where the factory sees the definitions volume
+#   DEFINITIONS_DIR     where the evaluator sees the definitions volume
 #   DEFINITIONS_VOLUME  the name of that volume for Docker
 #   EVALUATION_NETWORK  the network of the published agents
 set -eu

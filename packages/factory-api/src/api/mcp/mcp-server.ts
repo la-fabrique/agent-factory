@@ -50,7 +50,7 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
     registerRequestTools(server, useCases, creatorTeams);
-    registerEvaluationTools(server, useCases);
+    registerEvaluationTools(server, useCases, creatorTeams);
     server.registerTool(
         'list_validated_mcp_servers',
         {

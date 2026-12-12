@@ -15,8 +15,8 @@
           },
           {
             "id": "factoryDockerProxy",
-            "name": "Factory Docker proxy",
-            "description": "Opens the Docker API's build, image and container endpoints to the factory, for the evaluations",
+            "name": "Evaluator Docker proxy",
+            "description": "Opens the Docker API's build, image and container endpoints to the agent evaluator",
             "technology": "docker-socket-proxy"
           },
           {
@@ -44,6 +44,38 @@
             "technology": "Docker Agent run --exec"
           }
         ]
+      }
+    ],
+    "relationships": [
+      {
+        "from": "factoryDockerProxy",
+        "to": "dockerEngine",
+        "description": "Relays build, image and container calls to",
+        "technology": "Socket Docker"
+      },
+      {
+        "from": "dockerEngine",
+        "to": "evaluatedAgent",
+        "description": "Runs",
+        "technology": "Container"
+      },
+      {
+        "from": "evaluatedAgent",
+        "to": "llm",
+        "description": "Calls",
+        "technology": "API Anthropic/OpenAI"
+      },
+      {
+        "from": "evaluatedAgent",
+        "to": "validatedMcpServers",
+        "description": "Calls, through its company tools,",
+        "technology": "MCP or HTTP"
+      },
+      {
+        "from": "evaluatedAgent",
+        "to": "workspaceVolume",
+        "description": "Reads its workspace, its only mounted folder, from",
+        "technology": "Files, read-only"
       }
     ]
   },

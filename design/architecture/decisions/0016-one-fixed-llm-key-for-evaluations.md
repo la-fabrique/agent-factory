@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-09
 elements: [dockerAgentCli, llm]
 supersedes: null
-superseded-by: null
+superseded-by: "0025"
 ---
 # 0016. One fixed LLM key for evaluations
 

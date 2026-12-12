@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { checkApiKey } from './api-key.ts';
 import { isJudgeRequest, verdictOf } from './judge.ts';
 import { hasTools, lastToolResultOf, type MessagesRequest, positionOf } from './messages-request.ts';
-import { DEFAULT_SCENARIO, SCENARIOS, type StreamedReply, TITLE_REPLY, UNSCRIPTED_REPLY } from './scenarios.ts';
+import { DEFAULT_SCENARIO, type Reply, SCENARIOS, type StreamedReply, TITLE_REPLY, UNSCRIPTED_REPLY } from './scenarios.ts';
 import { streamOf } from './sse.ts';
 import { relay, type Upstream } from './upstream.ts';
 
@@ -76,14 +76,18 @@ function stream(reply: StreamedReply, response: ServerResponse): void {
 
 function evaluationReplyTo(request: MessagesRequest): StreamedReply {
     if (isJudgeRequest(request)) return { text: verdictOf(request) };
-    const answer = SCENARIOS[current]?.evaluatedAnswer;
-    return answer === undefined ? UNSCRIPTED_REPLY : { text: answer };
+    const scenario = SCENARIOS[current];
+    if (scenario?.evaluatedReplies !== undefined) return streamedOf(scenario.evaluatedReplies[positionOf(request).step] ?? UNSCRIPTED_REPLY, request);
+    return scenario?.evaluatedAnswer === undefined ? UNSCRIPTED_REPLY : { text: scenario.evaluatedAnswer };
 }
 
 function replyTo(request: MessagesRequest): StreamedReply {
     if (!hasTools(request)) return TITLE_REPLY;
     const { turn, step } = positionOf(request);
-    const reply = SCENARIOS[current]?.turns[turn]?.[step] ?? UNSCRIPTED_REPLY;
+    return streamedOf(SCENARIOS[current]?.turns[turn]?.[step] ?? UNSCRIPTED_REPLY, request);
+}
+
+function streamedOf(reply: Reply, request: MessagesRequest): StreamedReply {
     if ('offer' in reply) return { text: [...listedToolsOf(request), reply.offer].join('\n\n') };
     if (!('conclusion' in reply)) return reply;
     const followUp = reply.followUp === undefined ? '' : `\n\n${reply.followUp}`;

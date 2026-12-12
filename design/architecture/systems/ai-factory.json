@@ -91,12 +91,12 @@
               {
                 "id": "dockerAgentCli",
                 "name": "Docker Agent CLI",
-                "description": "Loads a definition without running it and evaluates an agent on its examples",
-                "technology": "docker agent run --dry-run, eval",
+                "description": "Loads a definition without running it",
+                "technology": "docker agent run --dry-run",
                 "properties": [
                   {
                     "name": "code",
-                    "value": "src/modules/definitions/adapters/docker-agent-dry-run.ts, src/modules/evaluations/adapters, bin"
+                    "value": "src/modules/definitions/adapters/docker-agent-dry-run.ts"
                   }
                 ]
               },
@@ -237,17 +237,6 @@
         "description": "Records the examples and has the agent evaluated with"
       },
       {
-        "from": "dockerAgentCli",
-        "to": "factoryDockerProxy",
-        "description": "Builds and runs the evaluation containers via",
-        "technology": "API Docker"
-      },
-      {
-        "from": "agentEvaluations",
-        "to": "dockerAgentCli",
-        "description": "Evaluates the agent on its examples with"
-      },
-      {
         "from": "agentEvaluations",
         "to": "agentWorkspaces",
         "description": "Reads the definition, stores the examples and reports with"
@@ -261,42 +250,6 @@
         "from": "agentStates",
         "to": "agentEvaluations",
         "description": "Reads whether examples fail on the last definition with"
-      },
-      {
-        "from": "factoryDockerProxy",
-        "to": "dockerEngine",
-        "description": "Relays build, image and container calls to",
-        "technology": "Socket Docker"
-      },
-      {
-        "from": "dockerEngine",
-        "to": "evaluatedAgent",
-        "description": "Runs",
-        "technology": "Container"
-      },
-      {
-        "from": "evaluatedAgent",
-        "to": "llm",
-        "description": "Calls",
-        "technology": "API Anthropic/OpenAI"
-      },
-      {
-        "from": "evaluatedAgent",
-        "to": "validatedMcpServers",
-        "description": "Calls, through its company tools,",
-        "technology": "MCP or HTTP"
-      },
-      {
-        "from": "evaluatedAgent",
-        "to": "workspaceVolume",
-        "description": "Reads its workspace, its only mounted folder, from",
-        "technology": "Files, read-only"
-      },
-      {
-        "from": "dockerAgentCli",
-        "to": "llm",
-        "description": "Has the answers judged by",
-        "technology": "API Anthropic/OpenAI"
       },
       {
         "from": "validatedMcpCatalog",
@@ -428,7 +381,7 @@
       {
         "from": "dockerAgentCli",
         "to": "workspaceVolume",
-        "description": "Reads the definition and the examples to evaluate in",
+        "description": "Reads the definition to check in",
         "technology": "Files"
       },
       {
@@ -442,6 +395,12 @@
         "to": "registryApi",
         "description": "Reads the agents it published from",
         "technology": "HTTP/JSON, agentregistry API"
+      },
+      {
+        "from": "agentEvaluations",
+        "to": "evaluatorApi",
+        "description": "Has the agent evaluated on its examples by",
+        "technology": "HTTP/JSON, evaluator contract"
       }
     ]
   },
@@ -819,7 +778,7 @@
       "key": "evaluateAnAgent",
       "scope": "agentFactory",
       "title": "5. Paul has his agent evaluated on his examples",
-      "description": "Docker Agent's eval runs each example in a container as hardened as a published agent's; nothing is published.",
+      "description": "The evaluator runs each example in a hardened container with the agent's tool access; nothing is published.",
       "steps": [
         {
           "from": "assistant",
@@ -833,6 +792,16 @@
         },
         {
           "from": "factoryApi",
+          "to": "evaluatorApi",
+          "description": "Asks to evaluate the agent on the examples"
+        },
+        {
+          "from": "evaluatorApi",
+          "to": "vault",
+          "description": "Reads the access of the agent's company tools"
+        },
+        {
+          "from": "evaluatorApi",
           "to": "factoryDockerProxy",
           "description": "Builds the image and runs one container per example"
         },
@@ -844,7 +813,7 @@
         {
           "from": "dockerEngine",
           "to": "evaluatedAgent",
-          "description": "Runs the agent on one example"
+          "description": "Runs the agent on one example, with its tools' access"
         },
         {
           "from": "evaluatedAgent",
@@ -862,14 +831,19 @@
           "description": "Calls its real tools"
         },
         {
-          "from": "factoryApi",
+          "from": "evaluatorApi",
           "to": "llm",
           "description": "Has the answer judged"
         },
         {
           "from": "factoryApi",
+          "to": "evaluatorApi",
+          "description": "Reads the report: which examples pass"
+        },
+        {
+          "from": "factoryApi",
           "to": "workspaceVolume",
-          "description": "Stores the report: which examples pass"
+          "description": "Stores the report"
         }
       ]
     }

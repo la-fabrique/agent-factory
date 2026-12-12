@@ -25,5 +25,5 @@ function reasonOf(result: JsonObject): string {
     if (judged.length > 0) return judged.join('\n');
     if (typeof result.error === 'string' && result.error !== '') return result.error;
     const failures = Array.isArray(result.failures) ? result.failures.filter(item => typeof item === 'string') : [];
-    return failures.join('\n') || 'échec sans motif rendu par Docker Agent';
+    return failures.join('\n') || 'failed without a reason given by Docker Agent';
 }

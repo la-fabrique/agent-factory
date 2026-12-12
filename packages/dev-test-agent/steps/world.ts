@@ -51,6 +51,8 @@ export class ScenarioWorld extends World {
     readyAgent = 'support-rh';
     /** The company tool of the agent the scenario published, whose withdrawal the factory must notice. */
     publishedTool: string | undefined;
+    /** The draft the scenario evaluates with its company tools: its calls to them happen during the evaluation. */
+    evaluatedAgent: string | undefined;
     /** What the last page of the factory showed of the company tools: a list, one tool, or the tools of an agent. */
     companyTools: { page: 'list' | 'tool' | 'agent'; tools: CompanyToolSummary[]; agents: string[]; raw: string } | undefined;
 

@@ -37,8 +37,15 @@ async function payrollKeyOf(agent: string): Promise<string | null | 'skipped'> {
     return calls[0]?.authorization ?? null;
 }
 
-Then('the agent {quoted} reaches the payroll software with the key of the tool {quoted}', async (agent: string, title: string) => {
-    const authorization = await payrollKeyOf(agent);
+// An agent under evaluation has already answered the example by the time the evaluation ends: its call is recorded.
+async function evaluatedPayrollKeyOf(world: ScenarioWorld): Promise<string | null> {
+    const calls = await payrollCalls();
+    assert.equal(calls.length, 1, `calls to the payroll software: ${JSON.stringify(calls)}; evaluation: ${world.toolReply?.text}`);
+    return calls[0]?.authorization ?? null;
+}
+
+Then('the agent {quoted} reaches the payroll software with the key of the tool {quoted}', async function (this: ScenarioWorld, agent: string, title: string) {
+    const authorization = this.evaluatedAgent === agent ? await evaluatedPayrollKeyOf(this) : await payrollKeyOf(agent);
     if (authorization === 'skipped') return 'skipped';
     assert.equal(authorization, `Bearer ${keyOf(title)}`);
     return undefined;

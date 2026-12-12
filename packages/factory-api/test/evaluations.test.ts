@@ -1,42 +1,51 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resultsOf } from '../src/modules/evaluations/adapters/eval-report.ts';
 import { exampleIdOf } from '../src/modules/evaluations/domain/example.ts';
-import { AgentEvaluations, EvaluateAgent, type Evaluator, type ExampleResult, RecordExample } from '../src/modules/evaluations/index.ts';
+import {
+    AgentEvaluations,
+    type AgentProfiles,
+    EvaluateAgent,
+    type EvaluationRequest,
+    type Evaluator,
+    type ExampleResult,
+    RecordExample
+} from '../src/modules/evaluations/index.ts';
 import { AgentWorkspaces, StartAgent } from '../src/modules/workspaces/index.ts';
+import { digestOf } from '../src/shared/digest.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
 const LEAVE = { question: 'How many days of leave do I get?', expected: '25 days' };
 const RTT = { question: 'How many RTT days do I get?', expected: '10 days' };
 
+const NEEDS = { llm: { provider: 'anthropic', models: ['claude-haiku-5-5'] }, tools: ['leave-balances'] };
+const profiles = { needsOf: async () => NEEDS };
+
 // The judge of this evaluator passes the examples whose expected text is in the agent's single answer.
-function evaluatorAnswering(answer: string, cases: () => Promise<Map<string, string>>): Evaluator & { runs: number } {
-    const evaluator = {
-        runs: 0,
-        async run() {
-            evaluator.runs += 1;
-            const results: ExampleResult[] = [...(await cases())].map(([id, content]) => {
-                const expected = (JSON.parse(content) as { evals: { relevance: string[] } }).evals.relevance[0] ?? '';
-                const passed = answer.includes(JSON.parse(expected.slice(expected.indexOf('"'))) as string);
-                return passed ? { id, passed } : { id, passed, reason: `The answer does not say ${expected.slice(expected.indexOf('"'))}` };
-            });
+function evaluatorAnswering(answer: string): Evaluator & { requests: EvaluationRequest[] } {
+    const requests: EvaluationRequest[] = [];
+    return {
+        requests,
+        async run(request) {
+            requests.push(request);
+            const results: ExampleResult[] = request.examples.map(({ id, expected }) =>
+                answer.includes(expected) ? { id, passed: true } : { id, passed: false, reason: `The answer does not say "${expected}"` }
+            );
             return { ok: true as const, results, report: '{}' };
         }
     };
-    return evaluator;
 }
 
-async function factory(options: { answer?: string; started?: boolean; definition?: string } = {}) {
+async function factory(options: { answer?: string; started?: boolean; definition?: string; profiles?: AgentProfiles } = {}) {
     const storage = inMemoryStorage();
     const workspaces = new AgentWorkspaces(storage);
     if (options.started ?? true) await new StartAgent(storage).execute('support-rh');
     if (options.definition !== undefined) await workspaces.saveDefinition('support-rh', options.definition);
-    const evaluator = evaluatorAnswering(options.answer ?? 'You get 25 days of leave and no RTT days', () => workspaces.examples('support-rh'));
+    const evaluator = evaluatorAnswering(options.answer ?? 'You get 25 days of leave and no RTT days');
     return {
         workspaces,
         evaluator,
         record: new RecordExample(workspaces),
-        evaluate: new EvaluateAgent({ store: workspaces, evaluator }),
+        evaluate: new EvaluateAgent({ store: workspaces, evaluator, profiles: options.profiles ?? profiles }),
         evaluations: new AgentEvaluations(workspaces)
     };
 }
@@ -68,11 +77,22 @@ describe('examples of an agent', () => {
 });
 
 describe('evaluating an agent', () => {
+    it('runs nothing when the teams of the creator cannot use a tool of the agent', async () => {
+        const withdrawn = "the agent uses a tool its creator's team no longer has";
+        const { record, evaluate, evaluator } = await factory({
+            definition: 'v1',
+            profiles: { needsOf: async (_name, _definition, teams) => (teams.includes('human-resources') ? NEEDS : withdrawn) }
+        });
+        await record.execute({ agent: 'support-rh', ...LEAVE });
+        assert.deepEqual(await evaluate.execute({ agent: 'support-rh', creatorTeams: ['finance'] }), { status: 'refused', reason: withdrawn });
+        assert.equal(evaluator.requests.length, 0);
+    });
+
     it('shows which example passes and why the other fails', async () => {
         const { record, evaluate, evaluations } = await factory({ definition: 'v1' });
         await record.execute({ agent: 'support-rh', ...LEAVE });
         await record.execute({ agent: 'support-rh', ...RTT });
-        const run = await evaluate.execute('support-rh');
+        const run = await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         const view = await evaluations.viewOf('support-rh');
         assert.deepEqual(run, { status: 'evaluated', agent: 'support-rh', passed: 1, total: 2, outOfDate: false, examples: view.examples });
         assert.deepEqual(
@@ -89,7 +109,7 @@ describe('evaluating an agent', () => {
         const { workspaces, record, evaluate } = await factory({ definition: 'v1' });
         await record.execute({ agent: 'support-rh', ...LEAVE });
         await workspaces.writeExample('support-rh', 'written-by-hand', JSON.stringify({ evals: { relevance: ['Mentions "RTT"'] } }));
-        const run = await evaluate.execute('support-rh');
+        const run = await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         assert.ok(run.status === 'evaluated', JSON.stringify(run));
         assert.equal(run.examples.length, run.total);
         assert.deepEqual(
@@ -98,25 +118,45 @@ describe('evaluating an agent', () => {
         );
     });
 
+    it('asks to evaluate the definition the workspace holds, with the LLM and the company tools it needs', async () => {
+        const { record, evaluate, evaluator } = await factory({ definition: 'v1' });
+        await record.execute({ agent: 'support-rh', ...LEAVE });
+        await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
+        assert.deepEqual(evaluator.requests, [
+            { name: 'support-rh', digest: digestOf('v1'), ...NEEDS, examples: [{ id: exampleIdOf(LEAVE.question), ...LEAVE }] }
+        ]);
+    });
+
+    it('refuses to evaluate an agent whose definition does not say what it needs', async () => {
+        const { workspaces, record, evaluator } = await factory({ definition: 'v1' });
+        await record.execute({ agent: 'support-rh', ...LEAVE });
+        const evaluate = new EvaluateAgent({ store: workspaces, evaluator, profiles: { needsOf: async () => 'la définition ne nomme aucun modèle' } });
+        assert.deepEqual(await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] }), {
+            status: 'refused',
+            reason: 'la définition ne nomme aucun modèle'
+        });
+        assert.equal(evaluator.requests.length, 0);
+    });
+
     it('refuses to evaluate an agent without examples', async () => {
         const { evaluate, evaluator } = await factory({ definition: 'v1' });
-        const result = await evaluate.execute('support-rh');
+        const result = await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         assert.ok(result.status === 'refused' && result.reason.includes('aucun exemple'), JSON.stringify(result));
-        assert.equal(evaluator.runs, 0);
+        assert.equal(evaluator.requests.length, 0);
     });
 
     it('refuses to evaluate an agent without a definition', async () => {
         const { record, evaluate } = await factory();
         await record.execute({ agent: 'support-rh', ...RTT });
-        const result = await evaluate.execute('support-rh');
+        const result = await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         assert.ok(result.status === 'refused' && result.reason.includes('pas de définition'), JSON.stringify(result));
     });
 
     it('counts an example the run gave no result for as failed', async () => {
         const { workspaces, record, evaluations } = await factory({ definition: 'v1' });
         await record.execute({ agent: 'support-rh', ...RTT });
-        const evaluate = new EvaluateAgent({ store: workspaces, evaluator: { run: async () => ({ ok: true, results: [], report: '{}' }) } });
-        const run = await evaluate.execute('support-rh');
+        const evaluate = new EvaluateAgent({ store: workspaces, evaluator: { run: async () => ({ ok: true, results: [], report: '{}' }) }, profiles });
+        const run = await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         assert.ok(run.status === 'evaluated' && run.passed === 0 && run.total === 1, JSON.stringify(run));
         assert.deepEqual(await evaluations.failingQuestionsOf('support-rh'), [RTT.question]);
     });
@@ -126,7 +166,7 @@ describe('an out-of-date evaluation', () => {
     it('is out of date once the agent has a new definition, and its failures still count', async () => {
         const { workspaces, record, evaluate, evaluations } = await factory({ definition: 'v1' });
         await record.execute({ agent: 'support-rh', ...RTT });
-        await evaluate.execute('support-rh');
+        await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         await workspaces.saveDefinition('support-rh', 'v2');
         assert.deepEqual(await evaluations.markOf('support-rh'), { passed: 0, total: 1, outOfDate: true });
         assert.deepEqual(await evaluations.failingQuestionsOf('support-rh'), [RTT.question]);
@@ -135,7 +175,7 @@ describe('an out-of-date evaluation', () => {
     it('is out of date once an example changes', async () => {
         const { record, evaluate, evaluations } = await factory({ definition: 'v1', answer: 'You get 10 days of RTT' });
         await record.execute({ agent: 'support-rh', ...RTT });
-        await evaluate.execute('support-rh');
+        await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         assert.equal((await evaluations.markOf('support-rh'))?.outOfDate, false);
         await record.execute({ agent: 'support-rh', question: RTT.question, expected: '12 days' });
         assert.deepEqual(await evaluations.markOf('support-rh'), { passed: 1, total: 1, outOfDate: true });
@@ -145,33 +185,9 @@ describe('an out-of-date evaluation', () => {
     it('is forgotten with the agent', async () => {
         const { workspaces, record, evaluate, evaluations } = await factory({ definition: 'v1' });
         await record.execute({ agent: 'support-rh', ...RTT });
-        await evaluate.execute('support-rh');
+        await evaluate.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
         await workspaces.delete('support-rh');
         assert.equal(await evaluations.markOf('support-rh'), undefined);
         assert.deepEqual((await evaluations.viewOf('support-rh')).examples, []);
-    });
-});
-
-describe("Docker Agent's eval report", () => {
-    it('gives each case its result, with the judge’s reason for a failed one', () => {
-        const report = JSON.stringify({
-            sessions: [
-                { input_id: 'leave', eval_result: { passed: true, checks: { relevance: { results: [{ criterion: 'c', passed: true, reason: 'ok' }] } } } },
-                {
-                    input_id: 'rtt',
-                    eval_result: {
-                        passed: false,
-                        failures: ['relevance: c'],
-                        checks: { relevance: { results: [{ criterion: 'c', passed: false, reason: 'No RTT figure' }] } }
-                    }
-                },
-                { input_id: 'crash', eval_result: { passed: false, error: 'container exited with code 1' } }
-            ]
-        });
-        assert.deepEqual(resultsOf(report), [
-            { id: 'leave', passed: true },
-            { id: 'rtt', passed: false, reason: 'No RTT figure' },
-            { id: 'crash', passed: false, reason: 'container exited with code 1' }
-        ]);
     });
 });

@@ -22,18 +22,15 @@ services:
       PUBLISHED_AGENT_IMAGE: ai-build-produced-agent:dev
       # Short, so that a scenario sees a withdrawn tool deactivate its agent within seconds.
       PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
-      LLM_BASE_URL: http://dev-llm-proxy:8080
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       FACTORY_UI_URL: ${FACTORY_UI_URL:-http://localhost:8081}
-      # Built locally by scripts/docker-agent-build.sh.
-      EVALUATION_AGENT_IMAGE: ai-build-docker-agent:dev
-      EVALUATION_BASE_IMAGE: alpine:3.22
-      EVALUATION_JUDGE_MODEL: anthropic/claude-haiku-5-5
-      EVALUATION_LLM_KEY: dev-llm-proxy-evaluation-key
+      AGENT_EVALUATOR_URL: http://agent-evaluator:8080
     depends_on:
       agent-registry:
         condition: service_healthy
       agent-deployer:
+        condition: service_healthy
+      agent-evaluator:
         condition: service_healthy
       keycloak:
         condition: service_healthy
@@ -201,6 +198,22 @@ services:
       dev-registry-llm-key:
         condition: service_healthy
 
+  agent-evaluator:
+    environment:
+      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      OPENBAO_URL: http://openbao:8200
+      # Created by packages/vault-openbao/openbao.hcl, with the agent-evaluator policy.
+      OPENBAO_TOKEN: dev-agent-evaluator-vault-token
+      LLM_BASE_URL: http://dev-llm-proxy:8080
+      EVALUATION_BASE_IMAGE: alpine:3.22
+      EVALUATION_JUDGE_MODEL: anthropic/claude-haiku-5-5
+      EVALUATION_LLM_KEY: dev-llm-proxy-evaluation-key
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      openbao:
+        condition: service_healthy
+
   dev-llm-proxy:
     build: packages/dev-llm-proxy
     image: ai-build-dev-llm-proxy:dev
@@ -208,7 +221,7 @@ services:
       LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
       # The assistant's key: it is not published, so it has no key in the registry.
       FIXED_API_KEY: dev-llm-proxy-key
-      # The factory's evaluation key: the mock answers as the evaluated agent and as the judge.
+      # The evaluator's key: the mock answers as the evaluated agent and as the judge.
       EVALUATION_API_KEY: dev-llm-proxy-evaluation-key
     depends_on:
       dev-registry-llm-key:
