@@ -124,30 +124,6 @@ paths:
               schema: { type: string }
         "404":
           description: Not run by this deployer
-  /runs:
-    post:
-      operationId: runOnce
-      summary: Runs an agent once on one input, then tears it down; for evaluations
-      description: |
-        Provisional: evaluations still run outside the contract, with Docker Agent's own `eval`.
-        The agent is not published: it is not declared in the registry and gets no inbound token.
-        Answers when the run ends, with the transcript.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/Run" }
-      responses:
-        "200":
-          description: Run ended
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RunResult" }
-        "409":
-          description: The agent requires a guarantee this deployer does not keep
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Problem" }
 components:
   securitySchemes:
     factory:
@@ -283,25 +259,6 @@ components:
           properties:
             protocol: { type: string, enum: [ag-ui] }
             url: { type: string, format: uri }
-    Run:
-      type: object
-      required: [deployment, input]
-      properties:
-        deployment:
-          description: The same request as a publication; `auth` and `groups` are ignored
-          allOf: [{ $ref: "#/components/schemas/AgentDeployment" }]
-        input: { type: string, description: The example's message }
-        timeoutSeconds: { type: integer, default: 300 }
-    RunResult:
-      type: object
-      required: [state, transcript]
-      properties:
-        state: { type: string, enum: [answered, failed, timedOut] }
-        reason: { type: string }
-        transcript:
-          type: array
-          description: Messages and tool calls in order, in Docker Agent's session format
-          items: { type: object }
     Problem:
       type: object
       required: [title]

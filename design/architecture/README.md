@@ -27,6 +27,9 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
   container, native tools allowed) and declares it in the agent registry
   ([ADR 6](decisions/0006-published-agents-run-through-an-agent-deployer.md),
   [ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
+- An agent evaluator evaluates an agent that is not published on the creator's examples, behind its own contract; it
+  runs the agent itself, with the access of its company tools, and never declares it in the registry
+  ([ADR 24](decisions/0024-an-agent-evaluator-evaluates-an-agent-behind-its-own-contract.md)).
 - The chat reads the agents in the registry and calls each one with its token, kept in the vault
   ([ADR 8](decisions/0008-the-agent-registry-requires-a-keycloak-token.md)).
 - The LLM is set in Docker Agent's model configuration; each published agent gets its own LLM key
@@ -73,9 +76,9 @@ None for now.
 - **R2.** A container isolates less than a VM ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)): a kernel or Docker flaw reaches the host.
 - **R3.** The prompt copied from the builder ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)) drifts from the original between two version upgrades.
 - **R4.** The agent deployer reaches the Docker API's container and image endpoints through `docker-proxy` ([ADR 6](decisions/0006-published-agents-run-through-an-agent-deployer.md)): a deployer flaw can create a container that mounts the host, pull any image or remove images.
-- **R6.** The factory builds images and creates containers through its own Docker proxy ([ADR 14](decisions/0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)): a factory flaw can start any container on the host.
+- **R6.** The agent evaluator builds images and creates containers through its own Docker proxy, and reads the access of the company tools ([ADR 24](decisions/0024-an-agent-evaluator-evaluates-an-agent-behind-its-own-contract.md)): an evaluator flaw can start any container on the host and read every company tool's access.
 - **R7.** An evaluated agent can read the fixed evaluation key and use it beyond its own models ([ADR 16](decisions/0016-one-fixed-llm-key-for-evaluations.md)).
-- **R8.** A published agent holds the secrets of its tools ([exploration](explorations/tools-prepared-by-the-it.md)): a program it starts, such as `shell`, reads every value given at start, so a chat user can make the agent show them. It only gets the values of its own tools, and nothing but an egress proxy that adds them outside the agent would keep them out.
+- **R8.** A published or evaluated agent holds the secrets of its tools ([exploration](explorations/tools-prepared-by-the-it.md)): a program it starts, such as `shell`, reads every value given at start, so a chat user can make the agent show them. It only gets the values of its own tools, and nothing but an egress proxy that adds them outside the agent would keep them out.
 
 ## Open points
 

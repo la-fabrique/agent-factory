@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "model": {
+    "softwareSystems": [
+      {
+        "id": "agentEvaluator",
+        "name": "Agent Evaluator",
+        "description": "Evaluates an agent that is not published on the creator's examples, on the company's runtime",
+        "containers": [
+          {
+            "id": "evaluatorApi",
+            "name": "Docker Agent evaluator",
+            "description": "Evaluates each agent with Docker Agent's eval, one hardened container per example, with its tools' access",
+            "technology": "TypeScript, HTTP/JSON, evaluator contract"
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "from": "evaluatorApi",
+        "to": "factoryDockerProxy",
+        "description": "Builds and runs the evaluation containers via",
+        "technology": "API Docker"
+      },
+      {
+        "from": "evaluatorApi",
+        "to": "vault",
+        "description": "Reads the access of the agent's company tools in",
+        "technology": "HTTP/JSON, KV API"
+      },
+      {
+        "from": "evaluatorApi",
+        "to": "workspaceVolume",
+        "description": "Reads the agent's workspace to evaluate in",
+        "technology": "Files, read-only"
+      },
+      {
+        "from": "evaluatorApi",
+        "to": "llm",
+        "description": "Has the answers judged by",
+        "technology": "API Anthropic/OpenAI"
+      },
+      {
+        "from": "evaluatorApi",
+        "to": "keycloak",
+        "description": "Checks the factory's token against",
+        "technology": "OIDC"
+      }
+    ]
+  },
+  "views": [
+    {
+      "type": "systemContext",
+      "key": "evaluatorContext",
+      "scope": "agentEvaluator",
+      "title": "Agent Evaluator - context"
+    },
+    {
+      "type": "container",
+      "key": "evaluatorContainers",
+      "scope": "agentEvaluator",
+      "title": "Agent Evaluator - containers"
+    }
+  ]
+}
