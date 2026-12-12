@@ -21,8 +21,8 @@ export type DockerAgentEvalOptions = {
     env: NodeJS.ProcessEnv;
 };
 
-/** The variables an evaluation sets itself. */
-export const EVALUATION_VARIABLES = [
+// What the evaluation sets itself, then what the docker CLI reads even when the evaluator does not set it.
+const EVALUATION_VARIABLES = [
     'ANTHROPIC_API_KEY',
     'ANTHROPIC_BASE_URL',
     'TELEMETRY_ENABLED',
@@ -30,8 +30,23 @@ export const EVALUATION_VARIABLES = [
     'DOCKER_BUILDKIT',
     'DOCKER_HOST',
     'PATH',
-    'HOME'
+    'HOME',
+    'DOCKER_CONFIG',
+    'DOCKER_CONTEXT',
+    'DOCKER_API_VERSION',
+    'DOCKER_CERT_PATH',
+    'DOCKER_TLS_VERIFY',
+    'LD_PRELOAD',
+    'LD_LIBRARY_PATH',
+    ...['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY'].flatMap(proxy => [proxy, proxy.toLowerCase()])
 ];
+
+/**
+ * The variables no tool access may set. The values of the tools travel in the environment of Docker Agent, where the
+ * docker CLI and the container runtime read their own settings: a tool naming one of them would move the evaluation to
+ * another engine, network or volume.
+ */
+export const reservedVariablesOf = (env: NodeJS.ProcessEnv): string[] => [...new Set([...EVALUATION_VARIABLES, ...Object.keys(env)])];
 
 export class DockerAgentEval implements AgentRunner {
     private readonly options: DockerAgentEvalOptions;

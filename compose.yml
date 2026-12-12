@@ -35,7 +35,7 @@ services:
       # Base address of the factory UI: the assistant gives Paul <FACTORY_UI_URL>/agents/<name>?file=<path> to read a file.
       - FACTORY_UI_URL
       # Evaluation: the agent evaluator runs the agent on Paul's examples; the factory calls it with its own Keycloak
-      # client, for the agent-evaluator scope (AGENT_EVALUATOR_SCOPE), and waits for it up to EVALUATION_TIMEOUT_MS.
+      # client, for the agent-evaluator scope (AGENT_EVALUATOR_SCOPE), and waits for it a little over EVALUATION_TIMEOUT_MS.
       - AGENT_EVALUATOR_URL
       - AGENT_EVALUATOR_SCOPE
       - EVALUATION_TIMEOUT_MS

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
+import { reservedVariablesOf } from '../src/modules/evaluations/adapters/docker-agent-eval.ts';
 import type { AgentRun, RunOutcome } from '../src/modules/evaluations/application/ports.ts';
 import { EvaluateAgents, type Evaluation } from '../src/modules/evaluations/index.ts';
 
@@ -30,7 +31,8 @@ function evaluator(options: { outcome?: RunOutcome; access?: Record<string, Reco
                 return options.outcome ?? { ok: true, results: [{ id: 'balance', passed: true }] };
             }
         },
-        reservedVariables: ['ANTHROPIC_API_KEY']
+        reservedVariables: reservedVariablesOf({ EVALUATION_NETWORK: 'agents' }),
+        secrets: ['evaluation-llm-key']
     });
     return { evaluations, runs };
 }
@@ -91,6 +93,29 @@ describe('evaluating an agent on examples', () => {
             outcome: { ok: true, results: [{ id: 'balance', passed: false, reason: 'The answer shows payroll-key-1' }] }
         });
         assert.deepEqual(evaluation?.state === 'done' && evaluation.results[0], { id: 'balance', passed: false, reason: 'The answer shows ***' });
+    });
+
+    it('masks whole a value that starts with another one', async () => {
+        const { evaluation } = await evaluate({
+            access: { 'leave-balances': { PAYROLL_URL: 'https://payroll.corp', PAYROLL_KEY_URL: 'https://payroll.corp/k/s3cr3t' } },
+            outcome: { ok: false, reason: 'cannot reach https://payroll.corp/k/s3cr3t' }
+        });
+        assert.deepEqual(evaluation?.state === 'failed' && evaluation.reason, 'cannot reach ***');
+    });
+
+    it('never gives back the LLM key of the evaluation', async () => {
+        const { evaluation } = await evaluate({
+            outcome: { ok: true, results: [{ id: 'balance', passed: false, reason: 'The answer is evaluation-llm-key' }] }
+        });
+        assert.deepEqual(evaluation?.state === 'done' && evaluation.results[0]?.reason, 'The answer is ***');
+    });
+
+    it('fails when a tool access sets a setting of the evaluator or of the docker CLI', async () => {
+        for (const variable of ['EVALUATION_NETWORK', 'https_proxy', 'DOCKER_CONFIG']) {
+            const { evaluation, runs } = await evaluate({ access: { 'leave-balances': { [variable]: 'elsewhere' } } });
+            assert.equal(evaluation?.state, 'failed', variable);
+            assert.equal(runs.length, 0);
+        }
     });
 
     it('fails when a tool access sets a variable the evaluation sets itself', async () => {

@@ -19,8 +19,8 @@ export type AgentNeeds = { llm: { provider: string; models: string[] }; tools: s
 
 // Errors carry a reason in French, given back as is.
 export interface AgentProfiles {
-    /** Why the agent cannot run, as a string, when its definition does not say what it needs. */
-    needsOf(name: string, definition: string): Promise<AgentNeeds | string>;
+    /** Why the agent cannot run, as a string: its definition does not say what it needs, or its creator's teams cannot use one of its tools. */
+    needsOf(name: string, definition: string, creatorTeams: string[]): Promise<AgentNeeds | string>;
 }
 
 /** What the factory asks to evaluate: names and references only, never a secret. */

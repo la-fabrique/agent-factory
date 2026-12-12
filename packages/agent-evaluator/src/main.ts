@@ -1,6 +1,6 @@
 import { createHttpServer } from './api/http/index.ts';
 import { createEvaluationHandler } from './api/rest/index.ts';
-import { DockerAgentEval, EVALUATION_VARIABLES } from './modules/evaluations/adapters/docker-agent-eval.ts';
+import { DockerAgentEval, reservedVariablesOf } from './modules/evaluations/adapters/docker-agent-eval.ts';
 import { OpenBaoToolAccess } from './modules/evaluations/adapters/openbao-tool-access.ts';
 import { VolumeWorkspaces } from './modules/evaluations/adapters/volume-workspaces.ts';
 import { EvaluateAgents } from './modules/evaluations/index.ts';
@@ -14,6 +14,7 @@ function required(name: string): string {
     return value;
 }
 
+const llmKey = required('EVALUATION_LLM_KEY');
 const workspaces = new VolumeWorkspaces(required('DEFINITIONS_DIR'));
 const evaluations = new EvaluateAgents({
     workspaces,
@@ -30,12 +31,14 @@ const evaluations = new EvaluateAgents({
         judgeModel: required('EVALUATION_JUDGE_MODEL'),
         containerRuntime: required('EVALUATION_CONTAINER_RUNTIME'),
         llmBaseUrl: required('LLM_BASE_URL'),
-        llmKey: required('EVALUATION_LLM_KEY'),
+        llmKey,
         // Each example is one run of the agent, plus the image build on a first evaluation.
         timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000),
         env
     }),
-    reservedVariables: EVALUATION_VARIABLES
+    reservedVariables: reservedVariablesOf(env),
+    // Every evaluated agent holds the evaluation's LLM key, and may print it like a tool's access.
+    secrets: [llmKey]
 });
 
 const checkAccessToken = keycloakClientTokens({ issuer: required('KEYCLOAK_ISSUER'), audience: env.EVALUATOR_AUDIENCE || 'agent-evaluator' });

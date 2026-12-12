@@ -197,8 +197,10 @@ factory-api sends the agent evaluator (`AGENT_EVALUATOR_URL`, contract
 `design/architecture/contracts/agent-evaluator.openapi.yaml`) the agent by names and references, as a publication does:
 the produced-agent image (`PUBLISHED_AGENT_IMAGE`), its workspace and the digest of its last accepted definition, its
 LLM models, the names of its company tools, and the examples (`POST /evaluations`); it then reads the state until the
-evaluation is `done` or `failed` (`GET /evaluations/{id}`, at most `EVALUATION_TIMEOUT_MS`). factory-api never reaches
-Docker nor reads a tool's access.
+evaluation is `done` or `failed` (`GET /evaluations/{id}`), one minute longer than `EVALUATION_TIMEOUT_MS`, the
+evaluator's own limit, so that a run the evaluator stops still gives its reason. Before that, factory-api checks the
+agent's company tools as a publication does (still prepared, still for the creator's teams, access entered).
+factory-api never reaches Docker nor reads a tool's access.
 
 agent-evaluator refuses a workspace whose definition does not have that digest, reads the access of each company tool
 in OpenBao, then runs `docker-agent eval`: one image per run from `EVALUATION_BASE_IMAGE` and the Docker Agent of the
@@ -206,8 +208,9 @@ produced-agent image, then each example in a container. Its `--container-runtime
 `bin/evaluation-container-runtime.sh`: the `docker` CLI, except that each case runs like a published agent (agent's
 folder of `DEFINITIONS_VOLUME` read-only, network `EVALUATION_NETWORK`, no capability, read-only root, no
 `--privileged`). Each container gets the variables of the agent's tools (passed by name, never on a command line); a
-tool variable the evaluation sets itself (`ANTHROPIC_API_KEY`…) fails the evaluation. A value of a tool's access never
-shows in a reason given back: it is masked, even in the judge's words. agent-evaluator reaches Docker through
+tool variable the evaluation sets itself (`ANTHROPIC_API_KEY`…), or that the evaluator or the `docker` CLI reads
+(`EVALUATION_NETWORK`, `HTTPS_PROXY`…), fails the evaluation. Neither a value of a tool's access nor the evaluation's
+LLM key shows in a reason given back: it is masked, even in the judge's words. agent-evaluator reaches Docker through
 `evaluator-docker-proxy` (containers, images and builds), on the `evaluator-docker` network it alone joins. Each case
 and the judge (`EVALUATION_JUDGE_MODEL`) call the LLM at `LLM_BASE_URL` with the one key `EVALUATION_LLM_KEY`.
 Evaluations are kept in memory: a restart loses those in progress.

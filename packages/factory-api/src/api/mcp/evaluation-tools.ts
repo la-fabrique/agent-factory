@@ -5,7 +5,7 @@ import type { EvaluateAgent, EvaluationRun, ExampleRecord, ExampleView, RecordEx
 
 export type EvaluationToolsUseCases = { recordExample: RecordExample; evaluateAgent: EvaluateAgent };
 
-export function registerEvaluationTools(server: McpServer, { recordExample, evaluateAgent }: EvaluationToolsUseCases): void {
+export function registerEvaluationTools(server: McpServer, { recordExample, evaluateAgent }: EvaluationToolsUseCases, creatorTeams: string[]): void {
     server.registerTool(
         'add_example',
         {
@@ -26,7 +26,7 @@ export function registerEvaluationTools(server: McpServer, { recordExample, eval
                 "Évalue l'agent : chaque exemple de l'utilisateur est posé à sa dernière définition. Renvoie, exemple par exemple, s'il passe et pourquoi il échoue ; la factory montre le même détail. Un agent dont un exemple échoue ne peut pas être déclaré prêt. Prend une à plusieurs minutes.",
             inputSchema: { agent: z.string().describe("Nom de l'agent (exemple : support-rh)") }
         },
-        async ({ agent }): Promise<CallToolResult> => toEvaluationResult(await evaluateAgent.execute(agent))
+        async ({ agent }): Promise<CallToolResult> => toEvaluationResult(await evaluateAgent.execute({ agent, creatorTeams }))
     );
 }
 

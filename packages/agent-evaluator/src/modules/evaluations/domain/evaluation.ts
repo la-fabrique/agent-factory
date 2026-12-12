@@ -48,12 +48,13 @@ export function environmentOf(accesses: Map<string, ToolAccess>, reserved: strin
     return environment;
 }
 
-// A reason reaches the creator: a tool's access the agent printed, or that the judge quotes, must not. A value too short
-// to be a secret would mask ordinary words.
+// A reason reaches the creator: a secret the agent printed, or that the judge quotes, must not. A value too short to be
+// a secret would mask ordinary words.
 const MIN_MASKED_LENGTH = 4;
 
-export function maskedOf(evaluation: Evaluation, environment: ToolAccess): Evaluation {
-    const values = Object.values(environment).filter(value => value.length >= MIN_MASKED_LENGTH);
+export function maskedOf(evaluation: Evaluation, secrets: string[]): Evaluation {
+    // The longest first: masking a value that starts another one would leave the end of the longer readable.
+    const values = secrets.filter(value => value.length >= MIN_MASKED_LENGTH).sort((a, b) => b.length - a.length);
     const mask = (text: string): string => values.reduce((masked, value) => masked.split(value).join('***'), text);
     if (evaluation.state === 'failed') return { ...evaluation, reason: mask(evaluation.reason) };
     if (evaluation.state === 'running') return evaluation;

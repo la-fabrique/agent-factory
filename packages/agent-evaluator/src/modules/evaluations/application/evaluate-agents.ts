@@ -10,6 +10,8 @@ type Dependencies = {
     runner: AgentRunner;
     /** The variables the evaluation sets itself, which no tool may set. */
     reservedVariables: string[];
+    /** What the agent holds besides its tools' access, and no reason may show. */
+    secrets: string[];
 };
 
 /** unknown: the workspace does not hold the definition to evaluate. */
@@ -54,7 +56,7 @@ export class EvaluateAgents {
             const evaluation: Evaluation = outcome.ok
                 ? { id, state: 'done', results: resultsFor(examples, outcome.results) }
                 : { id, state: 'failed', reason: outcome.reason };
-            this.keep(maskedOf(evaluation, environment));
+            this.keep(maskedOf(evaluation, [...Object.values(environment), ...this.deps.secrets]));
         } catch (error) {
             this.keep({ id, state: 'failed', reason: error instanceof Error ? error.message : String(error) });
         }

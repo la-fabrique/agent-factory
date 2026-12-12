@@ -20,7 +20,7 @@ import { DeployerAgents } from './modules/publication/adapters/deployer-agents.t
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
 import { VolumePublicationRecords } from './modules/publication/adapters/volume-publication-records.ts';
-import { DeactivateAgents, llmAccessOf, PublishAgent, TrackPublishedAgents } from './modules/publication/index.ts';
+import { DeactivateAgents, llmAccessOf, PublishAgent, TrackPublishedAgents, UsableCompanyTools } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
@@ -78,6 +78,7 @@ const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
 const evaluations = new AgentEvaluations(workspaces);
 const parser = new YamlDefinitionParser();
+const usableCompanyTools = new UsableCompanyTools({ catalog, access: companyToolAccess });
 const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
 const evaluateAgent = new EvaluateAgent({
     store: workspaces,
@@ -85,16 +86,22 @@ const evaluateAgent = new EvaluateAgent({
     evaluator: new EvaluatorEvaluations({
         evaluator: { url: new URL(required('AGENT_EVALUATOR_URL')), token: publisherToken(env.AGENT_EVALUATOR_SCOPE || 'agent-evaluator') },
         image: required('PUBLISHED_AGENT_IMAGE'),
-        // Each example is one run of the agent, plus the image build on a first evaluation.
-        timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000)
+        // Above the evaluator's own timeout: a run it stops still gives its partial results or its reason.
+        timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000) + 60_000
     }),
     profiles: {
-        needsOf: async (name, definition) => {
+        needsOf: async (name, definition, creatorTeams) => {
             const parsed = parser.parse(definition);
             if (!parsed.ok) return `définition de l'agent « ${name} » illisible`;
             const llm = llmAccessOf(parsed.value);
             if (!llm.ok) return `modèle de l'agent « ${name} » : ${llm.reason}`;
-            return { llm: llm.access, tools: ((await readAgentTools.toolsOf(name)) ?? []).map(tool => tool.name) };
+            // The agent runs with the real access of its tools: what a publication checks is checked here too.
+            try {
+                const tools = await usableCompanyTools.of(parsed.value, creatorTeams);
+                return typeof tools === 'string' ? tools : { llm: llm.access, tools: tools.map(tool => tool.name) };
+            } catch (error) {
+                return error instanceof Error ? error.message : String(error);
+            }
         }
     }
 });
