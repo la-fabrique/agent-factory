@@ -393,6 +393,11 @@
         "description": "Leaves out the company tools still requested, as told by"
       },
       {
+        "from": "toolRequests",
+        "to": "validatedMcpCatalog",
+        "description": "Asks whether a validated tool is of the creator's teams"
+      },
+      {
         "from": "factoryApi",
         "to": "keycloak",
         "description": "Gets its publisher token from",
@@ -560,6 +565,11 @@
           "from": "validatedMcpCatalog",
           "to": "toolRequests",
           "description": "Leaves out the company tools still requested"
+        },
+        {
+          "from": "toolRequests",
+          "to": "validatedMcpCatalog",
+          "description": "Asks whether a validated tool is of the creator's teams"
         },
         {
           "from": "definitionCheck",

@@ -50,7 +50,7 @@ Feature: Request a tool
 
   Rule: A request never reveals a tool the creator's team does not have
 
-    @todo
+    @ADR-23
     Scenario: Julie requests a tool under the name of a tool her team does not have
       Given the IT has prepared the tool "Leave balances" for the "human-resources" team and the tool "Payroll data" for the "payroll-managers" team
       And Julie is in the "sales" team
@@ -59,7 +59,7 @@ Feature: Request a tool
       And the assistant is not told that the tool "leave-balances" exists
       And the factory does not show the requested tool "leave-balances"
 
-    @todo
+    @ADR-23
     Scenario: Paul requests a tool his team already has
       Given the IT has prepared the tool "Leave balances" for the "human-resources" team and the tool "Payroll data" for the "payroll-managers" team
       And Paul is in the "human-resources" team

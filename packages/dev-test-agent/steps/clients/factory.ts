@@ -56,9 +56,11 @@ const FACTORY_URLS: Record<Factory, string> = {
 };
 
 // The factory's web app calls the API with Paul's token: the factory refuses any call without one.
-async function asPaul(init: RequestInit = {}): Promise<RequestInit> {
+const asPaul = (init: RequestInit = {}): Promise<RequestInit> => asPerson('paul', init);
+
+async function asPerson(person: string, init: RequestInit = {}): Promise<RequestInit> {
     const headers = new Headers(init.headers);
-    headers.set('authorization', `Bearer ${await factoryTokenOf('paul')}`);
+    headers.set('authorization', `Bearer ${await factoryTokenOf(person)}`);
     return { ...init, headers };
 }
 
@@ -104,6 +106,11 @@ export async function deleteAgentInFactory(factory: Factory, name: string): Prom
 export async function requestTool(name: string, agent: string, description: string): Promise<void> {
     const reply = replyOf(await callTool(factoryApiUrl, 'request_tool', { name, agent, description }));
     if (reply.isError) throw new Error(`tool not requested: ${reply.text}`);
+}
+
+// The same tool, called for another creator: the factory reads their teams from the token the assistant relays.
+export async function requestToolFor(person: string, request: { name: string; agent: string; description: string }): Promise<ToolReply> {
+    return replyOf(await callTool(factoryApiUrl, 'request_tool', request, person));
 }
 
 export async function listToolRequests(): Promise<RequestedTool[]> {
@@ -256,10 +263,10 @@ async function callAssistantTool(name: string, args: Record<string, string>): Pr
 type ToolResult = { structuredContent?: unknown; content?: { text?: string }[]; isError?: boolean };
 
 // As the assistant does for Paul: it relays his token, which the factory requires to know his teams.
-async function callTool(baseUrl: string, name: string, args: Record<string, string | string[]>): Promise<ToolResult> {
+async function callTool(baseUrl: string, name: string, args: Record<string, string | string[]>, person = 'paul'): Promise<ToolResult> {
     const response = await fetch(
         `${baseUrl}/mcp`,
-        await asPaul({
+        await asPerson(person, {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
             body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
