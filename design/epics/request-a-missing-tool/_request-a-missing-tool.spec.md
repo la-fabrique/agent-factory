@@ -1,6 +1,6 @@
 ---
 name: Request a missing tool
-status: done
+status: in progress
 milestone: B3
 priority: 7
 adr: [2, 3]
@@ -29,3 +29,4 @@ abandoned. The assistant offers it at the tools step, once Paul has agreed with 
 - The request is sent to the factory only once Paul agrees
 - The request says what the tool must do and which agent needs it
 - A tool already requested is not requested twice
+- A request never reveals a tool the creator's team does not have
