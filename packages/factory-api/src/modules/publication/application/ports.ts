@@ -1,4 +1,7 @@
 import type { Json } from '../../../shared/json.ts';
+import type { PublishedTool } from '../domain/withdrawn-tools.ts';
+
+export type { PublishedTool };
 
 // none: no accepted definition; draft: not declared ready since its last definition.
 export interface AgentReadiness {
@@ -33,10 +36,56 @@ export interface AgentOwners {
 export interface AgentDeployer {
     /** Resolves once the agent answers with this deployment and the chat offers it. */
     deploy(deployment: AgentDeployment): Promise<void>;
+    /** Stops the agent and removes it from the chat; nothing to do when it is not there. */
+    withdraw(name: string): Promise<void>;
 }
 
 // The factory reads which values the IT entered, never a value.
 export interface CompanyToolAccess {
     /** The variables of the company tool whose value the IT entered; none when it entered nothing. */
     enteredVariablesOf(tool: string): Promise<string[]>;
+}
+
+// Kept by the factory beside the workspaces: the registry tells which agents run, not with which company tools.
+export interface PublicationRecords {
+    /** Replaces what was kept of the agent, a deactivation included. */
+    recordPublished(name: string, tools: PublishedTool[]): Promise<void>;
+    /** Every agent recorded as published, with the company tools it was published with. */
+    published(): Promise<Map<string, PublishedTool[]>>;
+    /** The company tools the agent was published with, undefined when it is not recorded as published. */
+    toolsOf(name: string): Promise<PublishedTool[] | undefined>;
+    /** Replaces the agent's company tools with why the factory withdrew it. */
+    recordDeactivated(name: string, reason: string): Promise<void>;
+    /** Why the factory withdrew the agent, undefined when it did not. */
+    deactivationOf(name: string): Promise<string | undefined>;
+    /** Whether anything is kept of the agent, its company tools or a deactivation. */
+    isKept(name: string): Promise<boolean>;
+    forget(name: string): Promise<void>;
+}
+
+// The catalog leaves out a tool still requested or whose latest tag is unreadable: neither means the IT withdrew it.
+export interface DeclaredCompanyTools {
+    /** The names of every company tool the registry still holds, whatever its state: the IT withdraws one by deleting it. */
+    names(): Promise<Set<string>>;
+}
+
+export interface AgentLock {
+    /** Runs the task once no other publication, deletion or deactivation of the agent runs. */
+    run<T>(name: string, task: () => Promise<T>): Promise<T>;
+}
+
+/** The agents the registry offers, whoever published them. */
+export interface PublishedAgents {
+    listPublished(): Promise<{ name: string }[]>;
+}
+
+// The factory keeps no copy of what it published: the last accepted definition is the closest to what the agent runs.
+/** The agent's last accepted definition, parsed; undefined when none is readable. */
+export interface LastDefinitions {
+    of(name: string): Promise<Json | undefined>;
+}
+
+export interface ReadyMarks {
+    /** Nothing to do when the agent was not ready. */
+    erase(name: string): Promise<void>;
 }

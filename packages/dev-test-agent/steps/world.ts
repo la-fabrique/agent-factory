@@ -49,6 +49,8 @@ export class ScenarioWorld extends World {
     openedTool: OpenedTool | undefined;
     /** The agent the scenario made ready: the one Paul asks to publish. */
     readyAgent = 'support-rh';
+    /** The company tool of the agent the scenario published, whose withdrawal the factory must notice. */
+    publishedTool: string | undefined;
     /** What the last page of the factory showed of the company tools: a list, one tool, or the tools of an agent. */
     companyTools: { page: 'list' | 'tool' | 'agent'; tools: CompanyToolSummary[]; agents: string[]; raw: string } | undefined;
 

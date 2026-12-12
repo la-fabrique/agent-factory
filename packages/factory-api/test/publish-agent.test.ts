@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CompanyTool } from '../src/modules/catalog/index.ts';
-import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness } from '../src/modules/publication/index.ts';
+import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness, PublishedTool } from '../src/modules/publication/index.ts';
 import { PublishAgent } from '../src/modules/publication/index.ts';
+import { AgentLocks } from '../src/shared/agent-locks.ts';
 import type { Json } from '../src/shared/json.ts';
 
 const HAIKU: Json = { agents: { root: { model: 'haiku' } }, models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } } };
@@ -42,9 +43,11 @@ function platform(
         neverAnswers?: boolean;
         tools?: CompanyTool[];
         entered?: Record<string, string[]>;
+        volumeFull?: boolean;
     } = {}
 ) {
     const deployed = new Map<string, AgentDeployment>();
+    const recorded = new Map<string, PublishedTool[]>();
     const readiness: AgentReadiness = {
         of: async name => ((options.ready ?? ['support-rh']).includes(name) ? 'ready' : (options.drafts ?? []).includes(name) ? 'draft' : 'none')
     };
@@ -59,12 +62,28 @@ function platform(
         deploy: async deployment => {
             if (options.neverAnswers) throw new Error("l'agent ne répond pas après 180 s");
             deployed.set(deployment.name, deployment);
+        },
+        withdraw: async name => {
+            deployed.delete(name);
         }
     };
     const catalog = { list: async () => options.tools ?? [DOCUMENTS, LEAVE_BALANCES] };
     const access = { enteredVariablesOf: async (name: string) => options.entered?.[name] ?? [] };
+    const records = {
+        recordPublished: async (name: string, tools: PublishedTool[]) => {
+            if (options.volumeFull) throw new Error('ENOSPC: no space left on device');
+            recorded.set(name, tools);
+        },
+        published: async () => recorded,
+        toolsOf: async (name: string) => recorded.get(name),
+        recordDeactivated: async () => {},
+        deactivationOf: async () => undefined,
+        isKept: async (name: string) => recorded.has(name),
+        forget: async () => {}
+    };
     return {
         deployed,
+        recorded,
         publish: new PublishAgent({
             readiness,
             definitions,
@@ -72,6 +91,8 @@ function platform(
             deployer,
             catalog,
             access,
+            records,
+            lock: new AgentLocks(),
             knownGroups: ['human-resources', 'it', 'executive-committee']
         })
     };
@@ -215,6 +236,25 @@ describe('name to the deployer the company tools of the published agent', () => 
         const { publish, deployed } = platform({ definition: WITH_LEAVE_BALANCES });
         const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
         assert.ok(result.status === 'refused' && result.reason.includes('the access of the tool « Leave balances » is missing'), JSON.stringify(result));
+        assert.equal(deployed.size, 0);
+    });
+
+    it('remembers the company tools the agent was published with, by name and title', async () => {
+        const { publish, recorded } = platform({ definition: WITH_LEAVE_BALANCES, entered: { 'leave-balances': ['PAYROLL_KEY_RO'] } });
+        await publish.execute({ name: 'support-rh', creatorTeams: HR });
+        assert.deepEqual(recorded.get('support-rh'), [{ name: 'leave-balances', title: 'Leave balances' }]);
+    });
+
+    it('remembers nothing of an agent that did not start', async () => {
+        const { publish, recorded } = platform({ neverAnswers: true });
+        await publish.execute({ name: 'support-rh', creatorTeams: HR });
+        assert.equal(recorded.size, 0);
+    });
+
+    it('withdraws the agent and refuses the publication when its company tools cannot be kept', async () => {
+        const { publish, deployed } = platform({ volumeFull: true });
+        const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
+        assert.ok(result.status === 'refused' && result.reason.includes("l'agent a été retiré") && result.reason.includes('ENOSPC'), JSON.stringify(result));
         assert.equal(deployed.size, 0);
     });
 

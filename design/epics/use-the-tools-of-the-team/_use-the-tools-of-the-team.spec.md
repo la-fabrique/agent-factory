@@ -1,6 +1,6 @@
 ---
 name: Use the tools of the team
-status: in progress
+status: done
 milestone: F9
 priority: 13
 adr: [4, 6, 10]
@@ -26,6 +26,7 @@ and handles them by their name, never by a key.
 - Who uses the published agent: epic "Choose who uses an agent". The teams of a tool say who may build with it, not
   who may talk with the agent.
 - What an agent does without any access, such as reading its own files or computing: open to every agent.
+- Paul leaves the HR team after his agent is published, and whether the agent keeps its tools: a later milestone.
 
 ## Business rules
 
@@ -38,7 +39,3 @@ and handles them by their name, never by a key.
 - The factory shows the tools an agent uses
 - A tool the creator's team no longer has blocks the publication
 - A tool whose access the IT has not entered blocks the publication
-
-## Open questions
-
-- Paul leaves the HR team after his agent is published: does the agent keep its tools?

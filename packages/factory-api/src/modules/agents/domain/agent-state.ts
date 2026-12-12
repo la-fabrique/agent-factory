@@ -16,6 +16,8 @@ export type Agent = {
     blockedBy: string[];
     /** Absent for an agent never evaluated. */
     evaluation?: { passed: number; total: number; outOfDate: boolean };
+    /** Why the factory withdrew the agent from the chat; absent when it did not, or once it is published again. */
+    deactivation?: string;
 };
 
 // The ready mark keeps the digest of the draft Paul declared ready: a new draft no longer matches it, so the agent

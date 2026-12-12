@@ -75,6 +75,11 @@ describe('company tools read in the agent registry', () => {
         ]);
     });
 
+    it('names on every page each tool the registry holds, requested or without a toolset included', async () => {
+        status = 200;
+        assert.deepEqual(await new RegistryCompanyTools(access(apiUrl)).names(), new Set(['leave-balances', 'payroll-data', 'requested', 'calendar']));
+    });
+
     it('fails without calling the registry when its token cannot be obtained', async () => {
         const refused = {
             url: apiUrl,

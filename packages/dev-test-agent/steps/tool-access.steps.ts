@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Given, Then } from '@cucumber/cucumber';
 import { sendToAgent } from './clients/agent-registry.ts';
 import { readAllFactoryFiles } from './clients/definitions-volume.ts';
-import { findAgentState } from './clients/factory.ts';
+import { findAgentState, listAgents } from './clients/factory.ts';
 import { enterAccess } from './clients/it.ts';
 import { imposeReplies } from './clients/llm.ts';
 import { forgetPayrollCalls, payrollCalls } from './clients/payroll.ts';
@@ -14,6 +14,12 @@ Given('the leave agent is published and uses the tool {quoted}', async function 
     await prepareLeaveAgent(this, title);
     await askToPublish(this, LEAVE_AGENT);
     assert.equal(await findAgentState(LEAVE_AGENT), 'published', `assistant's reply: ${this.lastReply()}`);
+    this.publishedTool = title;
+});
+
+Then('Paul sees why the agent is deactivated', async function (this: ScenarioWorld) {
+    const agent = (await listAgents()).find(({ name }) => name === LEAVE_AGENT);
+    assert.match(agent?.deactivation ?? '', new RegExp(`« ${this.publishedTool} »`), JSON.stringify(agent));
 });
 
 Given('the IT replaces the key of the tool {quoted}', async (title: string) => {

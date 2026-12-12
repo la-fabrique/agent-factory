@@ -28,6 +28,8 @@ services:
       - OPENBAO_TOKEN
       - OPENBAO_COMPANY_TOOLS_MOUNT
       - PUBLISHED_AGENT_IMAGE
+      # How often the factory withdraws the published agents whose company tool the IT withdrew (60000 ms by default).
+      - PUBLISHED_TOOLS_CHECK_INTERVAL_MS
       # The evaluated agents reach the LLM there.
       - LLM_BASE_URL
       # Base address of the company's chat, where the factory leads: a published agent opens at <CHAT_URL>/?agent=<name>.

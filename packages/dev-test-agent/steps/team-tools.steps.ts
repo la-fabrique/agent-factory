@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { browseCompanyTools, openCompanyTool, readAgentTools, teamsOf } from './clients/company-tools.ts';
-import { declareAgentReady, findAgentState, submitAgentDefinition } from './clients/factory.ts';
+import { declareAgentReady, findAgentState, submitAgentDefinition, waitForToolsCheck, waitUntilDeactivated } from './clients/factory.ts';
 import { type CompanyTool, enterAccess, prepareCompanyTool, remoteMcp, removeAccess, withdrawCompanyTool } from './clients/it.ts';
 import { expectReplies, imposeReplies } from './clients/llm.ts';
 import type { ScenarioWorld } from './world.ts';
@@ -79,8 +79,12 @@ Given('the leave agent is ready and uses no tool', async function (this: Scenari
     this.readyAgent = LEAVE_AGENT;
 });
 
-Given('the IT withdraws the tool {quoted}', async (title: string) => {
+// With an agent published, the withdrawal counts once the factory has had the time to notice it.
+Given('the IT withdraws the tool {quoted}', async function (this: ScenarioWorld, title: string) {
     await withdrawCompanyTool(toolOf(title).name);
+    if (this.publishedTool === undefined) return;
+    if (this.publishedTool !== title) await waitForToolsCheck();
+    else assert.ok(await waitUntilDeactivated(LEAVE_AGENT), `the factory did not deactivate ${LEAVE_AGENT}`);
 });
 
 Given('the IT keeps the tool {quoted} for the {quoted} team', async (title: string, team: string) => {

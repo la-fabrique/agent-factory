@@ -20,6 +20,8 @@ services:
       OPENBAO_TOKEN: dev-factory-api-vault-token
       # Built locally by npm run produced-agent:build, never pushed to a registry.
       PUBLISHED_AGENT_IMAGE: ai-build-produced-agent:dev
+      # Short, so that a scenario sees a withdrawn tool deactivate its agent within seconds.
+      PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
       LLM_BASE_URL: http://dev-llm-proxy:8080
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       FACTORY_UI_URL: ${FACTORY_UI_URL:-http://localhost:8081}

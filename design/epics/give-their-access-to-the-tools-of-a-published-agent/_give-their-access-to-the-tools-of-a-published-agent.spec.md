@@ -23,8 +23,7 @@ need.
   with it may get them. An accepted risk for now; a later milestone.
 - Several environments (staging, production).
 - Withdrawing a tool: the IT does it outside the factory.
-- Simulating a tool during an evaluation, so that a tool that writes changes nothing in the company: later. Until
-  then, an evaluation reaches the real tools.
+- Reaching the tools during an evaluation: epic "Evaluate with the access of the tools".
 - Acting with the identity of the person who talks with the agent instead of a company key (vision: the identity
   of published agents is out of scope).
 
@@ -34,6 +33,5 @@ need.
 - The published agent receives only the access of its own tools
 - The factory never handles the access of a tool
 - A new access reaches the agent at its next publication at the latest
-- An agent under evaluation reaches its tools with the access the IT entered
 - A published agent is deactivated when the IT withdraws one of its tools
 - A deactivated agent goes back to draft

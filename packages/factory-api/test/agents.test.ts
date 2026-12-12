@@ -9,7 +9,14 @@ import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
 
 // Volume en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
 function factory(
-    options: { workspaces?: Record<string, string>; started?: string[]; published?: string[]; tools?: RequestedTool[]; failing?: Record<string, string[]> } = {}
+    options: {
+        workspaces?: Record<string, string>;
+        started?: string[];
+        published?: string[];
+        tools?: RequestedTool[];
+        failing?: Record<string, string[]>;
+        deactivated?: Record<string, string>;
+    } = {}
 ) {
     const workspaces = new Map(Object.entries(options.workspaces ?? {}));
     const marks = new Map<string, string>();
@@ -33,7 +40,14 @@ function factory(
         workspaces,
         readiness,
         declare: new DeclareAgentReady({ workspaces: store, requestedTools, evaluations }),
-        list: new ListAgents({ workspaces: store, readiness, published, requestedTools, evaluations })
+        list: new ListAgents({
+            workspaces: store,
+            readiness,
+            published,
+            requestedTools,
+            evaluations,
+            deactivations: { reasonOf: async name => options.deactivated?.[name] }
+        })
     };
 }
 
@@ -77,6 +91,13 @@ describe('états des agents', () => {
             { name: 'conges-paie', state: 'draft', waitsFor: [], blockedBy: [] },
             { name: 'notes-de-frais', state: 'ready', waitsFor: [], blockedBy: [] },
             { name: 'support-rh', state: 'published', waitsFor: [], blockedBy: [] }
+        ]);
+    });
+
+    it('shows a draft the factory withdrew from the chat with the reason', async () => {
+        const { list } = factory({ workspaces: { conges: 'a' }, deactivated: { conges: 'the IT withdrew the tool « Leave balances »' } });
+        assert.deepEqual(await list.execute(), [
+            { name: 'conges', state: 'draft', waitsFor: [], blockedBy: [], deactivation: 'the IT withdrew the tool « Leave balances »' }
         ]);
     });
 
