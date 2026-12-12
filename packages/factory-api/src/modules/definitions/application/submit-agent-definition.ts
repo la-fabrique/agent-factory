@@ -1,10 +1,11 @@
-import { type CompanyToolCatalog, checkToolsets } from '../../catalog/index.ts';
+import { type CompanyToolCatalog, checkToolsets, offeredFirst, outsideTeamsRefusals } from '../../catalog/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
 import { findExternalAgentReferences } from '../domain/agent-references.ts';
 import { extractToolsets } from '../domain/definition-toolsets.ts';
 import type { DefinitionLoader, DefinitionParser, DefinitionStore } from './ports.ts';
 
-export type Submission = { name: string; yaml: string };
+/** The definition the assistant submits, for the teams of the creator it acts for. */
+export type Submission = { name: string; yaml: string; creatorTeams: string[] };
 
 export type SubmissionResult = { status: 'accepted'; name: string } | { status: 'refused'; reasons: string[] };
 
@@ -16,8 +17,7 @@ type Dependencies = {
 };
 
 // The name, sub-agent and company tool checks run before the dry-run: the dry-run would start a local MCP server
-// (`command:`) and pull an OCI sub-agent. Until the factory knows which creator the assistant acts for, a definition
-// may use the tools the IT prepared for any team.
+// (`command:`) and pull an OCI sub-agent.
 export class SubmitAgentDefinition {
     private readonly deps: Dependencies;
 
@@ -25,14 +25,12 @@ export class SubmitAgentDefinition {
         this.deps = deps;
     }
 
-    async execute({ name, yaml }: Submission): Promise<SubmissionResult> {
+    async execute({ name, yaml, creatorTeams }: Submission): Promise<SubmissionResult> {
         if (!isValidAgentName(name)) return refused(`nom « ${name} » invalide : ${AGENT_NAME_RULE}`);
         const parsed = this.deps.parser.parse(yaml);
         if (!parsed.ok) return refused(parsed.reason);
-        const unchecked = [
-            ...findExternalAgentReferences(parsed.value),
-            ...checkToolsets(extractToolsets(parsed.value), await this.deps.catalog.list()).refusals
-        ];
+        const { used, refusals } = checkToolsets(extractToolsets(parsed.value), offeredFirst(await this.deps.catalog.list(), creatorTeams));
+        const unchecked = [...findExternalAgentReferences(parsed.value), ...refusals, ...outsideTeamsRefusals(used, creatorTeams)];
         if (unchecked.length > 0) return { status: 'refused', reasons: unchecked };
         const loaded = await this.deps.loader.load(yaml);
         if (!loaded.ok) return refused(`Docker Agent refuse la définition : ${loaded.reason}`);

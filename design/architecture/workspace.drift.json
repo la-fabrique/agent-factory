@@ -1,10 +1,9 @@
 {
   "model": "design/architecture/workspace.json",
-  "date": "2026-12-11",
+  "date": "2026-12-12",
   "scope": {
-    "request": "containers coded in packages/factory-api, packages/factory-ui and packages/agent-registry",
+    "request": "containers factory-api and builder-assistant: /mcp authentication and the check of a definition tools against the creator teams",
     "elements": [
-      "factoryUi",
       "factoryApi",
       "restApi",
       "mcpToolsServer",
@@ -16,23 +15,11 @@
       "agentStates",
       "agentEvaluations",
       "agentWorkspaces",
-      "registryApi"
+      "assistant"
     ],
-    "notAssessed": [
-      "agentCreator->factoryUi",
-      "it->factoryUi",
-      "agentChat->registryApi",
-      "agentChat->factoryUi"
-    ]
+    "notAssessed": []
   },
   "mapping": [
-    {
-      "element": "factoryUi",
-      "kind": "code",
-      "code": [
-        "packages/factory-ui/"
-      ]
-    },
     {
       "element": "factoryApi",
       "kind": "code",
@@ -113,24 +100,15 @@
       ]
     },
     {
-      "element": "registryApi",
+      "element": "assistant",
       "kind": "code",
       "code": [
-        "packages/agent-registry/"
+        "packages/builder-assistant/"
       ]
     }
   ],
   "elements": [],
   "links": [
-    {
-      "status": "matched",
-      "from": "it",
-      "to": "registryApi",
-      "external": false,
-      "code": "packages/agent-registry/internal/companytool/companytool.go:15",
-      "model": "design/architecture/workspace.json#/model/relationships/3",
-      "summary": "built as the model says"
-    },
     {
       "status": "matched",
       "from": "assistant",
@@ -139,24 +117,6 @@
       "code": "packages/builder-assistant/builder-assistant.yaml:19",
       "model": "design/architecture/workspace.json#/model/relationships/6",
       "summary": "the assistant's only mcp toolset is factory-api /mcp"
-    },
-    {
-      "status": "matched",
-      "from": "factoryUi",
-      "to": "agentChat",
-      "external": true,
-      "code": "packages/factory-ui/src/features/agents/ui/agents-page.tsx:91",
-      "model": "design/architecture/workspace.json#/model/relationships/16",
-      "summary": "published agents open in the chat through their chat link"
-    },
-    {
-      "status": "matched",
-      "from": "factoryUi",
-      "to": "keycloak",
-      "external": true,
-      "code": "packages/factory-ui/src/shared/model/auth.ts:5",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/1",
-      "summary": "OIDC sign-in through core-ui"
     },
     {
       "status": "matched",
@@ -520,30 +480,21 @@
     },
     {
       "status": "matched",
-      "from": "registryApi",
-      "to": "registryDb",
+      "from": "assistant",
+      "to": "mcpToolsServer",
       "external": false,
-      "code": "packages/agent-registry/cmd/agent-registry/main.go:50",
-      "model": "design/architecture/systems/agent-registry.json#/model/relationships/0",
-      "summary": "pgx pool on the registry database"
+      "code": "packages/builder-assistant/builder-assistant.yaml:15",
+      "model": "/model/relationships/6",
+      "summary": "the assistant calls factory-api /mcp over streamable HTTP, without any token"
     },
     {
       "status": "matched",
-      "from": "registryApi",
-      "to": "keycloak",
+      "from": "assistant",
+      "to": "llm",
       "external": true,
-      "code": "packages/agent-registry/internal/access/session.go:35",
-      "model": "design/architecture/systems/agent-registry.json#/model/relationships/7",
-      "summary": "OIDC verifier on the realm keys"
-    },
-    {
-      "status": "matched",
-      "from": "deployerApi",
-      "to": "registryApi",
-      "external": false,
-      "code": "packages/agent-deployer/internal/registry/registry.go:169",
-      "model": "design/architecture/systems/agent-deployer.json#/model/relationships/1",
-      "summary": "applies and deletes agents and deployments"
+      "code": "packages/builder-assistant/builder-assistant.yaml",
+      "model": "systems/ai-builder.json /model/relationships/0",
+      "summary": "the assistant calls the LLM"
     }
   ],
   "decisions": [

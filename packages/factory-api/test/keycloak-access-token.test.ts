@@ -34,7 +34,7 @@ describe("a person's Keycloak token on the factory API", () => {
 
     const check = () => keycloakAccessTokens({ issuer, audience: 'factory-api' });
     const inAnHour = () => Math.floor(Date.now() / 1000) + 3600;
-    const valid = () => ({ iss: issuer, aud: ['factory-api', 'account'], exp: inAnHour(), sub: 'paul' });
+    const valid = () => ({ iss: issuer, aud: ['factory-api', 'account'], exp: inAnHour(), sub: 'paul', sid: 'session-1' });
 
     it('accepts a token the realm signed for the factory, not expired', async () => {
         assert.equal(await check()(`Bearer ${tokenOf(valid())}`), 'valid');
@@ -69,6 +69,13 @@ describe("a person's Keycloak token on the factory API", () => {
         assert.equal(await check()(`Bearer ${tokenOf({ ...valid(), exp: Math.floor(Date.now() / 1000) - 1 })}`), 'invalid');
         assert.equal(await check()(`Bearer ${tokenOf({ ...valid(), iss: 'http://elsewhere/realms/agents' })}`), 'invalid');
         assert.equal(await check()(`Bearer ${tokenOf({ ...valid(), aud: 'agent-registry' })}`), 'invalid');
+    });
+
+    it("refuses a client's own token, which has the audience but nobody behind it", async () => {
+        const { sid: _, ...ofAClient } = valid();
+        assert.equal(await check()(`Bearer ${tokenOf({ ...ofAClient, client_id: 'chat-api' })}`), 'invalid');
+        assert.equal(await check()(`Bearer ${tokenOf(ofAClient)}`), 'invalid');
+        assert.equal(await check()(`Bearer ${tokenOf({ ...valid(), client_id: 'chat-api' })}`), 'invalid');
     });
 
     it('reads the realm keys once, even for tokens naming unknown keys', async () => {

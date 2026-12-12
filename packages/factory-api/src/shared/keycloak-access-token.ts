@@ -2,7 +2,7 @@ import { createPublicKey, type KeyObject, verify, type webcrypto } from 'node:cr
 
 export type AccessTokenConfig = { issuer: string; audience: string };
 
-/** 'valid' only for a token Keycloak signed, for this issuer and audience, and not expired. */
+/** 'valid' only for a token Keycloak signed for a signed-in person, for this issuer and audience, and not expired. */
 export type AccessTokenCheck = (authorization: string | undefined) => Promise<'valid' | 'invalid'>;
 
 // Keycloak rotates its keys rarely: an unknown key id reloads them, but not more often than this, so that forged key
@@ -24,7 +24,7 @@ export function keycloakAccessTokens(config: AccessTokenConfig): AccessTokenChec
         const key = await keys(header.kid);
         if (key === undefined) return 'invalid';
         const signed = verify('RSA-SHA256', Buffer.from(`${encodedHeader}.${encodedPayload}`), key, Buffer.from(signature, 'base64url'));
-        return signed && isForUs(payload, config) ? 'valid' : 'invalid';
+        return signed && isForUs(payload, config) && isOfAPerson(payload) ? 'valid' : 'invalid';
     };
 }
 
@@ -39,6 +39,11 @@ function isForUs(payload: Record<string, unknown>, config: AccessTokenConfig): b
         (typeof payload.nbf !== 'number' || payload.nbf <= now)
     );
 }
+
+// A client that may exchange a person's token for our audience can also ask Keycloak for a token of its own, with the
+// same audience and nobody behind it. Keycloak gives a sign-in session (`sid`) to a person's token only, and names the
+// client (`client_id`) in a client's own token only.
+const isOfAPerson = (payload: Record<string, unknown>): boolean => typeof payload.sid === 'string' && payload.sid !== '' && payload.client_id === undefined;
 
 function decoded(part: string): Record<string, unknown> | undefined {
     try {

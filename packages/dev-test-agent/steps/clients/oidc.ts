@@ -80,6 +80,23 @@ export const registryTokenOf = cachedBy(async (username: string) =>
     )
 );
 
+/** What the chat sends an agent that declares the audience of the person's token it wants: their token, exchanged. */
+const exchangedForAgent = cachedBy(async (who: `${string} ${string}`) => {
+    const [username = '', audience = ''] = who.split(' ');
+    return token(
+        {
+            grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+            client_id: CHAT_API.id,
+            client_secret: CHAT_API.secret,
+            subject_token: await signIn(username, CHAT_UI),
+            subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+            scope: audience
+        },
+        `${username} for ${audience}`
+    );
+});
+export const personTokenFor = (username: string, audience: string): Promise<string> => exchangedForAgent(`${username} ${audience}`);
+
 /** What the company's pipelines declare with: the only role that changes the registry, and sees all of it. */
 export const publisherToken = cachedBy(async (_: 'publisher') =>
     token({ grant_type: 'client_credentials', client_id: PUBLISHER.id, client_secret: PUBLISHER.secret, scope: REGISTRY_SCOPE }, PUBLISHER.id)

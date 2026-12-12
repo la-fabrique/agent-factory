@@ -280,9 +280,10 @@ export class Stack {
         return items.some(({ metadata }) => metadata?.name === name);
     }
 
+    // As the assistant does for Paul: it relays his token, which the factory requires to know his teams.
     private async callAssistantTool(name: string, args: Record<string, string>): Promise<unknown> {
         const response = await this.request.post(`${factoryApiUrl}/mcp`, {
-            headers: { accept: 'application/json, text/event-stream' },
+            headers: { accept: 'application/json, text/event-stream', authorization: `Bearer ${await paulFactoryToken()}` },
             data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }
         });
         const body = (await response.json()) as { result?: { structuredContent?: unknown } };

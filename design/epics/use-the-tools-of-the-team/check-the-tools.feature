@@ -9,13 +9,11 @@ Feature: Check the tools of a definition
 
   Rule: A definition that uses a tool of another team is refused
 
-    @todo
     Scenario: A definition that uses a tool of the HR team is accepted
       Given Paul has answered all the assistant's questions about the leave agent
       When the assistant finishes a definition that uses the tool "Leave balances"
       Then the definition of the leave agent is presented to Paul as valid
 
-    @todo
     Scenario: A definition that uses the payroll data tool is refused
       Given Paul has answered all the assistant's questions about the leave agent
       When the assistant finishes a definition that uses the tool "Payroll data"

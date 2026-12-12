@@ -8,6 +8,7 @@ import type { SubmissionResult, SubmitAgentDefinition } from '../../modules/defi
 import type { PublicationResult, PublishAgent } from '../../modules/publication/index.ts';
 import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
 import type { AgentStart, FileWrite, StartAgent, WriteWorkspaceFile } from '../../modules/workspaces/index.ts';
+import { groupsOf } from '../../shared/keycloak-access-token.ts';
 import { pathOf, type RequestHandler } from '../http/index.ts';
 import { type EvaluationToolsUseCases, registerEvaluationTools } from './evaluation-tools.ts';
 
@@ -27,11 +28,12 @@ export type AssistantToolsSettings = { factoryUiUrl?: string };
 
 const MCP_PATH = '/mcp';
 
-// No MCP session: each request gets its own MCP server, so nothing is kept between calls.
+// No MCP session: each request gets its own MCP server, so nothing is kept between calls. The token is the creator's,
+// relayed by the assistant, and already checked: its groups are the creator's teams.
 export function createAssistantToolsHandler(useCases: AssistantToolsUseCases, settings: AssistantToolsSettings): RequestHandler {
     return async (request, response) => {
         if (pathOf(request) !== MCP_PATH) return false;
-        const server = buildMcpServer(useCases, settings);
+        const server = buildMcpServer(useCases, settings, groupsOf(request.headers.authorization));
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
         response.on('close', () => {
             void transport.close();
@@ -43,7 +45,7 @@ export function createAssistantToolsHandler(useCases: AssistantToolsUseCases, se
     };
 }
 
-function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToolsSettings): McpServer {
+function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToolsSettings, creatorTeams: string[]): McpServer {
     const { listCompanyTools, submitAgentDefinition, declareAgentReady, publishAgent } = useCases;
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
@@ -53,11 +55,11 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
         'list_validated_mcp_servers',
         {
             description:
-                "Liste les outils que l'IT de l'entreprise a préparés, chacun avec son toolset. L'agent produit n'atteint un logiciel de l'entreprise que par eux : recopier le toolset tel quel dans la définition (seuls tools et instruction peuvent être ajoutés), sans rien changer à son accès.",
+                "Liste les outils que l'IT de l'entreprise a préparés pour l'équipe de l'utilisateur, chacun avec son toolset. L'agent produit n'atteint un logiciel de l'entreprise que par eux : recopier le toolset tel quel dans la définition (seuls tools et instruction peuvent être ajoutés), sans rien changer à son accès.",
             annotations: { readOnlyHint: true }
         },
         async (): Promise<CallToolResult> => {
-            const servers = await listCompanyTools.preparedTools();
+            const servers = await listCompanyTools.preparedTools(creatorTeams);
             return { content: [{ type: 'text', text: JSON.stringify(servers, null, 2) }], structuredContent: { servers } };
         }
     );
@@ -65,13 +67,13 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
         'submit_agent_definition',
         {
             description:
-                "Soumet la définition YAML Docker Agent de l'agent produit. Elle est refusée si un toolset atteint un logiciel autrement que par un outil préparé par l'IT, avec un accès écrit dans la définition, ou si Docker Agent ne peut pas la charger ; le motif est rendu pour corriger et resoumettre.",
+                "Soumet la définition YAML Docker Agent de l'agent produit. Elle est refusée si un toolset atteint un logiciel autrement que par un outil préparé par l'IT pour l'équipe de l'utilisateur, avec un accès écrit dans la définition, ou si Docker Agent ne peut pas la charger ; le motif est rendu pour corriger et resoumettre.",
             inputSchema: {
                 name: z.string().describe("Nom court de l'agent, en minuscules et tirets (exemple : support-rh)"),
                 yaml: z.string().describe('Définition YAML Docker Agent complète')
             }
         },
-        async ({ name, yaml }): Promise<CallToolResult> => toToolResult(await submitAgentDefinition.execute({ name, yaml }))
+        async ({ name, yaml }): Promise<CallToolResult> => toToolResult(await submitAgentDefinition.execute({ name, yaml, creatorTeams }))
     );
     server.registerTool(
         'declare_agent_ready',
@@ -109,7 +111,7 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
                     )
             }
         },
-        async ({ name, groups }): Promise<CallToolResult> => toPublicationResult(await publishAgent.execute(name, groups ?? []))
+        async ({ name, groups }): Promise<CallToolResult> => toPublicationResult(await publishAgent.execute({ name, groups: groups ?? [], creatorTeams }))
     );
     return server;
 }

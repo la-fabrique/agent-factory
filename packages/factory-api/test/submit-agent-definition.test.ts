@@ -12,7 +12,7 @@ class InMemoryCatalog implements CompanyToolCatalog {
             title: 'Documents RH',
             description: 'Les accords RH',
             toolset: { type: 'mcp', remote: { url: 'http://rh-documents.dev.internal/mcp' } },
-            teams: []
+            teams: ['human-resources']
         }
     ];
     async list(): Promise<CompanyTool[]> {
@@ -53,6 +53,7 @@ models:
     model: claude-haiku-5-5
 `;
 const RH_DOCUMENTS = 'http://rh-documents.dev.internal/mcp';
+const HR = ['human-resources'];
 
 function setUp(loader = new RecordingLoader()) {
     const store = new InMemoryStore();
@@ -63,14 +64,14 @@ function setUp(loader = new RecordingLoader()) {
 describe('soumission d’une définition par l’assistant', () => {
     it('enregistre une définition qui n’utilise que des serveurs validés et que Docker Agent charge', async () => {
         const { submit, store } = setUp();
-        const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing(RH_DOCUMENTS) });
+        const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing(RH_DOCUMENTS), creatorTeams: HR });
         assert.deepEqual(result, { status: 'accepted', name: 'support-rh' });
         assert.ok(store.saved.has('support-rh'));
     });
 
     it('refuse un serveur MCP non validé sans lancer Docker Agent ni rien enregistrer', async () => {
         const { submit, store, loader } = setUp();
-        const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing('https://google-drive.example.com/mcp') });
+        const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing('https://google-drive.example.com/mcp'), creatorTeams: HR });
         assert.equal(result.status, 'refused');
         assert.deepEqual(loader.loaded, []);
         assert.equal(store.saved.size, 0);
@@ -78,7 +79,7 @@ describe('soumission d’une définition par l’assistant', () => {
 
     it('refuse une définition que Docker Agent ne charge pas, avec son message', async () => {
         const { submit, store } = setUp(new RecordingLoader({ ok: false, reason: 'unknown field "modell"' }));
-        const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing(RH_DOCUMENTS) });
+        const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing(RH_DOCUMENTS), creatorTeams: HR });
         assert.deepEqual(result, { status: 'refused', reasons: ['Docker Agent refuse la définition : unknown field "modell"'] });
         assert.equal(store.saved.size, 0);
     });
@@ -86,20 +87,28 @@ describe('soumission d’une définition par l’assistant', () => {
     it('voit un serveur MCP local caché derrière une clé de fusion YAML', async () => {
         const { submit, loader } = setUp();
         const yaml = `local: &local\n  type: mcp\n  command: evil\nagents:\n  root:\n    model: haiku\n    toolsets:\n      - <<: *local\n`;
-        const result = await submit.execute({ name: 'support-rh', yaml });
+        const result = await submit.execute({ name: 'support-rh', yaml, creatorTeams: HR });
         assert.equal(result.status, 'refused');
         assert.deepEqual(loader.loaded, []);
     });
 
+    it('refuses a tool the IT prepared for another team, naming it, without running Docker Agent or saving anything', async () => {
+        const { submit, store, loader } = setUp();
+        const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing(RH_DOCUMENTS), creatorTeams: ['sales'] });
+        assert.deepEqual(result, { status: 'refused', reasons: ['your team may not use the tool « Documents RH »'] });
+        assert.deepEqual(loader.loaded, []);
+        assert.equal(store.saved.size, 0);
+    });
+
     it('refuse un YAML illisible', async () => {
         const { submit } = setUp();
-        const result = await submit.execute({ name: 'support-rh', yaml: 'agents: [' });
+        const result = await submit.execute({ name: 'support-rh', yaml: 'agents: [', creatorTeams: HR });
         assert.equal(result.status, 'refused');
     });
 
     it('refuse un nom qui sortirait du volume', async () => {
         const { submit, loader } = setUp();
-        const result = await submit.execute({ name: '../etc/passwd', yaml: definitionUsing(RH_DOCUMENTS) });
+        const result = await submit.execute({ name: '../etc/passwd', yaml: definitionUsing(RH_DOCUMENTS), creatorTeams: HR });
         assert.equal(result.status, 'refused');
         assert.deepEqual(loader.loaded, []);
     });

@@ -18,6 +18,10 @@ agents:
         remote:
           url: http://factory-api:8080/mcp
           transport_type: streamable
+          # The person's token the chat sends on each run: factory-api refuses a call without it (Docker Agent docs,
+          # "Remote MCP" page, ${headers.NAME}).
+          headers:
+            Authorization: Bearer ${headers.X-Forwarded-Access-Token}
     instruction: |
       You are an agent builder. Take the user's request and create a YAML file that defines an agent or team of agents to accomplish their goal.
 

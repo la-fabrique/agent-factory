@@ -34,9 +34,13 @@ describe('the factory API behind sign-in', () => {
         assert.equal(response.status, 200);
     });
 
-    it('leaves the health check and the assistant tools outside sign-in', async () => {
+    it('leaves the health check outside sign-in', async () => {
         assert.equal((await fetch(`${base}/health`)).status, 200);
-        assert.equal((await fetch(`${base}/mcp`, { method: 'POST' })).status, 200);
+    });
+
+    it('refuses the assistant tools without the token of the creator it acts for', async () => {
+        assert.equal((await fetch(`${base}/mcp`, { method: 'POST' })).status, 401);
+        assert.equal((await fetch(`${base}/mcp`, { method: 'POST', headers: { authorization: 'Bearer good' } })).status, 200);
     });
 
     it('answers 503 when Keycloak cannot check the token', async () => {

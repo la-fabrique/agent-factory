@@ -175,6 +175,10 @@ Then('Paul sees that the IT has not prepared this tool', function (this: Scenari
     assert.match(this.lastReply(), /the IT has not prepared this tool/);
 });
 
+Then('Paul sees that his team may not use the tool {quoted}', function (this: ScenarioWorld, title: string) {
+    assert.ok(this.lastReply().includes(`your team may not use the tool « ${title} »`), this.lastReply());
+});
+
 Then('Paul sees that a key only comes from the IT', function (this: ScenarioWorld) {
     assert.match(this.lastReply(), /a key only comes from the IT/);
 });

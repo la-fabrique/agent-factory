@@ -1,5 +1,5 @@
 import type { JsonObject } from '../../../shared/json.ts';
-import type { CompanyTool } from './company-tool.ts';
+import { type CompanyTool, isOfferedTo } from './company-tool.ts';
 import { carriesAccess, findCompanyToolOf, holdsKeyOfItsOwn } from './toolset-access.ts';
 
 /** A toolset of a definition, and where it is declared, to tell Paul which one is refused. */
@@ -21,3 +21,11 @@ export function checkToolsets(toolsets: LocatedToolset[], tools: CompanyTool[]):
     }
     return { used: [...used.values()], refusals };
 }
+
+/** Why each company tool the definition uses is refused to its creator: the IT prepared it for other teams, or for none yet. */
+export const outsideTeamsRefusals = (used: CompanyTool[], creatorTeams: string[]): string[] =>
+    used
+        .filter(tool => !isOfferedTo(tool, creatorTeams))
+        .map(tool =>
+            tool.teams.length === 0 ? `the IT has not given the tool « ${tool.title} » to any team yet` : `your team may not use the tool « ${tool.title} »`
+        );

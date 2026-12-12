@@ -142,7 +142,7 @@
       {
         "from": "assistant",
         "to": "mcpToolsServer",
-        "description": "Starts, writes, submits and publishes agents via",
+        "description": "Starts, writes, submits and publishes agents, relaying the person's token, via",
         "technology": "MCP"
       },
       {
@@ -172,7 +172,7 @@
       {
         "from": "agentChat",
         "to": "assistant",
-        "description": "Chats with the creation assistant via",
+        "description": "Chats with the creation assistant, sending the person's token, via",
         "technology": "AG-UI, SSE"
       },
       {

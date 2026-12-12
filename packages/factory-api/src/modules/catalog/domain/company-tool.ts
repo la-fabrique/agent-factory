@@ -17,6 +17,12 @@ export type PreparedTool = CompanyToolSummary & { toolset: JsonObject };
 
 export const isOfferedTo = (tool: CompanyTool, teams: string[]): boolean => tool.teams.some(team => teams.includes(team));
 
+/** The tools of these teams first: of two tools the IT prepared with the same access, a creator uses the one of his team. */
+export const offeredFirst = (tools: CompanyTool[], teams: string[]): CompanyTool[] => [
+    ...tools.filter(tool => isOfferedTo(tool, teams)),
+    ...tools.filter(tool => !isOfferedTo(tool, teams))
+];
+
 export const summaryOf = ({ name, title, description }: CompanyTool): CompanyToolSummary => ({ name, title, description });
 
 export const asPreparedTool = (tool: CompanyTool): PreparedTool => ({ ...summaryOf(tool), toolset: tool.toolset });
