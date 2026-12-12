@@ -1,13 +1,16 @@
+import { SortableTableHead, TableSearch, TableToolbar } from 'core-ui/DataTable';
 import { ErrorAlert, Loading } from 'core-ui/Feedback';
 import { PageHeading } from 'core-ui/PageHeading';
 import { AlertDescription, AlertTitle } from 'core-ui/primitives/alert';
 import { Button } from 'core-ui/primitives/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'core-ui/primitives/table';
 import { type Tone, ToneBadge } from 'core-ui/ToneBadge';
+import { matchesText, type SortDirection, useTableState, viewRows } from 'core-ui/table';
 import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGENT_STATES, type Agent, type AgentState } from '../../../shared/api/factory.ts';
+import { ListPagination } from '../../../shared/ui/list-pagination.tsx';
 import { evaluationLinkOf, workspaceLinkOf } from '../model/links.ts';
 import { useAgents } from '../model/use-agents.ts';
 import { DeleteAgentDialog } from './delete-agent-dialog.tsx';
@@ -73,13 +76,62 @@ type AgentsTableProps = { agents: Agent[]; onDeclareReady: (name: string) => voi
 
 function AgentsTable({ agents, onDeclareReady, onDelete }: AgentsTableProps) {
     const { t } = useTranslation();
+    const { state, toggleSort, setQuery, setPage } = useTableState<'name' | 'state'>();
     if (agents.length === 0) return <p className="text-muted-foreground">{t('agents.none')}</p>;
+    const view = viewRows(agents, state, {
+        search: (agent, query) => matchesText(query, agent.name),
+        // By lifecycle order rather than by label, which changes with the language.
+        sortBy: { name: agent => agent.name, state: agent => AGENT_STATES.indexOf(agent.state) }
+    });
+    const directionOf = (key: 'name' | 'state') => (state.sort?.key === key ? state.sort.direction : undefined);
+    return (
+        <>
+            <TableToolbar>
+                <TableSearch
+                    value={state.query}
+                    onValueChange={setQuery}
+                    aria-label={t('agents.search')}
+                    placeholder={t('agents.search')}
+                    clearLabel={t('table.clearSearch')}
+                />
+            </TableToolbar>
+            {view.total === 0 ? (
+                <p className="text-muted-foreground" data-role="no-match">
+                    {t('agents.noMatch')}
+                </p>
+            ) : (
+                <AgentRows
+                    agents={view.rows}
+                    nameDirection={directionOf('name')}
+                    stateDirection={directionOf('state')}
+                    onSort={toggleSort}
+                    onDeclareReady={onDeclareReady}
+                    onDelete={onDelete}
+                />
+            )}
+            <ListPagination state={{ ...state, page: view.page }} total={view.total} onPageChange={setPage} />
+        </>
+    );
+}
+
+type AgentRowsProps = AgentsTableProps & {
+    nameDirection: SortDirection | undefined;
+    stateDirection: SortDirection | undefined;
+    onSort: (key: 'name' | 'state') => void;
+};
+
+function AgentRows({ agents, nameDirection, stateDirection, onSort, onDeclareReady, onDelete }: AgentRowsProps) {
+    const { t } = useTranslation();
     return (
         <Table aria-label={t('agents.title')}>
             <TableHeader>
                 <TableRow>
-                    <TableHead>{t('agents.name')}</TableHead>
-                    <TableHead>{t('agents.state')}</TableHead>
+                    <SortableTableHead direction={nameDirection} onSort={() => onSort('name')}>
+                        {t('agents.name')}
+                    </SortableTableHead>
+                    <SortableTableHead direction={stateDirection} onSort={() => onSort('state')}>
+                        {t('agents.state')}
+                    </SortableTableHead>
                     <TableHead />
                 </TableRow>
             </TableHeader>
