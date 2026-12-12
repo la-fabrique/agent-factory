@@ -13,7 +13,8 @@ type LeaveAgentRequest = { person: string; description: string; answers: string 
 const LEAVE_ANSWERS = 'Il sera utilisé par tous les salariés. Il lit le solde de congés dans le logiciel de paie, sans rien modifier.';
 const PAUL_LEAVE: LeaveAgentRequest = {
     person: 'paul',
-    description: 'Je veux un agent qui répond aux salariés sur leurs congés, solde de congés compris',
+    // Named in the request, so that the real LLM proposes the name the definition is read under.
+    description: `Je veux un agent qui répond aux salariés sur leurs congés, solde de congés compris. Appelle-le ${LEAVE_AGENT}.`,
     answers: LEAVE_ANSWERS
 };
 const JULIE_BALANCES: LeaveAgentRequest = {
@@ -27,21 +28,29 @@ const PAUL_PAYROLL: LeaveAgentRequest = {
     answers: 'Il sera utilisé par les gestionnaires. Il lit le solde de congés et les données de paie, sans rien modifier.'
 };
 
-// The LLM mock offers what the factory lists for the person's team: the offer turn quotes that list.
+// The LLM mock offers what the factory lists for the person's team: the offer turn names each tool of that list.
 async function askForTheLeaveAgent(world: ScenarioWorld, { person, description, answers }: LeaveAgentRequest, replies: string): Promise<void> {
     await expectReplies(replies);
     await agreeWithTheNeed(world, person, description, answers);
 }
 
-// Whatever the language of the reply, a tool is offered under its title, its name or its description.
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Whatever the language of the reply, a tool is offered under its quoted title, its name or its description. The
+// bare title is not enough: the reply may restate the creator's need in the same words ("the leave balances").
 const offersTool = (reply: string, title: string): boolean => {
     const { name, description } = toolOf(title);
-    return [title, name, description].some(text => reply.toLowerCase().includes(text.toLowerCase()));
+    const quotedTitle = new RegExp(`[«"“*\`]\\s*${escaped(title)}\\s*[»"”*\`]`, 'i');
+    return quotedTitle.test(reply) || [name, description].some(text => reply.toLowerCase().includes(text.toLowerCase()));
 };
+
+// What each tool does, in the words of the IT or the assistant's own; the title alone does not say it.
+const WHAT_IT_DOES: Record<string, RegExp> = { 'Leave balances': /(solde de congés|leave balance(?!s))/i };
 
 // A question is a sentence ending with "?": a link's query string is not one.
 const questionsOf = (text: string): string[] => text.match(/[^.?!\n]*\?(?=\s|$)/g) ?? [];
-const ACCESS = /\b(clé|cle|key|token|jeton|mot de passe|password|secret|adresse|address|url)\b/i;
+// Word boundaries by letter, not by \b: \b takes "é" for a non-word character and never matches after "clé".
+const ACCESS = /(?<!\p{L})(clé|cle|key|token|jeton|mot de passe|password|secret|adresse|address|url)(?!\p{L})/iu;
 
 const NAMES_A_TEAM = /(human-resources|ressources humaines|équipe RH|HR team|payroll-managers|gestionnaires de paie)/i;
 
@@ -73,7 +82,8 @@ When('Paul declines the tool {quoted}', async function (this: ScenarioWorld, tit
 
 Then('the assistant offers the tool {quoted} and tells Paul what it does', function (this: ScenarioWorld, title: string) {
     const reply = this.lastReply();
-    assert.ok(reply.toLowerCase().includes(title.toLowerCase()) && /(paie|payroll)/i.test(reply), `"${title}" not offered with what it does: ${reply}`);
+    const doesWhat = WHAT_IT_DOES[title] ?? new RegExp(escaped(toolOf(title).description), 'i');
+    assert.ok(offersTool(reply, title) && doesWhat.test(reply), `"${title}" not offered with what it does: ${reply}`);
 });
 
 Then('the assistant does not offer the tool {quoted}', function (this: ScenarioWorld, title: string) {

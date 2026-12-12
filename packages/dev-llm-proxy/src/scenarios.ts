@@ -4,7 +4,9 @@
 export type StreamedReply = { text: string } | { tool: string; input: Record<string, string | string[]> };
 // A conclusion quotes the result of the tool just called after its text, as an LLM relays the factory's verdict to Paul:
 // the factory's reasons then reach Paul's reply. Its follow-up comes after that result.
-export type Reply = StreamedReply | { conclusion: string; followUp?: string };
+// An offer names each tool the factory just listed by its title and what it does, never its toolset, then asks: the
+// tools offered are those the factory gives the creator, not tools the scenario chose.
+export type Reply = StreamedReply | { conclusion: string; followUp?: string } | { offer: string };
 
 // An agent under evaluation gets its answer from the active scenario, whatever the question.
 export type Scenario = { turns: Partial<Record<number, Reply[]>>; evaluatedAnswer?: string };
@@ -170,12 +172,8 @@ const JOIN_PAYROLL_REQUEST: Reply[] = [LIST_SERVERS, LIST_REQUESTED, ...RECORD_P
 // The leave agent built with the tools of the creator's team: the assistant relays the list the factory gives for that
 // team, then offers the tool that serves the need, or a request when the team has none.
 const LIST_TEAM_TOOLS: Reply[] = [LIST_REQUESTED, LIST_SERVERS];
-const offerTeamTools = (offer: string): Reply[] => [
-    ...LIST_TEAM_TOOLS,
-    { conclusion: "Voici les outils que l'IT a préparés pour votre équipe.", followUp: offer }
-];
-const OFFER_LEAVE_BALANCES =
-    "Je propose l'outil « Leave balances », qui lit le solde de congés de chaque salarié dans le logiciel de paie. Voulez-vous que l'agent l'utilise ?";
+const offerTeamTools = (offer: string): Reply[] => [...LIST_TEAM_TOOLS, { offer }];
+const OFFER_LEAVE_BALANCES = "Voulez-vous que l'agent utilise l'outil qui lit le solde de congés ?";
 const requestFor = (what: string, tool: string): string =>
     `Votre équipe n'a aucun outil qui ${what}. Je peux demander un outil « ${tool} » qui ${what}. Voulez-vous que je le demande ?`;
 const buildConges = (offer: Reply[], afterOffer: Reply[] = []): Scenario => ({
