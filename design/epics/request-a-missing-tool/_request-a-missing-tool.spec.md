@@ -1,6 +1,6 @@
 ---
 name: Request a missing tool
-status: in progress
+status: done
 milestone: B3
 priority: 7
 adr: [2, 3]

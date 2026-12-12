@@ -14,7 +14,7 @@ const payroll = (state: RequestedTool['state'], neededBy = ['support-rh']): Requ
     neededBy
 });
 
-// In-memory agent registry, and the agents whose ready mark was erased.
+// In-memory agent registry, and the agents whose ready mark was erased; a validated tool is prepared for the HR team.
 function factory(tools: RequestedTool[] = []) {
     const stored = new Map(tools.map(tool => [tool.name, tool]));
     const erased: string[] = [];
@@ -27,13 +27,20 @@ function factory(tools: RequestedTool[] = []) {
     };
     const request = new RequestTool({
         registry,
+        preparedTools: { isPreparedFor: async (name, teams) => stored.get(name)?.state === 'validated' && teams.includes('human-resources') },
         readyMarks: { erase: async agent => void erased.push(agent) },
         isValidAgentName: name => /^[a-z-]+$/.test(name)
     });
     return { stored, erased, request, follow: new FollowToolRequests(registry) };
 }
 
-const REQUEST = { name: 'donnees-paie', title: 'Données de paie', description: 'Lire le bulletin de paie', agent: 'support-rh' };
+const REQUEST = {
+    name: 'donnees-paie',
+    title: 'Données de paie',
+    description: 'Lire le bulletin de paie',
+    agent: 'support-rh',
+    creatorTeams: ['human-resources']
+};
 
 describe('requesting a tool', () => {
     it('records the request and erases the ready mark of the agent that waits for it', async () => {
@@ -55,9 +62,17 @@ describe('requesting a tool', () => {
         assert.ok(result.status === 'requested' && result.neededBy.join() === 'support-rh,conges-paie');
     });
 
-    it('refuses a tool the company already validated', async () => {
+    it('refuses a tool the company already validated for the team of the creator', async () => {
         const result = await factory([payroll('validated', [])]).request.execute(REQUEST);
         assert.ok(result.status === 'refused' && result.reason.includes('déjà validé'));
+    });
+
+    it('refuses the name of a tool prepared for other teams only, without saying the tool exists', async () => {
+        const { request, stored } = factory([payroll('validated', [])]);
+        const result = await request.execute({ ...REQUEST, creatorTeams: ['sales'] });
+        assert.ok(result.status === 'refused' && result.reason.includes('« donnees-paie » est déjà pris'), JSON.stringify(result));
+        assert.doesNotMatch(result.reason, /validé|existe|Données de paie/);
+        assert.equal(stored.get('donnees-paie')?.state, 'validated');
     });
 
     it('refuses an invalid tool name, an invalid agent name and an empty description', async () => {

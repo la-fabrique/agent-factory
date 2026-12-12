@@ -152,7 +152,12 @@ const server = createHttpServer(
                 }),
                 startAgent: new StartAgent(storage),
                 writeWorkspaceFile: new WriteWorkspaceFile(storage),
-                requestTool: new RequestTool({ registry: toolRegistry, readyMarks, isValidAgentName }),
+                requestTool: new RequestTool({
+                    registry: toolRegistry,
+                    preparedTools: { isPreparedFor: async (name, teams) => (await listCompanyTools.ofTeams(teams)).some(tool => tool.name === name) },
+                    readyMarks,
+                    isValidAgentName
+                }),
                 followToolRequests,
                 recordExample: new RecordExample(workspaces),
                 evaluateAgent
