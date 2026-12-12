@@ -272,6 +272,19 @@ Epics:
 
 - Give their access to the tools of a published agent
 
+### D3. Paul's agent under evaluation reaches its tools with the access the IT entered
+
+Demo: Paul evaluates the leave agent before publishing it; the deployer runs the evaluation, and the agent reaches the
+payroll software with the key the IT entered for "Leave balances", a key the factory never handled.
+
+Requires: F7, D2.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Evaluate with the access of the tools
+
 ## Journeys
 
 ### J1. Paul creates and publishes his agent, which Marie uses in the chat (on hold)
