@@ -165,7 +165,8 @@ const server = createHttpServer(
         createSettingsHandler({ chatUrl })
     ],
     {
-        // The factory UI signs Paul in; his token names factory-api (FACTORY_API_AUDIENCE) among its audiences.
+        // The factory UI signs Paul in, and the chat exchanges his token for the assistant: both name factory-api
+        // (FACTORY_API_AUDIENCE) among its audiences.
         checkAccessToken: keycloakAccessTokens({ issuer: keycloakIssuer, audience: env.FACTORY_API_AUDIENCE || 'factory-api' })
     }
 );

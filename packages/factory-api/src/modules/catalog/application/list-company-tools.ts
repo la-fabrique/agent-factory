@@ -18,8 +18,8 @@ export class ListCompanyTools {
         return (await this.catalog.list()).filter(tool => isOfferedTo(tool, teams));
     }
 
-    /** Every prepared tool, with the toolset the assistant copies into a definition. */
-    async preparedTools(): Promise<PreparedTool[]> {
-        return (await this.catalog.list()).map(asPreparedTool);
+    /** The tools prepared for one of these teams, with the toolset the assistant copies into a definition. */
+    async preparedTools(teams: string[]): Promise<PreparedTool[]> {
+        return (await this.ofTeams(teams)).map(asPreparedTool);
     }
 }

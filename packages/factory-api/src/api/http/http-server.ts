@@ -4,7 +4,7 @@ import type { AccessTokenCheck } from '../../shared/keycloak-access-token.ts';
 // false: the request is not for this handler and goes to the next one.
 export type RequestHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
-/** The /api routes answer only a request carrying a valid token of a signed-in person. */
+/** The /api routes and the assistant's tools answer only a request carrying a valid token of a signed-in person. */
 export function createHttpServer(handlers: RequestHandler[], api: { checkAccessToken: AccessTokenCheck }): Server {
     return createServer((request, response) => {
         dispatch(request, response, handlers, api.checkAccessToken).catch(error => {
@@ -43,7 +43,8 @@ export const pathOf = (request: IncomingMessage): string => urlOf(request).pathn
 
 export const queryOf = (request: IncomingMessage): URLSearchParams => urlOf(request).searchParams;
 
-const isApi = (path: string): boolean => path === '/api' || path.startsWith('/api/');
+// The assistant's tools act for the creator whose token the assistant relays.
+const requiresSignIn = (path: string): boolean => path === '/mcp' || path === '/api' || path.startsWith('/api/');
 
 async function dispatch(request: IncomingMessage, response: ServerResponse, handlers: RequestHandler[], checkAccessToken: AccessTokenCheck): Promise<void> {
     const path = pathOf(request);
@@ -51,7 +52,7 @@ async function dispatch(request: IncomingMessage, response: ServerResponse, hand
         response.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
         return;
     }
-    if (isApi(path) && !(await isSignedIn(request, response, checkAccessToken))) return;
+    if (requiresSignIn(path) && !(await isSignedIn(request, response, checkAccessToken))) return;
     for (const handle of handlers) {
         if (await handle(request, response)) return;
     }

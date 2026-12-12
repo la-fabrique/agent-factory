@@ -1,7 +1,7 @@
 // The test runner stands in for the company's chat: it reads the agents it offers to a person from the agent registry,
 // with that person's token, the token of each agent from the vault, and talks to the agent over AG-UI at the address
 // its deployment gives. What a scenario reads or declares as the company, it does as the company's publisher.
-import { publisherToken, registryTokenOf } from './oidc.ts';
+import { personTokenFor, publisherToken, registryTokenOf } from './oidc.ts';
 
 const registryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
 const vaultUrl = process.env.VAULT_URL ?? 'http://localhost:8200';
@@ -9,6 +9,7 @@ const vaultToken = process.env.VAULT_TOKEN ?? 'dev-chat-vault-token';
 
 const AG_UI = 'AGUI';
 const PUBLISHED_BY = 'la-fabrique.github.io/published-by';
+const PERSON_AUDIENCE = 'la-fabrique.github.io/person-audience';
 // The published agents serve AG-UI on this port of their own host on the agents network.
 const PUBLISHED_AGENT_PORT = 8084;
 /** Who reads the registry when a step names no one: Paul, who builds the agents, as everyone else does. */
@@ -133,11 +134,19 @@ function eventsOf(stream: string): RunEvent[] {
 /** A turn of a conversation: the thread to send the next message in, and the texts of the reply. */
 export type AgentReply = { threadId: string; texts: string[] };
 
+// As the chat does: an agent that declares an audience also gets the person's token for it, which it relays to its
+// tools.
+async function runHeadersOf(agent: string, person: string): Promise<Record<string, string>> {
+    const headers = { 'content-type': 'application/json', accept: 'text/event-stream', authorization: `Bearer ${await tokenOf(agent)}` };
+    const audience = (await readAll('/v0/agents')).find(resource => resource.metadata?.name === agent)?.metadata?.annotations?.[PERSON_AUDIENCE];
+    return audience === undefined ? headers : { ...headers, 'x-forwarded-access-token': await personTokenFor(person, audience) };
+}
+
 // AG-UI RunAgentInput: the agent keeps the thread's history, the request only carries the new message.
 export async function sendToAgent(agent: string, text: string, threadId: string = crypto.randomUUID(), person: string = SOMEONE): Promise<AgentReply> {
     const response = await fetch(await agUiUrlOfAgent(agent, person), {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'text/event-stream', authorization: `Bearer ${await tokenOf(agent)}` },
+        headers: await runHeadersOf(agent, person),
         body: JSON.stringify({
             threadId,
             runId: crypto.randomUUID(),

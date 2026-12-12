@@ -270,7 +270,7 @@
     {
       "clientId": "chat-api",
       "name": "chat-api",
-      "description": "Chat API: confidential client, service account only. Opens the vault with the openbao scope; exchanges a person's token for the agent registry with the agent-registry scope.",
+      "description": "Chat API: confidential client, service account only. Opens the vault with the openbao scope; exchanges a person's token for the agent registry with the agent-registry scope, and for the factory's assistant with the factory-api scope.",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
@@ -281,7 +281,8 @@
       "serviceAccountsEnabled": true,
       "optionalClientScopes": [
         "openbao",
-        "agent-registry"
+        "agent-registry",
+        "factory-api"
       ],
       "attributes": {
         "standard.token.exchange.enabled": "true"
@@ -876,6 +877,39 @@
           "protocolMapper": "oidc-audience-mapper",
           "config": {
             "included.custom.audience": "agent-registry",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "factory-api",
+      "description": "Audience of the factory API, with the person's groups: the token the chat sends the factory's assistant",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience factory-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "factory-api",
             "access.token.claim": "true",
             "id.token.claim": "false"
           }

@@ -1,9 +1,12 @@
 import type { Json } from '../../../shared/json.ts';
-import { type CompanyTool, type CompanyToolCatalog, checkToolsets, variablesOf } from '../../catalog/index.ts';
+import { type CompanyTool, type CompanyToolCatalog, checkToolsets, outsideTeamsRefusals, variablesOf } from '../../catalog/index.ts';
 import { extractToolsets } from '../../definitions/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
 import { llmAccessOf } from '../domain/llm-access.ts';
 import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness, CompanyToolAccess } from './ports.ts';
+
+/** The agent to publish, the groups it is offered to (none: everyone) and the teams of the creator who publishes it. */
+export type Publication = { name: string; groups?: string[]; creatorTeams: string[] };
 
 export type PublicationResult = { status: 'published'; name: string } | { status: 'refused'; reason: string };
 
@@ -31,11 +34,11 @@ export class PublishAgent {
         return [...this.deps.knownGroups];
     }
 
-    /** Without groups, the agent is offered to everyone; republishing replaces its groups. */
-    async execute(name: string, groups: string[] = []): Promise<PublicationResult> {
+    /** Republishing replaces the agent's groups. */
+    async execute({ name, groups = [], creatorTeams }: Publication): Promise<PublicationResult> {
         const refusal = this.groupsRefusal(groups) ?? (await this.readinessRefusal(name)) ?? (await this.registryRefusal(name));
         if (refusal !== undefined) return { status: 'refused', reason: refusal };
-        const deployment = await this.deploymentOf(name);
+        const deployment = await this.deploymentOf(name, creatorTeams);
         if (typeof deployment === 'string') return { status: 'refused', reason: deployment };
         try {
             await this.deps.deployer.deploy({ ...deployment, groups: [...new Set(groups)] });
@@ -73,13 +76,13 @@ export class PublishAgent {
         }
     }
 
-    private async deploymentOf(name: string): Promise<Omit<AgentDeployment, 'groups'> | string> {
+    private async deploymentOf(name: string, creatorTeams: string[]): Promise<Omit<AgentDeployment, 'groups'> | string> {
         const ready = await this.deps.definitions.of(name);
         if (ready === undefined) return `définition de l'agent « ${name} » illisible`;
         const outcome = llmAccessOf(ready.definition);
         if (!outcome.ok) return `modèle de l'agent « ${name} » : ${outcome.reason}`;
         try {
-            const tools = await this.companyToolsOf(ready.definition);
+            const tools = await this.companyToolsOf(ready.definition, creatorTeams);
             if (typeof tools === 'string') return tools;
             return { name, digest: ready.digest, llm: outcome.access, tools: tools.map(tool => tool.name) };
         } catch (error) {
@@ -87,12 +90,14 @@ export class PublishAgent {
         }
     }
 
-    // The tools are checked again: the IT may have withdrawn one, or not entered its access yet, since the agent was
-    // declared ready.
-    private async companyToolsOf(definition: Json): Promise<CompanyTool[] | string> {
+    // The tools are checked again: the IT may have withdrawn one, kept it for other teams, or not entered its access
+    // yet, since the agent was declared ready.
+    private async companyToolsOf(definition: Json, creatorTeams: string[]): Promise<CompanyTool[] | string> {
         const toolsets = extractToolsets(definition);
         const { used, refusals } = checkToolsets(toolsets, toolsets.length === 0 ? [] : await this.deps.catalog.list());
         if (refusals.length > 0) return `the agent uses a tool the IT no longer prepares (${refusals.join('; ')})`;
+        const outsideTeams = outsideTeamsRefusals(used, creatorTeams);
+        if (outsideTeams.length > 0) return `the agent uses a tool its creator's team no longer has (${outsideTeams.join('; ')})`;
         for (const tool of used) {
             const missing = await this.missingAccessOf(tool);
             if (missing.length > 0) return `the access of the tool « ${tool.title} » is missing: the IT has not entered ${missing.join(', ')}`;

@@ -405,6 +405,12 @@
         "technology": "OIDC, JWKS"
       },
       {
+        "from": "mcpToolsServer",
+        "to": "keycloak",
+        "description": "Checks the creator's token against the keys of",
+        "technology": "OIDC, JWKS"
+      },
+      {
         "from": "agentPublication",
         "to": "agentWorkspaces",
         "description": "Reads the ready definition and its digest from"

@@ -234,12 +234,16 @@ async function callAssistantTool(name: string, args: Record<string, string>): Pr
 
 type ToolResult = { structuredContent?: unknown; content?: { text?: string }[]; isError?: boolean };
 
+// As the assistant does for Paul: it relays his token, which the factory requires to know his teams.
 async function callTool(baseUrl: string, name: string, args: Record<string, string | string[]>): Promise<ToolResult> {
-    const response = await fetch(`${baseUrl}/mcp`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
-    });
+    const response = await fetch(
+        `${baseUrl}/mcp`,
+        await asPaul({
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
+        })
+    );
     if (response.status !== 200) throw new Error(`MCP tool: HTTP ${response.status} ${await response.text()}`);
     const body = (await response.json()) as { result?: ToolResult; error?: unknown };
     if (body.result === undefined) throw new Error(`MCP tool: unexpected reply ${JSON.stringify(body)}`);

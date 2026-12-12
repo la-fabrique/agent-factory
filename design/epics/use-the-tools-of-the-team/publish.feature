@@ -16,7 +16,6 @@ Feature: Publish with the tools of the team
       Then the agent is not published
       And Paul sees why the agent is not published
 
-    @todo
     Scenario: The IT keeps the leave balances tool for the payroll managers
       Given the IT keeps the tool "Leave balances" for the "payroll-managers" team
       When Paul asks the assistant to publish the agent

@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-10
 elements: [restApi, factoryUi, keycloak]
 supersedes: null
-superseded-by: null
+superseded-by: "0021"
 ---
 # 0017. The factory API requires the creator's Keycloak token
 

@@ -53,6 +53,13 @@ with its client `agent-deployer`, and `scripts/agent-runtime.sh` with `agent-pub
 the audience `agent-deployer` (optional scope of `factory-api` and `agent-publisher`). `dev-test-agent` reads the
 registry as a person (`paul` by default) or as `agent-publisher`, and the deployer as `agent-publisher`.
 
+factory-api requires the person's token on `/api` and on the assistant's tools (`/mcp`), audience `factory-api`. The
+factory UI gets it through its client `factory-ui`. The assistant declares `la-fabrique.github.io/person-audience:
+factory-api`: the chat exchanges the person's token for the `factory-api` scope (optional scope of `chat-api`) and
+sends it in `X-Forwarded-Access-Token` on each run; the assistant's `mcp` toolset relays it as `Authorization`, which
+the Docker Agent fork supports under `serve ag-ui`. `dev-test-agent` does the same as the chat, and calls `/mcp` with
+Paul's token.
+
 ## Commands
 
 | Command | Effect |
@@ -95,7 +102,7 @@ of type `mcp`.
 | Who | Reads |
 |---|---|
 | Paul, in the factory (`GET /api/company-tools`) | the tools of the teams of his token (`groups` claim of the `factory-ui` client): title and description, never the toolset |
-| the assistant (`list_validated_mcp_servers`) | every prepared tool with its toolset to copy, whatever the team: the factory does not know yet which creator it acts for |
+| the assistant (`list_validated_mcp_servers`) | the tools of the creator's teams with their toolset to copy, from the token it relays (`groups` claim of the `factory-api` scope) |
 | factory-api, in OpenBao (token `dev-factory-api-vault-token`, `company-tools/subkeys/*`) | the names of the values entered, never a value |
 | the agent deployer, in OpenBao (token `dev-agent-deployer-vault-token`, `company-tools/data/*`) | the values of the tools a published agent uses, at each start |
 

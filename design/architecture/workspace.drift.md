@@ -1,6 +1,6 @@
-# C4 drift — containers of factory-api, factory-ui and agent-registry
+# C4 drift — factory-api and builder-assistant
 
-Date: 2026-12-11. Scope: Factory web app, Factory API and its components, Agent registry.
+Date: 2026-12-12. Scope: Factory API and its components, Creation assistant.
 
 ## Differs
 - Assistant MCP tools → Company tools access: the code gives every prepared MCP server; the model says the company tools of the creator's teams

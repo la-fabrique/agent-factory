@@ -2,6 +2,8 @@
 # (External runtime), which only gives the chat its address. Its token is in the vault, at agent-tokens/builder-assistant.
 # Without the factory's published-by annotation, the factory never publishes an agent under its name.
 # Only the agent creators reach it, as only they see the chat's link to the factory.
+# The chat sends it the person's token for the factory API, which it relays to the factory's tools: the factory then
+# knows whose team's tools a definition may use.
 # The chat sends the opening message, as a hidden user message, to start every new conversation: the assistant speaks
 # first, in the person's language, and says what it does. It is sent again first on every run, hence "call no tool".
 apiVersion: ar.dev/v1alpha1
@@ -18,6 +20,7 @@ metadata:
   annotations:
     la-fabrique.github.io/auth: static
     la-fabrique.github.io/groups: agent-creators
+    la-fabrique.github.io/person-audience: factory-api
     la-fabrique.github.io/opening-message: >-
       Greet the user and introduce yourself as the factory's assistant. In a few short lines, say what you do with
       them: you build a new agent step by step, from its name and its need to the tools it may use among the

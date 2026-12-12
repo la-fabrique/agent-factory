@@ -73,10 +73,10 @@ describe('the company tools of a team', () => {
         assert.deepEqual(await catalog.ofTeams(['sales']), []);
     });
 
-    it('gives the assistant every prepared tool with the toolset it copies, which names its keys only', async () => {
+    it("gives the assistant the tools of the creator's teams with the toolset it copies, which names its keys only", async () => {
         assert.deepEqual(
-            await catalog.preparedTools(),
-            tools.map(({ name, title, description, toolset }) => ({ name, title, description, toolset }))
+            await catalog.preparedTools(['human-resources']),
+            tools.filter(tool => tool.teams.includes('human-resources')).map(({ name, title, description, toolset }) => ({ name, title, description, toolset }))
         );
     });
 });
