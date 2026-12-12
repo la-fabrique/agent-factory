@@ -194,6 +194,23 @@ describe('name to the deployer the company tools of the published agent', () => 
         assert.equal(deployed.size, 0);
     });
 
+    it("names the tool of the creator's team when the IT prepared the same access for another team first", async () => {
+        const forPayroll = { ...DOCUMENTS, name: 'payroll-documents', title: 'Payroll documents', teams: ['payroll-managers'] };
+        const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS, tools: [forPayroll, DOCUMENTS] });
+        assert.equal((await publish.execute({ name: 'support-rh', creatorTeams: HR })).status, 'published');
+        assert.deepEqual(deployed.get('support-rh')?.tools, ['rh-documents']);
+    });
+
+    it('refuses an agent whose tool the IT has given to no team, saying so', async () => {
+        const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS, tools: [{ ...DOCUMENTS, teams: [] }] });
+        const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
+        assert.ok(
+            result.status === 'refused' && result.reason.includes('the IT has not given the tool « Documents RH » to any team yet'),
+            JSON.stringify(result)
+        );
+        assert.equal(deployed.size, 0);
+    });
+
     it('refuses an agent whose tool still misses a value the IT has to enter, naming the tool', async () => {
         const { publish, deployed } = platform({ definition: WITH_LEAVE_BALANCES });
         const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });

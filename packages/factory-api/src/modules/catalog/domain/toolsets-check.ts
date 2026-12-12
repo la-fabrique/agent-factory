@@ -22,6 +22,10 @@ export function checkToolsets(toolsets: LocatedToolset[], tools: CompanyTool[]):
     return { used: [...used.values()], refusals };
 }
 
-/** Why each company tool the definition uses is refused to its creator: the IT prepared it for other teams. */
+/** Why each company tool the definition uses is refused to its creator: the IT prepared it for other teams, or for none yet. */
 export const outsideTeamsRefusals = (used: CompanyTool[], creatorTeams: string[]): string[] =>
-    used.filter(tool => !isOfferedTo(tool, creatorTeams)).map(tool => `your team may not use the tool « ${tool.title} »`);
+    used
+        .filter(tool => !isOfferedTo(tool, creatorTeams))
+        .map(tool =>
+            tool.teams.length === 0 ? `the IT has not given the tool « ${tool.title} » to any team yet` : `your team may not use the tool « ${tool.title} »`
+        );

@@ -35,6 +35,10 @@ realm `KEYCLOAK_ISSUER` for the audience `factory-api`. factory-api checks its R
 keys (JWKS), its issuer, audience and expiry: 401 without a valid token, 503 when Keycloak cannot give its keys.
 Only `/health` stays open.
 
+The token must be a person's: `chat-api`, which holds the `factory-api` scope to exchange tokens, can also ask
+Keycloak for a token of its own with that audience (`client_credentials`). factory-api refuses a token without a
+sign-in session (`sid`) or with a `client_id` claim, which Keycloak sets on a client's own token only.
+
 The person's token reaches `/mcp` through the assistant, which relays it without reading it:
 
 - the assistant declares the audience `factory-api` in the agent registry; the chat exchanges the person's token for

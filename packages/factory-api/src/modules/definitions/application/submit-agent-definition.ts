@@ -1,4 +1,4 @@
-import { type CompanyToolCatalog, checkToolsets, outsideTeamsRefusals } from '../../catalog/index.ts';
+import { type CompanyToolCatalog, checkToolsets, offeredFirst, outsideTeamsRefusals } from '../../catalog/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
 import { findExternalAgentReferences } from '../domain/agent-references.ts';
 import { extractToolsets } from '../domain/definition-toolsets.ts';
@@ -29,7 +29,7 @@ export class SubmitAgentDefinition {
         if (!isValidAgentName(name)) return refused(`nom « ${name} » invalide : ${AGENT_NAME_RULE}`);
         const parsed = this.deps.parser.parse(yaml);
         if (!parsed.ok) return refused(parsed.reason);
-        const { used, refusals } = checkToolsets(extractToolsets(parsed.value), await this.deps.catalog.list());
+        const { used, refusals } = checkToolsets(extractToolsets(parsed.value), offeredFirst(await this.deps.catalog.list(), creatorTeams));
         const unchecked = [...findExternalAgentReferences(parsed.value), ...refusals, ...outsideTeamsRefusals(used, creatorTeams)];
         if (unchecked.length > 0) return { status: 'refused', reasons: unchecked };
         const loaded = await this.deps.loader.load(yaml);

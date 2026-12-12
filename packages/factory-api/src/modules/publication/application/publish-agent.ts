@@ -1,5 +1,5 @@
 import type { Json } from '../../../shared/json.ts';
-import { type CompanyTool, type CompanyToolCatalog, checkToolsets, outsideTeamsRefusals, variablesOf } from '../../catalog/index.ts';
+import { type CompanyTool, type CompanyToolCatalog, checkToolsets, offeredFirst, outsideTeamsRefusals, variablesOf } from '../../catalog/index.ts';
 import { extractToolsets } from '../../definitions/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
 import { llmAccessOf } from '../domain/llm-access.ts';
@@ -94,7 +94,7 @@ export class PublishAgent {
     // yet, since the agent was declared ready.
     private async companyToolsOf(definition: Json, creatorTeams: string[]): Promise<CompanyTool[] | string> {
         const toolsets = extractToolsets(definition);
-        const { used, refusals } = checkToolsets(toolsets, toolsets.length === 0 ? [] : await this.deps.catalog.list());
+        const { used, refusals } = checkToolsets(toolsets, toolsets.length === 0 ? [] : offeredFirst(await this.deps.catalog.list(), creatorTeams));
         if (refusals.length > 0) return `the agent uses a tool the IT no longer prepares (${refusals.join('; ')})`;
         const outsideTeams = outsideTeamsRefusals(used, creatorTeams);
         if (outsideTeams.length > 0) return `the agent uses a tool its creator's team no longer has (${outsideTeams.join('; ')})`;
