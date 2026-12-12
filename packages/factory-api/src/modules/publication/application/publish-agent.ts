@@ -3,7 +3,16 @@ import { type CompanyTool, type CompanyToolCatalog, checkToolsets, offeredFirst,
 import { extractToolsets } from '../../definitions/index.ts';
 import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
 import { llmAccessOf } from '../domain/llm-access.ts';
-import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness, CompanyToolAccess } from './ports.ts';
+import type {
+    AgentDefinitions,
+    AgentDeployer,
+    AgentDeployment,
+    AgentOwners,
+    AgentReadiness,
+    CompanyToolAccess,
+    PublicationRecords,
+    PublishedTool
+} from './ports.ts';
 
 /** The agent to publish, the groups it is offered to (none: everyone) and the teams of the creator who publishes it. */
 export type Publication = { name: string; groups?: string[]; creatorTeams: string[] };
@@ -17,6 +26,7 @@ type Dependencies = {
     deployer: AgentDeployer;
     catalog: CompanyToolCatalog;
     access: CompanyToolAccess;
+    records: PublicationRecords;
     /** The company's groups an agent may be published for. */
     knownGroups: string[];
 };
@@ -41,11 +51,12 @@ export class PublishAgent {
         const deployment = await this.deploymentOf(name, creatorTeams);
         if (typeof deployment === 'string') return { status: 'refused', reason: deployment };
         try {
-            await this.deps.deployer.deploy({ ...deployment, groups: [...new Set(groups)] });
-            return { status: 'published', name };
+            await this.deps.deployer.deploy({ ...deployment, tools: deployment.tools.map(tool => tool.name), groups: [...new Set(groups)] });
         } catch (error) {
             return { status: 'refused', reason: `l'agent n'a pas démarré : ${reasonOf(error)}` };
         }
+        await this.deps.records.recordPublished(name, deployment.tools);
+        return { status: 'published', name };
     }
 
     private groupsRefusal(groups: string[]): string | undefined {
@@ -76,7 +87,7 @@ export class PublishAgent {
         }
     }
 
-    private async deploymentOf(name: string, creatorTeams: string[]): Promise<Omit<AgentDeployment, 'groups'> | string> {
+    private async deploymentOf(name: string, creatorTeams: string[]): Promise<ToolsDeployment | string> {
         const ready = await this.deps.definitions.of(name);
         if (ready === undefined) return `définition de l'agent « ${name} » illisible`;
         const outcome = llmAccessOf(ready.definition);
@@ -84,7 +95,7 @@ export class PublishAgent {
         try {
             const tools = await this.companyToolsOf(ready.definition, creatorTeams);
             if (typeof tools === 'string') return tools;
-            return { name, digest: ready.digest, llm: outcome.access, tools: tools.map(tool => tool.name) };
+            return { name, digest: ready.digest, llm: outcome.access, tools: tools.map(({ name, title }) => ({ name, title })) };
         } catch (error) {
             return reasonOf(error);
         }
@@ -112,5 +123,8 @@ export class PublishAgent {
         return variables.filter(variable => !entered.has(variable));
     }
 }
+
+/** A deployment whose company tools keep their title, for the factory to name them once the IT withdraws one. */
+type ToolsDeployment = Omit<AgentDeployment, 'groups' | 'tools'> & { tools: PublishedTool[] };
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));

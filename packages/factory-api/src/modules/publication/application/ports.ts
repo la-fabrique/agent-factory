@@ -1,4 +1,7 @@
 import type { Json } from '../../../shared/json.ts';
+import type { PublishedTool } from '../domain/withdrawn-tools.ts';
+
+export type { PublishedTool };
 
 // none: no accepted definition; draft: not declared ready since its last definition.
 export interface AgentReadiness {
@@ -33,10 +36,30 @@ export interface AgentOwners {
 export interface AgentDeployer {
     /** Resolves once the agent answers with this deployment and the chat offers it. */
     deploy(deployment: AgentDeployment): Promise<void>;
+    /** Stops the agent and removes it from the chat; nothing to do when it is not there. */
+    withdraw(name: string): Promise<void>;
 }
 
 // The factory reads which values the IT entered, never a value.
 export interface CompanyToolAccess {
     /** The variables of the company tool whose value the IT entered; none when it entered nothing. */
     enteredVariablesOf(tool: string): Promise<string[]>;
+}
+
+// Kept by the factory beside the workspaces: the registry tells which agents run, not with which company tools.
+export interface PublicationRecords {
+    /** Replaces what was kept of the agent, a deactivation included. */
+    recordPublished(name: string, tools: PublishedTool[]): Promise<void>;
+    /** Every agent recorded as published, with the company tools it was published with. */
+    published(): Promise<Map<string, PublishedTool[]>>;
+    /** Replaces the agent's company tools with why the factory withdrew it. */
+    recordDeactivated(name: string, reason: string): Promise<void>;
+    /** Why the factory withdrew the agent, undefined when it did not. */
+    deactivationOf(name: string): Promise<string | undefined>;
+    forget(name: string): Promise<void>;
+}
+
+export interface ReadyMarks {
+    /** Nothing to do when the agent was not ready. */
+    erase(name: string): Promise<void>;
 }

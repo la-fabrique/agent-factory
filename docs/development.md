@@ -112,6 +112,13 @@ of its own when a header or environment value names no variable. Publishing chec
 prepared and that each of its variables has a value in OpenBao. Which agents use a tool is read from the last accepted
 definitions. The scenarios stand in for the IT with `dev-it-vault-token` (writes and deletes, never reads).
 
+The IT withdraws a tool by deleting its `CompanyTool`. On each publication, factory-api records the agent's company
+tools in `.published/<agent>` of the definitions volume, outside every workspace. Every
+`PUBLISHED_TOOLS_CHECK_INTERVAL_MS` (60 s by default, 2 s in the dev and test stacks), it compares them with the
+company tools of the registry. An agent that lost one is withdrawn through the deployer, loses its ready mark (it is a
+draft again) and keeps the reason, shown in `GET /api/agents` (`deactivation`) until it is published again. A failed
+round (registry or deployer unreachable) is tried again at the next one.
+
 ## Requested tools
 
 When no company tool provides what an agent needs, the assistant requests the tool with the MCP tool

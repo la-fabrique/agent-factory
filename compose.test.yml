@@ -70,6 +70,8 @@ services:
       # Where the scenarios read which key each call to the payroll software carried.
       PAYROLL_URL: http://payroll.dev.internal
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
+      # The factory's round on the published agents' tools: a scenario waits that long for an agent to stay offered.
+      PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
       DEFINITIONS_DIR: /definitions
     # The chat reaches the agents on the agents network.

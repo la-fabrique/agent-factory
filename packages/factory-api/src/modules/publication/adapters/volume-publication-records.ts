@@ -1,0 +1,60 @@
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { PublicationRecords, PublishedTool } from '../application/ports.ts';
+
+// Beside the workspaces, outside every agent's own folder: a published agent mounts only its folder and never sees
+// it. No agent name starts with a dot.
+const PUBLISHED_DIR = '.published';
+
+type PublicationRecord = { tools: PublishedTool[] } | { deactivation: string };
+
+// Names are checked before they get here: they cannot leave the volume.
+export class VolumePublicationRecords implements PublicationRecords {
+    private readonly dir: string;
+
+    constructor(definitionsDir: string) {
+        this.dir = join(definitionsDir, PUBLISHED_DIR);
+    }
+
+    recordPublished(name: string, tools: PublishedTool[]): Promise<void> {
+        return this.write(name, { tools });
+    }
+
+    async published(): Promise<Map<string, PublishedTool[]>> {
+        const published = new Map<string, PublishedTool[]>();
+        for (const name of await readdir(this.dir).catch(() => [])) {
+            const record = await this.read(name);
+            if (record !== undefined && 'tools' in record) published.set(name, record.tools);
+        }
+        return published;
+    }
+
+    recordDeactivated(name: string, reason: string): Promise<void> {
+        return this.write(name, { deactivation: reason });
+    }
+
+    async deactivationOf(name: string): Promise<string | undefined> {
+        const record = await this.read(name);
+        return record !== undefined && 'deactivation' in record ? record.deactivation : undefined;
+    }
+
+    async forget(name: string): Promise<void> {
+        await rm(join(this.dir, name), { force: true });
+    }
+
+    private async write(name: string, record: PublicationRecord): Promise<void> {
+        await mkdir(this.dir, { recursive: true });
+        await writeFile(join(this.dir, name), JSON.stringify(record), 'utf8');
+    }
+
+    // An unreadable record reads as none, like a missing one.
+    private async read(name: string): Promise<PublicationRecord | undefined> {
+        const content = await readFile(join(this.dir, name), 'utf8').catch(() => undefined);
+        if (content === undefined) return undefined;
+        try {
+            return JSON.parse(content) as PublicationRecord;
+        } catch {
+            return undefined;
+        }
+    }
+}

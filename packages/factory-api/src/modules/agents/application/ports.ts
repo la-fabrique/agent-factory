@@ -22,6 +22,11 @@ export interface PublishedAgents {
     listPublished(): Promise<{ name: string }[]>;
 }
 
+// Why the factory withdrew a published agent, when the IT withdrew one of its tools.
+export interface Deactivations {
+    reasonOf(name: string): Promise<string | undefined>;
+}
+
 // The tools agents wait for: an agent waiting for one cannot be ready.
 export interface RequestedTools {
     list(): Promise<RequestedTool[]>;

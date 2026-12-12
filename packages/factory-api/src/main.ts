@@ -19,7 +19,8 @@ import { AgentEvaluations, EvaluateAgent, RecordExample } from './modules/evalua
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
-import { PublishAgent } from './modules/publication/index.ts';
+import { VolumePublicationRecords } from './modules/publication/adapters/volume-publication-records.ts';
+import { DeactivateAgents, PublishAgent } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
@@ -100,8 +101,17 @@ const agentDeployer = new DeployerAgents({
     // Above the deployer's own start timeout, plus the pull of the image on a first publication.
     readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 180_000)
 });
+const publicationRecords = new VolumePublicationRecords(definitionsDir);
+const readyMarks = { erase: (name: string) => workspaces.eraseReady(name) };
 const parser = new YamlDefinitionParser();
-const listAgents = new ListAgents({ workspaces, readiness, published: publishedAgents, requestedTools, evaluations });
+const listAgents = new ListAgents({
+    workspaces,
+    readiness,
+    published: publishedAgents,
+    requestedTools,
+    evaluations,
+    deactivations: { reasonOf: name => publicationRecords.deactivationOf(name) }
+});
 const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
 
 const server = createHttpServer(
@@ -130,6 +140,7 @@ const server = createHttpServer(
                     deployer: agentDeployer,
                     catalog,
                     access: companyToolAccess,
+                    records: publicationRecords,
                     // Unset: the company names no group, and every agent is offered to everyone.
                     knownGroups: (env.AGENT_GROUPS ?? '')
                         .split(',')
@@ -138,7 +149,7 @@ const server = createHttpServer(
                 }),
                 startAgent: new StartAgent(storage),
                 writeWorkspaceFile: new WriteWorkspaceFile(storage),
-                requestTool: new RequestTool({ registry: toolRegistry, readyMarks: { erase: name => workspaces.eraseReady(name) }, isValidAgentName }),
+                requestTool: new RequestTool({ registry: toolRegistry, readyMarks, isValidAgentName }),
                 followToolRequests,
                 recordExample: new RecordExample(workspaces),
                 evaluateAgent
@@ -151,7 +162,13 @@ const server = createHttpServer(
                 listToDo: new ListToDo(listAgents),
                 declareAgentReady,
                 deleteAgent: new DeleteAgent({
-                    platform: { ownerOf: name => publishedAgents.ownerOf(name), withdraw: name => agentDeployer.withdraw(name) },
+                    platform: {
+                        ownerOf: name => publishedAgents.ownerOf(name),
+                        withdraw: async name => {
+                            await agentDeployer.withdraw(name);
+                            await publicationRecords.forget(name);
+                        }
+                    },
                     requestedTools: { forget: agent => forgetDeletedAgent.execute(agent) },
                     workspaces
                 })
@@ -170,5 +187,20 @@ const server = createHttpServer(
         checkAccessToken: keycloakAccessTokens({ issuer: keycloakIssuer, audience: env.FACTORY_API_AUDIENCE || 'factory-api' })
     }
 );
+
+// The IT withdraws a company tool outside the factory: each round withdraws the published agents that used it. A
+// failed round (registry or deployer unreachable) is tried again at the next one.
+const deactivateAgents = new DeactivateAgents({ records: publicationRecords, catalog, deployer: agentDeployer, readyMarks });
+const toolsCheckIntervalMs = Number(env.PUBLISHED_TOOLS_CHECK_INTERVAL_MS ?? 60_000);
+async function checkPublishedTools(): Promise<void> {
+    try {
+        const deactivated = await deactivateAgents.execute();
+        if (deactivated.length > 0) console.log(`factory-api : agents retirés, un de leurs outils a été retiré par la DSI : ${deactivated.join(', ')}`);
+    } catch (error) {
+        console.error(`factory-api : vérification des outils des agents publiés : ${error instanceof Error ? error.message : String(error)}`);
+    }
+    setTimeout(checkPublishedTools, toolsCheckIntervalMs);
+}
+setTimeout(checkPublishedTools, toolsCheckIntervalMs);
 
 server.listen(port, () => console.log(`factory-api : outils MCP de l'assistant sur :${port}/mcp, factory sur :${port}/api`));

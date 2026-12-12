@@ -413,7 +413,7 @@
       {
         "from": "agentPublication",
         "to": "agentWorkspaces",
-        "description": "Reads the ready definition and its digest from"
+        "description": "Reads the ready definition, records the published tools in"
       },
       {
         "from": "dockerAgentCli",
