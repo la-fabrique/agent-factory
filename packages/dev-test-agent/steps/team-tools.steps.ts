@@ -33,6 +33,11 @@ export const toolOf = (title: string) => {
     if (tool === undefined) throw new Error(`no tool "${title}" in the scenarios`);
     return tool;
 };
+export const toolOfName = (name: string) => {
+    const tool = Object.values(TOOLS).find(candidate => candidate.name === name);
+    if (tool === undefined) throw new Error(`no tool named "${name}" in the scenarios`);
+    return tool;
+};
 const personOf = (name: string): string => name.toLowerCase();
 
 /** The value the IT enters for the tool's key; a replaced key is the next version. */

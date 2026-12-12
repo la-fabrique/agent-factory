@@ -14,3 +14,8 @@ export interface ToolRegistry {
 export interface ReadyMarks {
     erase(agent: string): Promise<void>;
 }
+
+// A validated tool is the IT's: the factory only asks whether it was prepared for one of these teams.
+export interface PreparedTools {
+    isPreparedFor(name: string, teams: string[]): Promise<boolean>;
+}

@@ -135,7 +135,8 @@ toolset, labelled `la-fabrique.github.io/tool-state` (`requested`, `being-built`
 out every labelled tool. Before offering a request, the assistant reads the tools already requested with
 `list_requested_tools` (name, description, state, agents waiting): when one serves the need, it adds the agent to it
 with `request_tool` under that name instead of requesting it twice, and the tool's reply names the agents already
-waiting.
+waiting. Under the name of a company tool, `request_tool` is refused: "already validated" when the tool is prepared
+for one of the creator's teams (read from the token), otherwise "name taken", saying nothing of the tool.
 
 | Change | Who | Effect |
 |---|---|---|

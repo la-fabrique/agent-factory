@@ -49,7 +49,7 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     const { listCompanyTools, submitAgentDefinition, declareAgentReady, publishAgent } = useCases;
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
-    registerRequestTools(server, useCases);
+    registerRequestTools(server, useCases, creatorTeams);
     registerEvaluationTools(server, useCases);
     server.registerTool(
         'list_validated_mcp_servers',
@@ -141,7 +141,7 @@ function registerWorkspaceTools(server: McpServer, { startAgent, writeWorkspaceF
     );
 }
 
-function registerRequestTools(server: McpServer, { requestTool, followToolRequests }: AssistantToolsUseCases): void {
+function registerRequestTools(server: McpServer, { requestTool, followToolRequests }: AssistantToolsUseCases, creatorTeams: string[]): void {
     server.registerTool(
         'list_requested_tools',
         {
@@ -158,7 +158,7 @@ function registerRequestTools(server: McpServer, { requestTool, followToolReques
         'request_tool',
         {
             description:
-                "Demande à la factory un outil qu'aucun serveur MCP validé ne fournit, pour l'agent qui en a besoin, une fois que l'utilisateur est d'accord. L'agent attend l'outil et ne peut plus être déclaré prêt tant que l'entreprise ne l'a pas validé. Un outil déjà demandé n'est pas demandé deux fois : l'agent s'ajoute à ceux qui l'attendent.",
+                "Demande à la factory un outil qu'aucun serveur MCP validé ne fournit, pour l'agent qui en a besoin, une fois que l'utilisateur est d'accord. L'agent attend l'outil et ne peut plus être déclaré prêt tant que l'entreprise ne l'a pas validé. Un outil déjà demandé n'est pas demandé deux fois : l'agent s'ajoute à ceux qui l'attendent. Un nom déjà pris est refusé : en choisir un autre.",
             inputSchema: {
                 name: z.string().describe("Nom de l'outil, qu'il gardera une fois validé (exemple : donnees-paie)"),
                 title: z.string().optional().describe("Titre lisible de l'outil (exemple : Données de paie)"),
@@ -166,7 +166,7 @@ function registerRequestTools(server: McpServer, { requestTool, followToolReques
                 agent: z.string().describe("Nom de l'agent qui en a besoin (exemple : support-rh)")
             }
         },
-        async (request): Promise<CallToolResult> => toRequestResult(await requestTool.execute(request))
+        async (request): Promise<CallToolResult> => toRequestResult(await requestTool.execute({ ...request, creatorTeams }))
     );
 }
 
