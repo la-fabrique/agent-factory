@@ -1,6 +1,6 @@
 ---
 name: Offer the tools of the team
-status: todo
+status: done
 milestone: B5
 priority: 15
 adr: [2]

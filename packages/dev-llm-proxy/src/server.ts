@@ -84,9 +84,17 @@ function replyTo(request: MessagesRequest): StreamedReply {
     if (!hasTools(request)) return TITLE_REPLY;
     const { turn, step } = positionOf(request);
     const reply = SCENARIOS[current]?.turns[turn]?.[step] ?? UNSCRIPTED_REPLY;
+    if ('offer' in reply) return { text: [...listedToolsOf(request), reply.offer].join('\n\n') };
     if (!('conclusion' in reply)) return reply;
     const followUp = reply.followUp === undefined ? '' : `\n\n${reply.followUp}`;
     return { text: `${reply.conclusion}\n\n${lastToolResultOf(request)}${followUp}` };
+}
+
+type ListedTool = { name: string; title?: string; description?: string };
+
+function listedToolsOf(request: MessagesRequest): string[] {
+    const tools = JSON.parse(lastToolResultOf(request)) as ListedTool[];
+    return tools.map(tool => `Je propose l'outil « ${tool.title ?? tool.name} » : ${tool.description ?? ''}`);
 }
 
 async function readJson(request: IncomingMessage): Promise<unknown> {

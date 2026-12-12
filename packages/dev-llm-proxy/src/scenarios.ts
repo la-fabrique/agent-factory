@@ -4,7 +4,9 @@
 export type StreamedReply = { text: string } | { tool: string; input: Record<string, string | string[]> };
 // A conclusion quotes the result of the tool just called after its text, as an LLM relays the factory's verdict to Paul:
 // the factory's reasons then reach Paul's reply. Its follow-up comes after that result.
-export type Reply = StreamedReply | { conclusion: string; followUp?: string };
+// An offer names each tool the factory just listed by its title and what it does, never its toolset, then asks: the
+// tools offered are those the factory gives the creator, not tools the scenario chose.
+export type Reply = StreamedReply | { conclusion: string; followUp?: string } | { offer: string };
 
 // An agent under evaluation gets its answer from the active scenario, whatever the question.
 export type Scenario = { turns: Partial<Record<number, Reply[]>>; evaluatedAnswer?: string };
@@ -86,7 +88,7 @@ const start = (name: string): Reply[] => [
     { conclusion: `Voici ce que donne le nom « ${name} ». ${QUESTIONS_TEXT}` }
 ];
 
-const needOf = (topics: string): string => `# Besoin de l'agent support-rh
+const needOf = (topics: string, agent: string): string => `# Besoin de l'agent ${agent}
 
 ## Qui utilise l'agent
 Tous les salariés de l'entreprise.
@@ -102,8 +104,8 @@ Le règlement RH de l'entreprise.
 `;
 
 // The factory's reply to the write ends with the link where Paul reads the need.
-const writeNeed = (topics: string): Reply[] => [
-    { tool: 'write_workspace_file', input: { agent: 'support-rh', path: 'need.md', content: needOf(topics) } },
+const writeNeed = (topics: string, agent = 'support-rh'): Reply[] => [
+    { tool: 'write_workspace_file', input: { agent, path: 'need.md', content: needOf(topics, agent) } },
     { conclusion: "J'ai écrit le besoin que j'ai compris : pouvez-vous le relire et me dire s'il vous convient ?" }
 ];
 
@@ -167,7 +169,30 @@ const RECORD_PAYROLL_REQUEST: Reply[] = [REQUEST_PAYROLL, { conclusion: 'Here is
 // The tool is already requested for another agent: the HR support agent joins the request, without a second one.
 const JOIN_PAYROLL_REQUEST: Reply[] = [LIST_SERVERS, LIST_REQUESTED, ...RECORD_PAYROLL_REQUEST];
 
+// The leave agent built with the tools of the creator's team: the assistant relays the list the factory gives for that
+// team, then offers the tool that serves the need, or a request when the team has none.
+const LIST_TEAM_TOOLS: Reply[] = [LIST_REQUESTED, LIST_SERVERS];
+const offerTeamTools = (offer: string): Reply[] => [...LIST_TEAM_TOOLS, { offer }];
+const OFFER_LEAVE_BALANCES = "Voulez-vous que l'agent utilise l'outil qui lit le solde de congés ?";
+const requestFor = (what: string, tool: string): string =>
+    `Votre équipe n'a aucun outil qui ${what}. Je peux demander un outil « ${tool} » qui ${what}. Voulez-vous que je le demande ?`;
+const buildConges = (offer: Reply[], afterOffer: Reply[] = []): Scenario => ({
+    turns: {
+        0: [{ text: "Je propose d'appeler cet agent « conges ». Ce nom vous convient-il ?" }],
+        1: start('conges'),
+        2: writeNeed('les soldes de congés', 'conges'),
+        3: offer,
+        4: afterOffer
+    }
+});
+const congesWith = (yaml: string): Reply[] => [submit(yaml, 'conges'), { conclusion: "Voici la définition de l'agent conges." }];
+const NO_TOOL_YAML = supportRhYaml('      - type: filesystem');
+
 export const SCENARIOS: Record<string, Scenario> = {
+    'offer-leave-balances': buildConges(offerTeamTools(OFFER_LEAVE_BALANCES), congesWith(LEAVE_BALANCES_YAML)),
+    'decline-leave-balances': buildConges(offerTeamTools(OFFER_LEAVE_BALANCES), congesWith(NO_TOOL_YAML)),
+    'offer-a-request-for-leave-balances': buildConges(offerTeamTools(requestFor('lit le solde de congés de chaque salarié', 'soldes-conges'))),
+    'offer-a-request-for-payroll-data': buildConges(offerTeamTools(requestFor('lit les données de paie', 'donnees-paie'))),
     'offer-donnees-paie': { turns: { ...instead(4, OFFER_PAYROLL_REQUEST).turns, 5: RECORD_PAYROLL_REQUEST } },
     'decline-donnees-paie': {
         turns: { ...instead(4, OFFER_PAYROLL_REQUEST).turns, 5: [{ text: 'All right, I will not request this tool.' }] }

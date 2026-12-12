@@ -234,6 +234,13 @@ Paul's description, and `finish-conges-with-leave-balances`, `finish-conges-with
 `finish-conges-without-a-tool` and `finish-conges-with-its-own-key` submit its definition through each tool, through
 none, or with a key written in it; `publish-conges` publishes it.
 
+The assistant offers only the tools `list_validated_mcp_servers` gives for the creator's team, by title and what each
+one does, and uses one only once the creator agrees; it never asks for a key or an address, and when the team has no
+tool for the need, it says only that, never which team has one. With the LLM mock, the conversation of the leave
+agent quotes that list at the offer turn: `offer-leave-balances` offers "Leave balances" and submits a definition with
+it once Paul agrees, `decline-leave-balances` submits one without it, `offer-a-request-for-leave-balances` (Julie, of
+`sales`) and `offer-a-request-for-payroll-data` (Paul, for the payroll data) offer to request a tool.
+
 ## Publishing an agent
 
 Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api checks

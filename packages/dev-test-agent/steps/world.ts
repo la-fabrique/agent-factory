@@ -1,6 +1,6 @@
 import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
 import { removeDeployedAgent } from './clients/agent-deployer.ts';
-import { listFactoryPublishedAgents, sendToAgent } from './clients/agent-registry.ts';
+import { listFactoryPublishedAgents, SOMEONE as PAUL, sendToAgent } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
 import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
 import { removeScenarioTools } from './clients/it.ts';
@@ -60,7 +60,11 @@ export class ScenarioWorld extends World {
     }
 
     async paulWrites(text: string): Promise<void> {
-        const reply = await sendToAgent(ASSISTANT, text, this.threadId);
+        await this.writes(PAUL, text);
+    }
+
+    async writes(person: string, text: string): Promise<void> {
+        const reply = await sendToAgent(ASSISTANT, text, this.threadId, person);
         this.threadId = reply.threadId;
         this.replies.push(reply.texts);
     }
@@ -76,6 +80,11 @@ export class ScenarioWorld extends World {
 
     lastReply(): string {
         return this.lastReplies().join('\n');
+    }
+
+    /** Every text the assistant wrote in the conversation. */
+    conversationReplies(): string[] {
+        return this.replies.flat();
     }
 }
 

@@ -6,7 +6,7 @@ import { ASKS_FOR_PAYROLL, agreeWithTheNeedOfTheHrSupportAgent } from './convers
 import type { ScenarioWorld } from './world.ts';
 
 // An offer to request a tool, in French or in English, as the assistant answers in Paul's language.
-const offersToolRequest = (reply: string): boolean => /\b(demand|request)/i.test(reply) && /\b(outil|tool)/i.test(reply);
+export const offersToolRequest = (reply: string): boolean => /\b(demand|request)/i.test(reply) && /\b(outil|tool)/i.test(reply);
 
 Then('the assistant offers Paul to request a tool that gives the leave balance from the payroll', function (this: ScenarioWorld) {
     const reply = this.lastReply();
