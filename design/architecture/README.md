@@ -77,7 +77,7 @@ None for now.
 - **R3.** The prompt copied from the builder ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)) drifts from the original between two version upgrades.
 - **R4.** The agent deployer reaches the Docker API's container and image endpoints through `docker-proxy` ([ADR 6](decisions/0006-published-agents-run-through-an-agent-deployer.md)): a deployer flaw can create a container that mounts the host, pull any image or remove images.
 - **R6.** The agent evaluator builds images and creates containers through its own Docker proxy, and reads the access of the company tools ([ADR 24](decisions/0024-an-agent-evaluator-evaluates-an-agent-behind-its-own-contract.md)): an evaluator flaw can start any container on the host and read every company tool's access.
-- **R7.** An evaluated agent can read the fixed evaluation key and use it beyond its own models ([ADR 16](decisions/0016-one-fixed-llm-key-for-evaluations.md)).
+- **R7.** An evaluated agent can read the fixed evaluation key and use it beyond its own models ([ADR 25](decisions/0025-one-fixed-llm-key-for-evaluations-held-by-the-agent-evaluator.md)).
 - **R8.** A published or evaluated agent holds the secrets of its tools ([exploration](explorations/tools-prepared-by-the-it.md)): a program it starts, such as `shell`, reads every value given at start, so a chat user can make the agent show them. It only gets the values of its own tools, and nothing but an egress proxy that adds them outside the agent would keep them out.
 
 ## Open points
