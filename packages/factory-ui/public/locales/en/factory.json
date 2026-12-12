@@ -82,7 +82,9 @@
         "evaluation": "{{passed}} of {{total}} examples pass",
         "evaluationOutOfDate": "{{passed}} of {{total}} examples passed (out of date)",
         "showAll": "Show all the agents",
-        "onlyIn": "Only the agents in the state “{{state}}”."
+        "onlyIn": "Only the agents in the state “{{state}}”.",
+        "search": "Search an agent",
+        "noMatch": "No agent matches this search."
     },
     "workspace": {
         "title": "Workspace",
@@ -100,7 +102,9 @@
         "none": "No tool for your teams.",
         "unavailable": "The tool list is unavailable:",
         "name": "Tool",
-        "description": "Description"
+        "description": "Description",
+        "search": "Search a tool",
+        "noMatch": "No tool matches this search."
     },
     "toolRequests": {
         "title": "Requested tools",
@@ -152,5 +156,11 @@
         "agents": "Agents that use it",
         "noAgent": "No agent uses this tool.",
         "unavailable": "The tool is unavailable:"
+    },
+    "table": {
+        "clearSearch": "Clear the search",
+        "previous": "Previous page",
+        "next": "Next page",
+        "summary": "{{from}}–{{to}} of {{total}}"
     }
 }

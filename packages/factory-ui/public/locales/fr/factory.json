@@ -82,7 +82,9 @@
         "evaluation": "{{passed}} exemples sur {{total}} passent",
         "evaluationOutOfDate": "{{passed}} exemples sur {{total}} passaient (obsolète)",
         "showAll": "Voir tous les agents",
-        "onlyIn": "Seulement les agents à l’état « {{state}} »."
+        "onlyIn": "Seulement les agents à l’état « {{state}} ».",
+        "search": "Rechercher un agent",
+        "noMatch": "Aucun agent ne correspond à cette recherche."
     },
     "workspace": {
         "title": "Workspace",
@@ -100,7 +102,9 @@
         "none": "Aucun outil pour vos équipes.",
         "unavailable": "La liste des outils est indisponible :",
         "name": "Outil",
-        "description": "Description"
+        "description": "Description",
+        "search": "Rechercher un outil",
+        "noMatch": "Aucun outil ne correspond à cette recherche."
     },
     "toolRequests": {
         "title": "Outils demandés",
@@ -152,5 +156,11 @@
         "agents": "Agents qui l'utilisent",
         "noAgent": "Aucun agent n'utilise cet outil.",
         "unavailable": "L'outil est indisponible :"
+    },
+    "table": {
+        "clearSearch": "Effacer la recherche",
+        "previous": "Page précédente",
+        "next": "Page suivante",
+        "summary": "{{from}}–{{to}} sur {{total}}"
     }
 }
