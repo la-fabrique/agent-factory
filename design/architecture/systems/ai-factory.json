@@ -96,7 +96,7 @@
                 "properties": [
                   {
                     "name": "code",
-                    "value": "src/modules/definitions/adapters/docker-agent-dry-run.ts, bin"
+                    "value": "src/modules/definitions/adapters/docker-agent-dry-run.ts"
                   }
                 ]
               },

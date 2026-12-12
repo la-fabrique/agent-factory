@@ -9,7 +9,6 @@ Feature: Evaluate with the tools
 
   Rule: An agent under evaluation reaches its tools with the access the IT entered
 
-    @todo
     Scenario: The leave agent under evaluation reaches the payroll software
       Given the leave agent is a draft and uses the tool "Leave balances"
       When the assistant evaluates the agent "conges"

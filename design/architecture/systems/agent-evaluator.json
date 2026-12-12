@@ -11,7 +11,13 @@
             "id": "evaluatorApi",
             "name": "Docker Agent evaluator",
             "description": "Evaluates each agent with Docker Agent's eval, one hardened container per example, with its tools' access",
-            "technology": "TypeScript, HTTP/JSON, evaluator contract"
+            "technology": "TypeScript, HTTP/JSON, evaluator contract",
+            "properties": [
+              {
+                "name": "code",
+                "value": "packages/agent-evaluator"
+              }
+            ]
           }
         ]
       }

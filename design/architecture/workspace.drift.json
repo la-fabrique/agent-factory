@@ -2,8 +2,9 @@
   "model": "design/architecture/workspace.json",
   "date": "2026-12-12",
   "scope": {
-    "request": "containers agent-deployer and factory-api (epic Give their access to the tools of a published agent)",
+    "request": "evaluatorApi, factoryApi (with its components), factoryDockerProxy, evaluatedAgent",
     "elements": [
+      "evaluatorApi",
       "factoryApi",
       "restApi",
       "mcpToolsServer",
@@ -15,12 +16,24 @@
       "agentStates",
       "agentEvaluations",
       "agentWorkspaces",
-      "assistant",
-      "deployerApi"
+      "factoryDockerProxy",
+      "evaluatedAgent"
     ],
-    "notAssessed": []
+    "notAssessed": [
+      "evaluatorApi->vault",
+      "evaluatorApi->llm",
+      "evaluatorApi->keycloak",
+      "dockerEngine->evaluatedAgent",
+      "evaluatedAgent->llm",
+      "evaluatedAgent->validatedMcpServers"
+    ]
   },
   "mapping": [
+    {
+      "element": "evaluatorApi",
+      "kind": "code",
+      "code": []
+    },
     {
       "element": "factoryApi",
       "kind": "code",
@@ -68,7 +81,6 @@
       "kind": "code",
       "code": [
         "packages/factory-api/src/modules/definitions/adapters/docker-agent-dry-run.ts",
-        "packages/factory-api/src/modules/evaluations/adapters/",
         "packages/factory-api/bin/"
       ]
     },
@@ -101,174 +113,277 @@
       ]
     },
     {
-      "element": "assistant",
-      "kind": "code",
+      "element": "factoryDockerProxy",
+      "kind": "infrastructure",
       "code": [
-        "packages/builder-assistant/"
+        "compose.yml:62"
       ]
     },
     {
-      "element": "deployerApi",
-      "kind": "code",
-      "code": [
-        "packages/agent-deployer/"
-      ]
+      "element": "evaluatedAgent",
+      "kind": "elsewhere",
+      "code": []
     }
   ],
-  "elements": [],
+  "elements": [
+    {
+      "status": "noCode",
+      "element": "evaluatorApi",
+      "code": null,
+      "model": "systems/agent-evaluator.json#/model/softwareSystems/0/containers/0",
+      "summary": "no packages/agent-evaluator and no evaluator service in the compose files"
+    },
+    {
+      "status": "technologyDiffers",
+      "element": "dockerAgentCli",
+      "code": "packages/factory-api/bin/evaluation-container-runtime.sh:1",
+      "model": "systems/ai-factory.json#/model/softwareSystems/0/containers/1/components/5/technology",
+      "summary": "its code (bin) also holds the docker CLI wrapper used as eval's container runtime; the model says docker agent run --dry-run only"
+    }
+  ],
   "links": [
     {
-      "status": "matched",
-      "from": "factoryUi",
-      "to": "restApi",
+      "status": "missing",
+      "from": "agentEvaluations",
+      "to": "evaluatorApi",
       "external": false,
-      "code": "packages/factory-ui/src/shared/api/factory.ts:47",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/2",
-      "summary": "the UI calls /api routes, relayed by nginx"
+      "code": null,
+      "model": "systems/ai-factory.json#/model/relationships/41",
+      "summary": "no call to an agent evaluator: agentEvaluations runs docker-agent eval itself"
     },
     {
-      "status": "matched",
-      "from": "restApi",
-      "to": "agentStates",
+      "status": "missing",
+      "from": "evaluatorApi",
+      "to": "factoryDockerProxy",
       "external": false,
-      "code": "packages/factory-api/src/api/rest/agents-routes.ts:1",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/3",
-      "summary": "agents routes use the agents use cases"
+      "code": null,
+      "model": "systems/agent-evaluator.json#/model/relationships/0",
+      "summary": "no evaluator service; only factory-api is on the factory-docker network of the proxy (compose.yml:51, compose.yml:78)"
     },
     {
-      "status": "matched",
-      "from": "restApi",
-      "to": "validatedMcpCatalog",
+      "status": "missing",
+      "from": "evaluatorApi",
+      "to": "workspaceVolume",
       "external": false,
-      "code": "packages/factory-api/src/api/rest/company-tools-routes.ts:33",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/4",
-      "summary": "built as the model says"
+      "code": null,
+      "model": "systems/agent-evaluator.json#/model/relationships/2",
+      "summary": "no evaluator service; only factory-api mounts the definitions volume (compose.yml:50)"
     },
     {
-      "status": "matched",
-      "from": "mcpToolsServer",
-      "to": "validatedMcpCatalog",
-      "external": false,
-      "code": "packages/factory-api/src/api/mcp/mcp-server.ts:62",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/6",
-      "summary": "the MCP tools read the company tools of the creator's teams"
-    },
-    {
-      "status": "matched",
-      "from": "mcpToolsServer",
-      "to": "definitionCheck",
-      "external": false,
-      "code": "packages/factory-api/src/api/mcp/mcp-server.ts:74",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/7",
-      "summary": "submit_agent_definition calls SubmitAgentDefinition"
-    },
-    {
-      "status": "matched",
-      "from": "definitionCheck",
-      "to": "validatedMcpCatalog",
-      "external": false,
-      "code": "packages/factory-api/src/modules/catalog/domain/toolsets-check.ts:27",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/8",
-      "summary": "the check refuses a company tool outside the creator's teams"
-    },
-    {
-      "status": "matched",
-      "from": "definitionCheck",
-      "to": "dockerAgentCli",
-      "external": false,
-      "code": "packages/factory-api/src/main.ts:107",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/9",
-      "summary": "dry-run loader wired into the definition check"
-    },
-    {
-      "status": "matched",
-      "from": "definitionCheck",
+      "status": "missing",
+      "from": "dockerAgentCli",
       "to": "agentWorkspaces",
       "external": false,
-      "code": "packages/factory-api/src/main.ts:108",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/10",
-      "summary": "accepted definition saved in the workspace"
+      "code": null,
+      "model": "systems/ai-factory.json#/model/relationships/37",
+      "summary": "the dry run imports nothing from the workspaces module; the workspace layout is read by agentEvaluations (docker-agent-eval.ts:5)"
     },
     {
-      "status": "matched",
-      "from": "mcpToolsServer",
-      "to": "agentEvaluations",
+      "status": "missing",
+      "from": "dockerAgentCli",
+      "to": "workspaceVolume",
       "external": false,
-      "code": "packages/factory-api/src/api/mcp/evaluation-tools.ts:4",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/11",
-      "summary": "evaluation tools use RecordExample and EvaluateAgent"
+      "code": null,
+      "model": "systems/ai-factory.json#/model/relationships/38",
+      "summary": "the dry run checks a temporary copy of the YAML (docker-agent-dry-run.ts:25-28), never the volume"
     },
     {
-      "status": "matched",
+      "status": "unmodelled",
+      "from": "agentEvaluations",
+      "to": "llm",
+      "external": true,
+      "code": "packages/factory-api/src/modules/evaluations/adapters/docker-agent-eval.ts:53",
+      "model": null,
+      "summary": "docker-agent eval run by factory-api has the answers judged by the LLM with the evaluation key (lines 53, 60-61), API Anthropic"
+    },
+    {
+      "status": "unmodelled",
+      "from": "agentEvaluations",
+      "to": "dockerAgentCli",
+      "external": false,
+      "code": "packages/factory-api/src/modules/evaluations/adapters/docker-agent-eval.ts:54",
+      "model": null,
+      "summary": "eval uses the bin wrapper as its container runtime (EVALUATION_CONTAINER_RUNTIME, src/main.ts:89, Dockerfile:16)"
+    },
+    {
+      "status": "unmodelled",
       "from": "dockerAgentCli",
       "to": "factoryDockerProxy",
       "external": false,
-      "code": "compose.yml:33",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/12",
-      "summary": "DOCKER_HOST points at factory-docker-proxy"
+      "code": "packages/factory-api/bin/evaluation-container-runtime.sh:50",
+      "model": null,
+      "summary": "the bin wrapper runs docker build/run against DOCKER_HOST=tcp://factory-docker-proxy:2375 (compose.yml:41), API Docker"
+    },
+    {
+      "status": "unmodelled",
+      "from": "agentEvaluations",
+      "to": "workspaceVolume",
+      "external": false,
+      "code": "packages/factory-api/src/modules/evaluations/adapters/docker-agent-eval.ts:51",
+      "model": null,
+      "summary": "eval reads the definition and the examples straight from the definitions volume (Files)"
+    },
+    {
+      "status": "unmodelled",
+      "from": "agentPublication",
+      "to": "workspaceVolume",
+      "external": false,
+      "code": "packages/factory-api/src/modules/publication/adapters/volume-publication-records.ts:16",
+      "model": null,
+      "summary": "publication writes its records in .published/ of the definitions volume, not through agentWorkspaces (Files)"
     },
     {
       "status": "matched",
-      "from": "agentEvaluations",
-      "to": "dockerAgentCli",
+      "from": "mcpToolsServer",
+      "to": "agentEvaluations",
       "external": false,
-      "code": "packages/factory-api/src/main.ts:74",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/13",
-      "summary": "DockerAgentEval is the evaluator"
+      "code": "packages/factory-api/src/main.ts:157",
+      "model": "systems/ai-factory.json#/model/relationships/11",
+      "summary": "recordExample and evaluateAgent given to the MCP tools"
     },
     {
       "status": "matched",
       "from": "agentEvaluations",
       "to": "agentWorkspaces",
       "external": false,
-      "code": "packages/factory-api/src/main.ts:73",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/14",
-      "summary": "evaluation store is the workspaces"
+      "code": "packages/factory-api/src/main.ts:80",
+      "model": "systems/ai-factory.json#/model/relationships/12",
+      "summary": "AgentEvaluations and EvaluateAgent store in workspaces"
     },
     {
       "status": "matched",
       "from": "restApi",
       "to": "agentEvaluations",
       "external": false,
-      "code": "packages/factory-api/src/api/rest/evaluation-route.ts:1",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/15",
-      "summary": "evaluation route reads AgentEvaluations"
+      "code": "packages/factory-api/src/main.ts:183",
+      "model": "systems/ai-factory.json#/model/relationships/13",
+      "summary": "createEvaluationHandler(evaluations)"
     },
     {
       "status": "matched",
       "from": "agentStates",
       "to": "agentEvaluations",
       "external": false,
-      "code": "packages/factory-api/src/main.ts:88",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/16",
-      "summary": "ready declaration and listing read the evaluations"
+      "code": "packages/factory-api/src/main.ts:97",
+      "model": "systems/ai-factory.json#/model/relationships/14",
+      "summary": "DeclareAgentReady and ListAgents read evaluations"
     },
     {
       "status": "matched",
-      "from": "dockerAgentCli",
-      "to": "llm",
-      "external": true,
-      "code": "packages/factory-api/src/modules/evaluations/adapters/docker-agent-eval.ts:61",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/22",
-      "summary": "judge reached through the LLM base URL"
+      "from": "factoryDockerProxy",
+      "to": "dockerEngine",
+      "external": false,
+      "code": "compose.yml:71",
+      "model": "systems/docker-runtime.json#/model/relationships/0",
+      "summary": "proxy mounts the Docker socket"
+    },
+    {
+      "status": "matched",
+      "from": "evaluatedAgent",
+      "to": "workspaceVolume",
+      "external": false,
+      "code": "packages/factory-api/bin/evaluation-container-runtime.sh:24",
+      "model": "systems/docker-runtime.json#/model/relationships/4",
+      "summary": "each evaluated container mounts its folder of the definitions volume read-only"
+    },
+    {
+      "status": "matched",
+      "from": "factoryUi",
+      "to": "restApi",
+      "external": false,
+      "code": "packages/factory-ui/src/shared/api/factory.ts:48",
+      "model": "systems/ai-factory.json#/model/relationships/2",
+      "summary": "factory UI calls /api"
+    },
+    {
+      "status": "matched",
+      "from": "restApi",
+      "to": "agentStates",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:162",
+      "model": "systems/ai-factory.json#/model/relationships/3",
+      "summary": "agents handler"
+    },
+    {
+      "status": "matched",
+      "from": "restApi",
+      "to": "validatedMcpCatalog",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:184",
+      "model": "systems/ai-factory.json#/model/relationships/4",
+      "summary": "company tools handler"
+    },
+    {
+      "status": "matched",
+      "from": "restApi",
+      "to": "definitionCheck",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:184",
+      "model": "systems/ai-factory.json#/model/relationships/5",
+      "summary": "readAgentTools"
+    },
+    {
+      "status": "matched",
+      "from": "mcpToolsServer",
+      "to": "validatedMcpCatalog",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:123",
+      "model": "systems/ai-factory.json#/model/relationships/6",
+      "summary": "listCompanyTools"
+    },
+    {
+      "status": "matched",
+      "from": "mcpToolsServer",
+      "to": "definitionCheck",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:124",
+      "model": "systems/ai-factory.json#/model/relationships/7",
+      "summary": "SubmitAgentDefinition"
+    },
+    {
+      "status": "matched",
+      "from": "definitionCheck",
+      "to": "validatedMcpCatalog",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:125",
+      "model": "systems/ai-factory.json#/model/relationships/8",
+      "summary": "catalog"
+    },
+    {
+      "status": "matched",
+      "from": "definitionCheck",
+      "to": "dockerAgentCli",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:127",
+      "model": "systems/ai-factory.json#/model/relationships/9",
+      "summary": "DockerAgentDryRun loader"
+    },
+    {
+      "status": "matched",
+      "from": "definitionCheck",
+      "to": "agentWorkspaces",
+      "external": false,
+      "code": "packages/factory-api/src/main.ts:128",
+      "model": "systems/ai-factory.json#/model/relationships/10",
+      "summary": "saveDefinition"
     },
     {
       "status": "matched",
       "from": "validatedMcpCatalog",
       "to": "registryApi",
       "external": false,
-      "code": "packages/factory-api/src/modules/catalog/adapters/registry-company-tools.ts:8",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/23",
-      "summary": "built as the model says"
+      "code": "packages/factory-api/src/modules/catalog/adapters/registry-company-tools.ts:46",
+      "model": "systems/ai-factory.json#/model/relationships/15",
+      "summary": "reads CompanyTool resources"
     },
     {
       "status": "matched",
       "from": "mcpToolsServer",
       "to": "agentPublication",
       "external": false,
-      "code": "packages/factory-api/src/api/mcp/mcp-server.ts:112",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/24",
-      "summary": "publish_agent calls PublishAgent"
+      "code": "packages/factory-api/src/main.ts:131",
+      "model": "systems/ai-factory.json#/model/relationships/16",
+      "summary": "PublishAgent"
     },
     {
       "status": "matched",
@@ -276,143 +391,143 @@
       "to": "deployerApi",
       "external": false,
       "code": "packages/factory-api/src/modules/publication/adapters/deployer-agents.ts:69",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/25",
-      "summary": "PUT/DELETE /agents/{name} on the deployer"
+      "model": "systems/ai-factory.json#/model/relationships/17",
+      "summary": "calls the deployer"
     },
     {
       "status": "matched",
       "from": "mcpToolsServer",
       "to": "agentStates",
       "external": false,
-      "code": "packages/factory-api/src/api/mcp/mcp-server.ts:83",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/26",
-      "summary": "declare_agent_ready calls DeclareAgentReady"
+      "code": "packages/factory-api/src/main.ts:130",
+      "model": "systems/ai-factory.json#/model/relationships/18",
+      "summary": "declareAgentReady"
     },
     {
       "status": "matched",
       "from": "agentPublication",
       "to": "agentStates",
       "external": false,
-      "code": "packages/factory-api/src/modules/publication/application/publish-agent.ts:57",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/27",
-      "summary": "publication reads the readiness"
+      "code": "packages/factory-api/src/main.ts:132",
+      "model": "systems/ai-factory.json#/model/relationships/19",
+      "summary": "readiness"
     },
     {
       "status": "matched",
       "from": "agentPublication",
       "to": "validatedMcpCatalog",
       "external": false,
-      "code": "packages/factory-api/src/modules/publication/application/publish-agent.ts:92",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/28",
-      "summary": "publication maps the definition's servers to registry names through the catalog"
+      "code": "packages/factory-api/src/main.ts:143",
+      "model": "systems/ai-factory.json#/model/relationships/20",
+      "summary": "catalog"
     },
     {
       "status": "matched",
       "from": "agentPublication",
       "to": "definitionCheck",
       "external": false,
-      "code": "packages/factory-api/src/modules/publication/application/publish-agent.ts:3",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/29",
-      "summary": "publication reads the toolsets with extractMcpToolsets"
+      "code": "packages/factory-api/src/main.ts:137",
+      "model": "systems/ai-factory.json#/model/relationships/21",
+      "summary": "definition parser"
     },
     {
       "status": "matched",
       "from": "agentStates",
       "to": "agentWorkspaces",
       "external": false,
-      "code": "packages/factory-api/src/modules/agents/application/agent-readiness.ts:1",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/30",
-      "summary": "states read the workspaces and ready marks"
+      "code": "packages/factory-api/src/main.ts:109",
+      "model": "systems/ai-factory.json#/model/relationships/22",
+      "summary": "workspaces, readiness"
     },
     {
       "status": "matched",
       "from": "agentStates",
       "to": "agentPublication",
       "external": false,
-      "code": "packages/factory-api/src/main.ts:145",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/31",
-      "summary": "deletion reads the owner and withdraws through the publication adapters"
+      "code": "packages/factory-api/src/main.ts:169",
+      "model": "systems/ai-factory.json#/model/relationships/23",
+      "summary": "ownerOf, withdraw"
     },
     {
       "status": "matched",
       "from": "mcpToolsServer",
       "to": "agentWorkspaces",
       "external": false,
-      "code": "packages/factory-api/src/api/mcp/mcp-server.ts:125",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/32",
-      "summary": "start_agent and write_workspace_file"
+      "code": "packages/factory-api/src/main.ts:153",
+      "model": "systems/ai-factory.json#/model/relationships/24",
+      "summary": "StartAgent, WriteWorkspaceFile"
     },
     {
       "status": "matched",
       "from": "restApi",
       "to": "agentWorkspaces",
       "external": false,
-      "code": "packages/factory-api/src/api/rest/workspace-routes.ts:1",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/33",
-      "summary": "workspace routes use ReadWorkspace"
+      "code": "packages/factory-api/src/main.ts:182",
+      "model": "systems/ai-factory.json#/model/relationships/25",
+      "summary": "ReadWorkspace"
     },
     {
       "status": "matched",
       "from": "agentWorkspaces",
       "to": "workspaceVolume",
       "external": false,
-      "code": "packages/factory-api/src/modules/workspaces/adapters/volume-workspaces.ts:1",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/34",
-      "summary": "files in the definitions volume"
+      "code": "packages/factory-api/src/modules/workspaces/adapters/volume-workspaces.ts:54",
+      "model": "systems/ai-factory.json#/model/relationships/26",
+      "summary": "writes files in the volume"
     },
     {
       "status": "matched",
       "from": "mcpToolsServer",
       "to": "toolRequests",
       "external": false,
-      "code": "packages/factory-api/src/api/mcp/mcp-server.ts:151",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/35",
-      "summary": "list_requested_tools and request_tool"
+      "code": "packages/factory-api/src/main.ts:155",
+      "model": "systems/ai-factory.json#/model/relationships/27",
+      "summary": "RequestTool, followToolRequests"
     },
     {
       "status": "matched",
       "from": "restApi",
       "to": "toolRequests",
       "external": false,
-      "code": "packages/factory-api/src/api/rest/tool-requests-routes.ts:1",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/36",
-      "summary": "tool request routes use FollowToolRequests"
+      "code": "packages/factory-api/src/main.ts:185",
+      "model": "systems/ai-factory.json#/model/relationships/28",
+      "summary": "tool requests handler"
     },
     {
       "status": "matched",
       "from": "agentStates",
       "to": "toolRequests",
       "external": false,
-      "code": "packages/factory-api/src/modules/agents/application/list-agents.ts:1",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/37",
-      "summary": "states read the awaited tools and forget a deleted agent"
+      "code": "packages/factory-api/src/main.ts:176",
+      "model": "systems/ai-factory.json#/model/relationships/29",
+      "summary": "requestedTools, forget"
     },
     {
       "status": "matched",
       "from": "toolRequests",
       "to": "registryApi",
       "external": false,
-      "code": "packages/factory-api/src/modules/tool-requests/adapters/registry-tool-requests.ts:9",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/38",
-      "summary": "built as the model says"
+      "code": "packages/factory-api/src/modules/tool-requests/adapters/registry-tool-requests.ts:59",
+      "model": "systems/ai-factory.json#/model/relationships/30",
+      "summary": "applies CompanyTool resources"
     },
     {
       "status": "matched",
       "from": "toolRequests",
       "to": "agentWorkspaces",
       "external": false,
-      "code": "packages/factory-api/src/main.ts:132",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/39",
-      "summary": "a request erases the ready mark"
+      "code": "packages/factory-api/src/main.ts:155",
+      "model": "systems/ai-factory.json#/model/relationships/31",
+      "summary": "readyMarks"
     },
     {
       "status": "matched",
       "from": "validatedMcpCatalog",
       "to": "toolRequests",
       "external": false,
-      "code": "packages/factory-api/src/modules/catalog/adapters/registry-mcp-servers.ts:55",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/40",
-      "summary": "requested tools left out by their state label"
+      "code": "packages/factory-api/src/modules/catalog/adapters/registry-company-tools.ts:3",
+      "model": "systems/ai-factory.json#/model/relationships/32",
+      "summary": "TOOL_STATE_LABEL"
     },
     {
       "status": "matched",
@@ -420,356 +535,179 @@
       "to": "keycloak",
       "external": true,
       "code": "packages/factory-api/src/shared/keycloak-client-credentials.ts:11",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/41",
-      "summary": "client credentials token"
+      "model": "systems/ai-factory.json#/model/relationships/33",
+      "summary": "client credentials"
     },
     {
       "status": "matched",
       "from": "restApi",
       "to": "keycloak",
       "external": true,
-      "code": "packages/factory-api/src/shared/keycloak-access-token.ts:57",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/42",
-      "summary": "JWKS check of /api tokens"
+      "code": "packages/factory-api/src/shared/keycloak-access-token.ts:62",
+      "model": "systems/ai-factory.json#/model/relationships/34",
+      "summary": "JWKS check on /api"
+    },
+    {
+      "status": "matched",
+      "from": "mcpToolsServer",
+      "to": "keycloak",
+      "external": true,
+      "code": "packages/factory-api/src/shared/keycloak-access-token.ts:62",
+      "model": "systems/ai-factory.json#/model/relationships/35",
+      "summary": "JWKS check on /mcp"
     },
     {
       "status": "matched",
       "from": "agentPublication",
       "to": "agentWorkspaces",
       "external": false,
-      "code": "packages/factory-api/src/main.ts:116",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/44",
-      "summary": "ready definition and digest read from the workspaces"
-    },
-    {
-      "status": "matched",
-      "from": "dockerAgentCli",
-      "to": "agentWorkspaces",
-      "external": false,
-      "code": "packages/factory-api/src/modules/evaluations/adapters/docker-agent-eval.ts:5",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/45",
-      "summary": "workspace layout from the workspaces module"
-    },
-    {
-      "status": "matched",
-      "from": "dockerAgentCli",
-      "to": "workspaceVolume",
-      "external": false,
-      "code": "packages/factory-api/src/modules/evaluations/adapters/docker-agent-eval.ts:51",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/46",
-      "summary": "definition and examples read from the definitions dir"
+      "code": "packages/factory-api/src/main.ts:135",
+      "model": "systems/ai-factory.json#/model/relationships/36",
+      "summary": "draftOf, readyDigestOf"
     },
     {
       "status": "matched",
       "from": "agentPublication",
       "to": "vault",
       "external": true,
-      "code": "packages/factory-api/src/modules/publication/adapters/openbao-company-tool-access.ts:14",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/47",
-      "summary": "built as the model says"
+      "code": "packages/factory-api/src/modules/publication/adapters/openbao-company-tool-access.ts:16",
+      "model": "systems/ai-factory.json#/model/relationships/39",
+      "summary": "reads subkeys"
     },
     {
       "status": "matched",
       "from": "agentPublication",
       "to": "registryApi",
       "external": false,
-      "code": "packages/factory-api/src/modules/publication/adapters/registry-published-agents.ts:23",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/48",
-      "summary": "reads agents and deployments"
-    },
-    {
-      "status": "matched",
-      "from": "mcpToolsServer",
-      "to": "keycloak",
-      "external": false,
-      "code": "packages/factory-api/src/api/http/http-server.ts:47",
-      "model": "design/architecture/systems/ai-factory.json#/model/relationships/43",
-      "summary": "/mcp requires the person's token, checked against Keycloak's keys"
+      "code": "packages/factory-api/src/modules/publication/adapters/registry-published-agents.ts:46",
+      "model": "systems/ai-factory.json#/model/relationships/40",
+      "summary": "reads published agents"
     },
     {
       "status": "matched",
       "from": "assistant",
       "to": "mcpToolsServer",
       "external": false,
-      "code": "packages/builder-assistant/builder-assistant.yaml:15",
-      "model": "design/architecture/workspace.json#/model/relationships/6",
-      "summary": "the assistant calls the factory MCP tools, relaying the person's token"
-    },
-    {
-      "status": "matched",
-      "from": "deployerApi",
-      "to": "dockerProxy",
-      "external": false,
-      "code": "compose.yml:119",
-      "model": "design/architecture/systems/agent-deployer.json#/model/relationships/0",
-      "summary": "the deployer calls the Docker API through agent-docker-proxy"
-    },
-    {
-      "status": "matched",
-      "from": "deployerApi",
-      "to": "registryApi",
-      "external": false,
-      "code": "packages/agent-deployer/internal/registry/registry.go:208",
-      "model": "design/architecture/systems/agent-deployer.json#/model/relationships/1",
-      "summary": "the deployer declares and withdraws the agents in the agent registry"
-    },
-    {
-      "status": "matched",
-      "from": "deployerApi",
-      "to": "vault",
-      "external": false,
-      "code": "packages/agent-deployer/internal/secrets/vault.go:58",
-      "model": "design/architecture/systems/agent-deployer.json#/model/relationships/2",
-      "summary": "the deployer writes the agent token and reads the company tools' access in OpenBao"
-    },
-    {
-      "status": "matched",
-      "from": "deployerApi",
-      "to": "llmKeyRegistry",
-      "external": false,
-      "code": "packages/agent-deployer/internal/secrets/llmkeys.go:54",
-      "model": "design/architecture/systems/agent-deployer.json#/model/relationships/3",
-      "summary": "the deployer declares and revokes the agent's LLM key"
-    },
-    {
-      "status": "matched",
-      "from": "deployerApi",
-      "to": "keycloak",
-      "external": false,
-      "code": "packages/agent-deployer/internal/keycloak/keycloak.go:34",
-      "model": "design/architecture/systems/agent-deployer.json#/model/relationships/4",
-      "summary": "the deployer gets its token and checks the factory's against Keycloak"
+      "code": "packages/builder-assistant/builder-assistant.yaml:19",
+      "model": "workspace.json#/model/relationships/6",
+      "summary": "assistant MCP toolset at factory-api /mcp"
     }
   ],
   "decisions": [
     {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md",
-      "elements": [],
-      "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md",
-      "elements": [
-        "assistant",
-        "mcpToolsServer",
-        "factoryApi",
-        "agentWorkspaces"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md",
-      "elements": [
-        "validatedMcpCatalog",
-        "definitionCheck",
-        "agentPublication",
-        "registryApi",
-        "validatedMcpServers"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0004-definition-checked-before-it-is-saved.md",
-      "elements": [
-        "definitionCheck",
-        "dockerAgentCli",
-        "agentWorkspaces",
-        "workspaceVolume"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0005-in-progress-draft-ready-published.md",
-      "elements": [
-        "agentStates",
-        "agentWorkspaces",
-        "workspaceVolume",
-        "registryApi"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0006-published-agents-run-through-an-agent-deployer.md",
-      "elements": [
-        "agentDeployer",
-        "deployerApi",
-        "agentPublication",
-        "registryApi",
-        "dockerProxy",
-        "dockerEngine",
-        "imageRegistry",
-        "producedAgent",
-        "vault",
-        "llmKeyRegistry"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0008-the-agent-registry-requires-a-keycloak-token.md",
-      "elements": [
-        "registryApi",
-        "agentChat",
-        "keycloak",
-        "factoryApi",
-        "deployerApi",
-        "vault",
-        "aguiAgent"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md",
-      "elements": [],
-      "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0010-factory-ui-without-conversation.md",
-      "elements": [
-        "factoryUi",
-        "keycloak",
-        "agentStates",
-        "agentWorkspaces",
-        "validatedMcpCatalog",
-        "toolRequests"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0011-annotation-keys-under-la-fabrique-github-io.md",
-      "elements": [
-        "agentPublication",
-        "registryApi",
-        "agentChat",
-        "aguiAgent"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0012-a-requested-company-tool-is-a-companytool-without-a-toolset.md",
-      "elements": [
-        "toolRequests",
-        "validatedMcpCatalog",
-        "mcpToolsServer",
-        "restApi",
-        "agentStates",
-        "registryApi"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0013-the-assistant-reads-the-requested-tools.md",
-      "elements": [
-        "assistant",
-        "mcpToolsServer",
-        "toolRequests"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md",
-      "elements": [
-        "dockerAgentCli",
-        "factoryDockerProxy",
-        "dockerEngine",
-        "llm",
-        "workspaceVolume"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0015-examples-and-reports-kept-beside-the-workspace.md",
-      "elements": [
-        "agentWorkspaces",
-        "workspaceVolume",
-        "mcpToolsServer"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
+      "status": "contradicts",
       "adr": "design/architecture/decisions/0016-one-fixed-llm-key-for-evaluations.md",
       "elements": [
         "dockerAgentCli",
         "llm"
       ],
+      "model": "systems/agent-evaluator.json#/model/relationships/3",
+      "summary": "the ADR gives the evaluation key to the factory, which judges; the model has the evaluator judge with the LLM and no factory link to the LLM"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md",
+      "elements": [],
       "model": null,
-      "summary": "the model matches the decision"
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0004-definition-checked-before-it-is-saved.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0005-in-progress-draft-ready-published.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0008-the-agent-registry-requires-a-keycloak-token.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0010-factory-ui-without-conversation.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0012-a-requested-company-tool-is-a-companytool-without-a-toolset.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0013-the-assistant-reads-the-requested-tools.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0015-examples-and-reports-kept-beside-the-workspace.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
     },
     {
       "status": "consistent",
       "adr": "design/architecture/decisions/0017-the-factory-api-requires-the-creators-keycloak-token.md",
       "elements": [],
       "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0018-agent-deployers-are-written-in-go.md",
-      "elements": [],
-      "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0019-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md",
-      "elements": [
-        "vault",
-        "deployerApi",
-        "agentPublication",
-        "producedAgent"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
+      "summary": "consistent"
     },
     {
       "status": "consistent",
       "adr": "design/architecture/decisions/0020-publication-groups-listed-in-the-factory-configuration.md",
-      "elements": [
-        "agentPublication",
-        "mcpToolsServer",
-        "assistant",
-        "deployerApi",
-        "registryApi",
-        "agentChat",
-        "factoryUi"
-      ],
+      "elements": [],
       "model": null,
-      "summary": "the model matches the decision"
+      "summary": "consistent"
     },
     {
       "status": "consistent",
       "adr": "design/architecture/decisions/0021-the-factory-api-and-the-assistant-s-tools-require-the-person-s-keycloak-token.md",
       "elements": [],
       "model": null,
-      "summary": "consistent with the model"
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0022-the-factory-deactivates-a-published-agent-whose-company-tool-the-it-withdrew.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0024-an-agent-evaluator-evaluates-an-agent-behind-its-own-contract.md",
+      "elements": [],
+      "model": null,
+      "summary": "consistent"
     }
   ]
 }

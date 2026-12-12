@@ -63,8 +63,13 @@ Given('{word} is in the {quoted} team', async (person: string, team: string) => 
 });
 
 // Its shell is what the published agent shows its environment with.
-export async function prepareLeaveAgent(world: ScenarioWorld, title: string): Promise<void> {
+/** The leave agent, a draft whose definition uses the tool. */
+export async function draftLeaveAgent(title: string): Promise<void> {
     await submitAgentDefinition(LEAVE_AGENT, leaveAgentYaml([{ type: 'shell' }, toolOf(title).toolset]));
+}
+
+export async function prepareLeaveAgent(world: ScenarioWorld, title: string): Promise<void> {
+    await draftLeaveAgent(title);
     await declareAgentReady(LEAVE_AGENT);
     world.readyAgent = LEAVE_AGENT;
 }

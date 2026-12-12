@@ -8,8 +8,9 @@ export type StreamedReply = { text: string } | { tool: string; input: Record<str
 // tools offered are those the factory gives the creator, not tools the scenario chose.
 export type Reply = StreamedReply | { conclusion: string; followUp?: string } | { offer: string };
 
-// An agent under evaluation gets its answer from the active scenario, whatever the question.
-export type Scenario = { turns: Partial<Record<number, Reply[]>>; evaluatedAnswer?: string };
+// An agent under evaluation gets its answer from the active scenario, whatever the question: one text, or replies that
+// call its tools first, one per request.
+export type Scenario = { turns: Partial<Record<number, Reply[]>>; evaluatedAnswer?: string; evaluatedReplies?: Reply[] };
 
 const QUESTIONS_TEXT = "Pour bien définir cet agent : qui l'utilisera, et à partir de quels documents doit-il répondre sur les congés ?";
 const QUESTIONS: Reply = { text: QUESTIONS_TEXT };
@@ -279,7 +280,12 @@ export const SCENARIOS: Record<string, Scenario> = {
     // The HR support agent under evaluation answers the leave question right and the RTT one wrong; Paul may ask the
     // assistant to check it on his examples.
     'answer-without-rtt': { turns: { 0: EVALUATE }, evaluatedAnswer: NO_RTT_ANSWER },
-    'answer-every-example': { turns: { 0: EVALUATE }, evaluatedAnswer: EVERY_EXAMPLE_ANSWER }
+    'answer-every-example': { turns: { 0: EVALUATE }, evaluatedAnswer: EVERY_EXAMPLE_ANSWER },
+    // The leave agent under evaluation asked for a balance calls the payroll software, with the access it was given.
+    'evaluate-the-leave-balance': {
+        turns: { 0: EVALUATE },
+        evaluatedReplies: [{ tool: 'read_leave_balance', input: { employee: 'marie' } }, { conclusion: 'Voici votre solde.' }]
+    }
 };
 
 export const DEFAULT_SCENARIO = 'build-support-rh';

@@ -1,7 +1,8 @@
 # Secrets vault of the development stack: holds the token of each published agent, at agent-tokens/<agent>, and the
 # access of each company tool, at company-tools/<tool>. The agent deployer writes the token when it starts the agent;
 # the company's chat reads it to call the agent. The IT enters the access of a tool; the factory only sees which
-# values exist; the agent deployer reads them to start the agents that use the tool.
+# values exist; the agent deployer reads them to start the agents that use the tool, the agent evaluator to evaluate
+# them.
 # Docs: https://openbao.org/docs/configuration/ (v2.7.3).
 
 ui = false
@@ -156,6 +157,28 @@ initialize "factory-api" {
     data = {
       id        = "dev-factory-api-vault-token"
       policies  = ["factory-api"]
+      ttl       = "768h"
+      no_parent = true
+    }
+  }
+}
+
+# The agent evaluator gives an agent under evaluation the access of its company tools: it reads them, as the agent
+# deployer does, and nothing else.
+initialize "agent-evaluator" {
+  request "read-company-tool-access" {
+    operation = "update"
+    path      = "sys/policies/acl/agent-evaluator"
+    data = {
+      policy = "path \"company-tools/data/*\" { capabilities = [\"read\"] }"
+    }
+  }
+  request "agent-evaluator-token" {
+    operation = "update"
+    path      = "auth/token/create"
+    data = {
+      id        = "dev-agent-evaluator-vault-token"
+      policies  = ["agent-evaluator"]
       ttl       = "768h"
       no_parent = true
     }

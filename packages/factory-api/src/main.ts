@@ -14,13 +14,13 @@ import { ListCompanyTools } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
 import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-definition-parser.ts';
 import { ReadAgentTools, SubmitAgentDefinition } from './modules/definitions/index.ts';
-import { DockerAgentEval } from './modules/evaluations/adapters/docker-agent-eval.ts';
+import { EvaluatorEvaluations } from './modules/evaluations/adapters/evaluator-evaluations.ts';
 import { AgentEvaluations, EvaluateAgent, RecordExample } from './modules/evaluations/index.ts';
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
 import { VolumePublicationRecords } from './modules/publication/adapters/volume-publication-records.ts';
-import { DeactivateAgents, PublishAgent, TrackPublishedAgents } from './modules/publication/index.ts';
+import { DeactivateAgents, llmAccessOf, PublishAgent, TrackPublishedAgents } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
@@ -76,23 +76,27 @@ const toolRegistry = new RegistryToolRequests(agentRegistryAccess);
 const followToolRequests = new FollowToolRequests(toolRegistry);
 const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
-const llmBaseUrl = required('LLM_BASE_URL');
 const evaluations = new AgentEvaluations(workspaces);
+const parser = new YamlDefinitionParser();
+const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
 const evaluateAgent = new EvaluateAgent({
     store: workspaces,
-    evaluator: new DockerAgentEval({
-        binary: dockerAgentBinary,
-        definitionsDir,
-        agentImage: required('EVALUATION_AGENT_IMAGE'),
-        baseImage: required('EVALUATION_BASE_IMAGE'),
-        judgeModel: required('EVALUATION_JUDGE_MODEL'),
-        containerRuntime: required('EVALUATION_CONTAINER_RUNTIME'),
-        llmBaseUrl,
-        llmKey: required('EVALUATION_LLM_KEY'),
+    // The agent evaluator runs the agent with the access of its company tools: the factory sends their names only.
+    evaluator: new EvaluatorEvaluations({
+        evaluator: { url: new URL(required('AGENT_EVALUATOR_URL')), token: publisherToken(env.AGENT_EVALUATOR_SCOPE || 'agent-evaluator') },
+        image: required('PUBLISHED_AGENT_IMAGE'),
         // Each example is one run of the agent, plus the image build on a first evaluation.
-        timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000),
-        env
-    })
+        timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000)
+    }),
+    profiles: {
+        needsOf: async (name, definition) => {
+            const parsed = parser.parse(definition);
+            if (!parsed.ok) return `définition de l'agent « ${name} » illisible`;
+            const llm = llmAccessOf(parsed.value);
+            if (!llm.ok) return `modèle de l'agent « ${name} » : ${llm.reason}`;
+            return { llm: llm.access, tools: ((await readAgentTools.toolsOf(name)) ?? []).map(tool => tool.name) };
+        }
+    }
 });
 const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools, evaluations });
 const publishedAgents = new RegistryPublishedAgents(agentRegistryAccess);
@@ -105,7 +109,6 @@ const agentDeployer = new DeployerAgents({
 const publicationRecords = new VolumePublicationRecords(definitionsDir);
 const agentLocks = new AgentLocks();
 const readyMarks = { erase: (name: string) => workspaces.eraseReady(name) };
-const parser = new YamlDefinitionParser();
 const listAgents = new ListAgents({
     workspaces,
     readiness,
@@ -114,7 +117,6 @@ const listAgents = new ListAgents({
     evaluations,
     deactivations: { reasonOf: name => publicationRecords.deactivationOf(name) }
 });
-const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
 
 const server = createHttpServer(
     [
