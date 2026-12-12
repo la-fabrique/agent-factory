@@ -18,15 +18,28 @@ export class RegistryCompanyTools implements CompanyToolCatalog {
     }
 
     async list(): Promise<CompanyTool[]> {
-        const tools: CompanyTool[] = [];
+        return (await this.items()).flatMap(toCompanyTool);
+    }
+
+    /** Every CompanyTool the registry holds, prepared or not: the IT withdraws a tool by deleting it. */
+    async names(): Promise<Set<string>> {
+        return new Set(
+            (await this.items()).flatMap(item =>
+                isJsonObject(item) && isJsonObject(item.metadata) && typeof item.metadata.name === 'string' ? [item.metadata.name] : []
+            )
+        );
+    }
+
+    private async items(): Promise<Json[]> {
+        const items: Json[] = [];
         let cursor: string | undefined;
         do {
             const path = cursor === undefined ? COMPANY_TOOLS_PATH : `${COMPANY_TOOLS_PATH}&cursor=${encodeURIComponent(cursor)}`;
             const page = await this.page(path);
-            tools.push(...page.items.flatMap(toCompanyTool));
+            items.push(...page.items);
             cursor = page.nextCursor;
         } while (cursor !== undefined);
-        return tools;
+        return items;
     }
 
     private async page(path: string): Promise<{ items: Json[]; nextCursor?: string }> {

@@ -1,8 +1,10 @@
-import type { CompanyToolCatalog } from '../../catalog/index.ts';
 import { deactivationReason, withdrawnToolsOf } from '../domain/withdrawn-tools.ts';
-import type { AgentDeployer, PublicationRecords, ReadyMarks } from './ports.ts';
+import type { AgentDeployer, AgentLock, DeclaredCompanyTools, PublicationRecords, ReadyMarks } from './ports.ts';
 
-type Dependencies = { records: PublicationRecords; catalog: CompanyToolCatalog; deployer: AgentDeployer; readyMarks: ReadyMarks };
+type Dependencies = { records: PublicationRecords; declared: DeclaredCompanyTools; deployer: AgentDeployer; readyMarks: ReadyMarks; lock: AgentLock };
+
+/** The agents a round withdrew, and why each agent it could not withdraw is still published. */
+export type DeactivationRound = { deactivated: string[]; failures: { name: string; reason: string }[] };
 
 // The IT withdraws a company tool outside the factory: nothing else tells the factory that an agent lost one.
 export class DeactivateAgents {
@@ -12,19 +14,30 @@ export class DeactivateAgents {
         this.deps = deps;
     }
 
-    /** Withdraws each published agent that uses a company tool the IT withdrew; gives back their names. */
-    async execute(): Promise<string[]> {
+    /** Withdraws each published agent that uses a company tool the IT withdrew; one failure leaves the others to go on. */
+    async execute(): Promise<DeactivationRound> {
+        const round: DeactivationRound = { deactivated: [], failures: [] };
         const published = await this.deps.records.published();
-        if (published.size === 0) return [];
-        const prepared = new Set((await this.deps.catalog.list()).map(tool => tool.name));
-        const deactivated: string[] = [];
+        if (published.size === 0) return round;
+        const declared = await this.deps.declared.names();
         for (const [name, tools] of published) {
-            const withdrawn = withdrawnToolsOf(tools, prepared);
-            if (withdrawn.length === 0) continue;
-            await this.deactivate(name, deactivationReason(withdrawn));
-            deactivated.push(name);
+            if (withdrawnToolsOf(tools, declared).length === 0) continue;
+            try {
+                if (await this.deps.lock.run(name, () => this.deactivateIfWithdrawn(name, declared))) round.deactivated.push(name);
+            } catch (error) {
+                round.failures.push({ name, reason: error instanceof Error ? error.message : String(error) });
+            }
         }
-        return deactivated;
+        return round;
+    }
+
+    // Read again under the lock: the agent may have been republished without the tool, or deleted, since the round began.
+    private async deactivateIfWithdrawn(name: string, declared: Set<string>): Promise<boolean> {
+        const tools = await this.deps.records.toolsOf(name);
+        const withdrawn = tools === undefined ? [] : withdrawnToolsOf(tools, declared);
+        if (withdrawn.length === 0) return false;
+        await this.deactivate(name, deactivationReason(withdrawn));
+        return true;
     }
 
     // The reason is kept last: an agent still running is checked again at the next round.

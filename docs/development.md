@@ -115,9 +115,12 @@ definitions. The scenarios stand in for the IT with `dev-it-vault-token` (writes
 The IT withdraws a tool by deleting its `CompanyTool`. On each publication, factory-api records the agent's company
 tools in `.published/<agent>` of the definitions volume, outside every workspace. Every
 `PUBLISHED_TOOLS_CHECK_INTERVAL_MS` (60 s by default, 2 s in the dev and test stacks), it compares them with the
-company tools of the registry. An agent that lost one is withdrawn through the deployer, loses its ready mark (it is a
-draft again) and keeps the reason, shown in `GET /api/agents` (`deactivation`) until it is published again. A failed
-round (registry or deployer unreachable) is tried again at the next one.
+`CompanyTool` names the registry still holds, whatever their state. An agent that lost one is withdrawn through the
+deployer, loses its ready mark (it is a draft again) and keeps the reason, shown in `GET /api/agents` (`deactivation`)
+until it is published again. An agent the deployer cannot withdraw is logged and tried again at the next round,
+without holding back the others; a failed round (registry unreachable) is tried again as a whole. Publication, deletion
+and deactivation of one agent run one after the other. At its first round, factory-api records the company tools of
+each agent it published before it kept them, read from the agent's last accepted definition.
 
 ## Requested tools
 

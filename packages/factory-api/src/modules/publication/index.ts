@@ -1,13 +1,18 @@
-export { DeactivateAgents } from './application/deactivate-agents.ts';
+export { DeactivateAgents, type DeactivationRound } from './application/deactivate-agents.ts';
 export type {
     AgentDefinitions,
     AgentDeployer,
     AgentDeployment,
+    AgentLock,
     AgentOwners,
     AgentReadiness,
     CompanyToolAccess,
+    DeclaredCompanyTools,
+    LastDefinitions,
     PublicationRecords,
+    PublishedAgents,
     PublishedTool,
     ReadyMarks
 } from './application/ports.ts';
 export { type Publication, type PublicationResult, PublishAgent } from './application/publish-agent.ts';
+export { TrackPublishedAgents } from './application/track-published-agents.ts';

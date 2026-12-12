@@ -7,6 +7,7 @@ import type {
     AgentDefinitions,
     AgentDeployer,
     AgentDeployment,
+    AgentLock,
     AgentOwners,
     AgentReadiness,
     CompanyToolAccess,
@@ -27,6 +28,7 @@ type Dependencies = {
     catalog: CompanyToolCatalog;
     access: CompanyToolAccess;
     records: PublicationRecords;
+    lock: AgentLock;
     /** The company's groups an agent may be published for. */
     knownGroups: string[];
 };
@@ -45,7 +47,11 @@ export class PublishAgent {
     }
 
     /** Republishing replaces the agent's groups. */
-    async execute({ name, groups = [], creatorTeams }: Publication): Promise<PublicationResult> {
+    execute(publication: Publication): Promise<PublicationResult> {
+        return this.deps.lock.run(publication.name, () => this.publish(publication));
+    }
+
+    private async publish({ name, groups = [], creatorTeams }: Publication): Promise<PublicationResult> {
         const refusal = this.groupsRefusal(groups) ?? (await this.readinessRefusal(name)) ?? (await this.registryRefusal(name));
         if (refusal !== undefined) return { status: 'refused', reason: refusal };
         const deployment = await this.deploymentOf(name, creatorTeams);
@@ -55,8 +61,23 @@ export class PublishAgent {
         } catch (error) {
             return { status: 'refused', reason: `l'agent n'a pas démarré : ${reasonOf(error)}` };
         }
-        await this.deps.records.recordPublished(name, deployment.tools);
-        return { status: 'published', name };
+        return this.recordPublished(name, deployment.tools);
+    }
+
+    // An agent whose company tools are not kept would keep running once the IT withdraws one of them.
+    private async recordPublished(name: string, tools: PublishedTool[]): Promise<PublicationResult> {
+        try {
+            await this.deps.records.recordPublished(name, tools);
+            return { status: 'published', name };
+        } catch (error) {
+            const lost = `la factory n'a pas pu garder ses outils (${reasonOf(error)})`;
+            try {
+                await this.deps.deployer.withdraw(name);
+                return { status: 'refused', reason: `l'agent a été retiré : ${lost}` };
+            } catch (withdrawal) {
+                return { status: 'refused', reason: `l'agent tourne mais ${lost} et n'a pas pu être retiré (${reasonOf(withdrawal)}) : publiez-le à nouveau` };
+            }
+        }
     }
 
     private groupsRefusal(groups: string[]): string | undefined {

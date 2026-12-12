@@ -20,11 +20,12 @@ import { DeployerAgents } from './modules/publication/adapters/deployer-agents.t
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
 import { VolumePublicationRecords } from './modules/publication/adapters/volume-publication-records.ts';
-import { DeactivateAgents, PublishAgent } from './modules/publication/index.ts';
+import { DeactivateAgents, PublishAgent, TrackPublishedAgents } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
 import { AgentWorkspaces, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
+import { AgentLocks } from './shared/agent-locks.ts';
 import { keycloakAccessTokens } from './shared/keycloak-access-token.ts';
 import { clientCredentialsToken } from './shared/keycloak-client-credentials.ts';
 
@@ -102,6 +103,7 @@ const agentDeployer = new DeployerAgents({
     readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 180_000)
 });
 const publicationRecords = new VolumePublicationRecords(definitionsDir);
+const agentLocks = new AgentLocks();
 const readyMarks = { erase: (name: string) => workspaces.eraseReady(name) };
 const parser = new YamlDefinitionParser();
 const listAgents = new ListAgents({
@@ -141,6 +143,7 @@ const server = createHttpServer(
                     catalog,
                     access: companyToolAccess,
                     records: publicationRecords,
+                    lock: agentLocks,
                     // Unset: the company names no group, and every agent is offered to everyone.
                     knownGroups: (env.AGENT_GROUPS ?? '')
                         .split(',')
@@ -164,10 +167,11 @@ const server = createHttpServer(
                 deleteAgent: new DeleteAgent({
                     platform: {
                         ownerOf: name => publishedAgents.ownerOf(name),
-                        withdraw: async name => {
-                            await agentDeployer.withdraw(name);
-                            await publicationRecords.forget(name);
-                        }
+                        withdraw: name =>
+                            agentLocks.run(name, async () => {
+                                await agentDeployer.withdraw(name);
+                                await publicationRecords.forget(name);
+                            })
                     },
                     requestedTools: { forget: agent => forgetDeletedAgent.execute(agent) },
                     workspaces
@@ -190,14 +194,49 @@ const server = createHttpServer(
 
 // The IT withdraws a company tool outside the factory: each round withdraws the published agents that used it. A
 // failed round (registry or deployer unreachable) is tried again at the next one.
-const deactivateAgents = new DeactivateAgents({ records: publicationRecords, catalog, deployer: agentDeployer, readyMarks });
+const trackPublishedAgents = new TrackPublishedAgents({
+    published: publishedAgents,
+    owners: publishedAgents,
+    definitions: {
+        of: async name => {
+            const yaml = await workspaces.draftOf(name);
+            const parsed = yaml === undefined ? undefined : parser.parse(yaml);
+            return parsed?.ok ? parsed.value : undefined;
+        }
+    },
+    catalog,
+    records: publicationRecords,
+    lock: agentLocks
+});
+const deactivateAgents = new DeactivateAgents({
+    records: publicationRecords,
+    declared: catalog,
+    deployer: agentDeployer,
+    readyMarks,
+    lock: agentLocks
+});
 const toolsCheckIntervalMs = Number(env.PUBLISHED_TOOLS_CHECK_INTERVAL_MS ?? 60_000);
-async function checkPublishedTools(): Promise<void> {
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+// Once is enough: every later publication records its agent's company tools.
+let publishedAgentsTracked = false;
+async function trackPublishedAgentsOnce(): Promise<void> {
+    if (publishedAgentsTracked) return;
     try {
-        const deactivated = await deactivateAgents.execute();
-        if (deactivated.length > 0) console.log(`factory-api : agents retirés, un de leurs outils a été retiré par la DSI : ${deactivated.join(', ')}`);
+        const tracked = await trackPublishedAgents.execute();
+        publishedAgentsTracked = true;
+        if (tracked.length > 0) console.log(`factory-api : outils retenus pour les agents déjà publiés : ${tracked.join(', ')}`);
     } catch (error) {
-        console.error(`factory-api : vérification des outils des agents publiés : ${error instanceof Error ? error.message : String(error)}`);
+        console.error(`factory-api : relevé des outils des agents déjà publiés : ${reasonOf(error)}`);
+    }
+}
+async function checkPublishedTools(): Promise<void> {
+    await trackPublishedAgentsOnce();
+    try {
+        const { deactivated, failures } = await deactivateAgents.execute();
+        if (deactivated.length > 0) console.log(`factory-api : agents retirés, un de leurs outils a été retiré par la DSI : ${deactivated.join(', ')}`);
+        for (const { name, reason } of failures) console.error(`factory-api : retrait de l'agent ${name} : ${reason}`);
+    } catch (error) {
+        console.error(`factory-api : vérification des outils des agents publiés : ${reasonOf(error)}`);
     }
     setTimeout(checkPublishedTools, toolsCheckIntervalMs);
 }

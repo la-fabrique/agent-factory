@@ -23,10 +23,19 @@ export class VolumePublicationRecords implements PublicationRecords {
     async published(): Promise<Map<string, PublishedTool[]>> {
         const published = new Map<string, PublishedTool[]>();
         for (const name of await readdir(this.dir).catch(() => [])) {
-            const record = await this.read(name);
-            if (record !== undefined && 'tools' in record) published.set(name, record.tools);
+            const tools = await this.toolsOf(name);
+            if (tools !== undefined) published.set(name, tools);
         }
         return published;
+    }
+
+    async toolsOf(name: string): Promise<PublishedTool[] | undefined> {
+        const record = await this.read(name);
+        return record !== undefined && 'tools' in record ? record.tools : undefined;
+    }
+
+    async isKept(name: string): Promise<boolean> {
+        return (await this.read(name)) !== undefined;
     }
 
     recordDeactivated(name: string, reason: string): Promise<void> {
