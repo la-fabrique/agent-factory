@@ -84,8 +84,8 @@ Docker, Inc. Docker, Docker Agent and the Docker Agent logo are trademarks of Do
 | 🛡️ | **Approved tools only** | MCP tools must come from your MCP registry: the factory refuses any definition that uses a server IT has not approved. Built-in tools (shell, files) run only inside the agent's own container. |
 | ✅ | **Draft → Ready → Published** | Every agent follows a clear lifecycle. A creator declares it ready; any new change puts it back to draft. |
 | 📦 | **One hardened container per agent** | Each published agent runs in its own container: non-root user, read-only file system, no Linux capabilities, read-only definition, no host mount. |
-| 🏛️ | **Web console for creators** | See every agent and its state, the approved tools, and open a conversation with a published agent in one click. *(in progress)* |
-| 👥 | **Enterprise chat with SSO** | Employees talk to the company's agents with their own account (OpenID Connect, Keycloak). *(in progress)* |
+| 🏛️ | **Web console for creators** | Check each agent's state, see approved tools and open a conversation with a published agent in one click. |
+| 👥 | **Enterprise chat with SSO** | Employees sign in to Agent Chat with their company account (OpenID Connect, Keycloak) and see the agents available to them. |
 | 🔌 | **Open standards everywhere** | Agents speak [A2A](https://a2a-protocol.org), tools use [MCP](https://modelcontextprotocol.io), LLMs use the Anthropic Messages or OpenAI Chat Completions API. |
 | 🧩 | **Designed to plug into what you have** | Your MCP registry and agent registry (through an open API contract), your OpenID Connect provider, your LLM gateway. |
 | 🌍 | **English and French UI** | The console and the chat follow the browser language. |
@@ -137,8 +137,8 @@ More in the [developer guide](docs/development.md) and the [demo walkthrough](do
 | A business expert gets an agent definition by chatting with the assistant | ✅ done |
 | The factory keeps the agent as a draft, refuses unapproved tools, until it is declared ready | ✅ done |
 | The factory publishes the agent in a hardened container and registers it | ✅ done |
-| The creator follows every agent in the factory console | 🚧 in progress |
-| Employees talk to the company's agents in the enterprise chat, with SSO | 🚧 in progress |
+| The creator follows every agent in the factory console | ✅ done |
+| Employees sign in to Agent Chat with SSO and see agents available to their groups | ✅ done |
 | End-to-end: Paul creates and publishes his agent, Marie uses it in the chat | 🔜 next |
 | Agent identity, usage limits, audit trail of agent actions | 💭 exploring, with design partners |
 
