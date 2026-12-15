@@ -19,7 +19,16 @@ Given('the tool "{word}" is refused for the agent "{word}"', async ({ stack }, t
 
 When(/^someone marks the requested tool "([^"]+)" as (being built|refused) in the factory$/, async ({ paul }, tool: string, move: string) => {
     await paul.opens('/mcp-servers');
-    await paul.toolRequest(tool).getByRole('button', { name: MOVES[move] }).click();
+    // Refusing sits in the row's menu, apart from the move that builds the tool.
+    if (move === 'refused') {
+        await paul
+            .toolRequest(tool)
+            .getByRole('button', { name: `Actions for the tool “${tool}”` })
+            .click();
+        await paul.page.getByRole('menuitem', { name: MOVES[move] }).click();
+    } else {
+        await paul.toolRequest(tool).getByRole('button', { name: MOVES[move] }).click();
+    }
 });
 
 When('Paul changes the description of the requested tool "{word}" to {string}', async ({ paul }, tool: string, description: string) => {

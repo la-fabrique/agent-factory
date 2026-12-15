@@ -1,28 +1,23 @@
-import { Button } from 'core-ui/primitives/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from 'core-ui/primitives/dialog';
+import { ConfirmDialog } from 'core-ui/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
 import type { Agent } from '../../../shared/api/factory.ts';
 
+type Props = { agent: Agent | undefined; pending: boolean; onConfirm: (name: string) => void; onCancel: () => void };
+
 // A deletion cannot be undone: Paul confirms knowing what disappears, the chat entry included for a published agent.
-export function DeleteAgentDialog({ agent, onConfirm, onCancel }: { agent: Agent | undefined; onConfirm: (name: string) => void; onCancel: () => void }) {
+export function DeleteAgentDialog({ agent, pending, onConfirm, onCancel }: Props) {
     const { t } = useTranslation();
     return (
-        <Dialog open={agent !== undefined} onOpenChange={open => !open && onCancel()}>
-            {agent && (
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>{t('agents.deletion.title', { name: agent.name })}</DialogTitle>
-                        <DialogDescription>
-                            {t(agent.state === 'published' ? 'agents.deletion.whatGoesPublished' : 'agents.deletion.whatGoes')}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter closeLabel={t('agents.deletion.cancel')}>
-                        <Button variant="destructive" type="button" onClick={() => onConfirm(agent.name)}>
-                            {t('agents.deletion.confirm')}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            )}
-        </Dialog>
+        <ConfirmDialog
+            open={agent !== undefined}
+            tone="destructive"
+            title={agent && t('agents.deletion.title', { name: agent.name })}
+            description={agent && t(agent.state === 'published' ? 'agents.deletion.whatGoesPublished' : 'agents.deletion.whatGoes')}
+            confirmLabel={t('agents.deletion.confirm')}
+            cancelLabel={t('agents.deletion.cancel')}
+            pending={pending}
+            onConfirm={() => agent && onConfirm(agent.name)}
+            onCancel={onCancel}
+        />
     );
 }

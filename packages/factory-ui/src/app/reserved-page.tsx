@@ -1,3 +1,4 @@
+import { PageBody } from 'core-ui/PageBody';
 import { PageHeading } from 'core-ui/PageHeading';
 import { useTranslation } from 'react-i18next';
 
@@ -5,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 export function ReservedPage() {
     const { t } = useTranslation();
     return (
-        <div className="h-full space-y-4 overflow-y-auto p-1" data-role="factory-reserved">
+        <PageBody data-role="factory-reserved">
             <PageHeading title={t('reserved.title')} lead={t('reserved.lead')} />
-        </div>
+        </PageBody>
     );
 }

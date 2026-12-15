@@ -15,7 +15,8 @@ Then('the home page asks Paul to change the agent "{word}", blocked by the refus
 When('Paul opens the agents in the state {string} from the home page', async ({ paul }, label: string) => {
     await paul.opens('/');
     await paul.page.getByRole('link', { name: `Open the agents in the state “${label}”` }).click();
-    await expect(paul.page.locator('[data-role="state-filter"]')).toBeVisible();
+    // The state filter of the table shows a choice made.
+    await expect(paul.page.locator('[data-slot="table-filter"][data-active]')).toBeVisible();
 });
 
 Then('the factory shows the agent "{word}" among them', async ({ paul }, agent: string) => {

@@ -16,7 +16,7 @@
         "toDo": {
             "title": "To do",
             "none": "Nothing to do: your agents are not waiting for you.",
-            "unavailable": "What you have to do is unavailable:",
+            "unavailable": "What you have to do is unavailable",
             "change": "“{{agent}}” is blocked: the tool {{tools}} was refused. Change the agent with the assistant.",
             "follow": "“{{agent}}” waits for the tool {{tools}}.",
             "check": "“{{agent}}” is a draft: check it on its examples, then declare it ready.",
@@ -51,8 +51,8 @@
     "agents": {
         "title": "Agent registry",
         "lead": "The agents you prepare with the assistant and those published on the platform.",
-        "none": "No agent yet: describe one to the assistant.",
-        "unavailable": "The agent list is unavailable:",
+        "none": "No agent yet",
+        "unavailable": "The agent list is unavailable",
         "states": {
             "in-progress": "In progress",
             "draft": "Draft",
@@ -62,36 +62,42 @@
         "name": "Agent",
         "state": "State",
         "declareReady": "Declare ready",
-        "declareReadyFailed": "The agent was not declared ready:",
+        "declareReadyFailed": "The agent was not declared ready",
         "openChat": "Chat",
         "openInChat": "Open the agent “{{name}}” in the chat",
         "openWorkspaceOf": "Open the workspace of the agent “{{name}}”",
-        "waitsFor": "Waits for the tool {{tools}}",
-        "blockedBy": "Blocked: refused tool {{tools}}",
+        "waitsFor": "Waits for",
+        "blockedBy": "Blocked by",
         "delete": "Delete",
-        "deleteOf": "Delete the agent “{{name}}”",
         "deletion": {
             "title": "Delete the agent “{{name}}”?",
             "whatGoes": "Its workspace and the files the assistant wrote disappear. A deletion is final.",
             "whatGoesPublished": "Its workspace and the files the assistant wrote disappear, and it leaves the platform: nobody finds it in the chat any more. A deletion is final.",
             "confirm": "Delete",
             "cancel": "Cancel",
-            "failed": "The agent was not deleted:"
+            "failed": "The agent was not deleted",
+            "done": "The agent “{{name}}” is deleted"
         },
         "openEvaluationOf": "Open the evaluation of the agent “{{name}}”",
         "evaluation": "{{passed}} of {{total}} examples pass",
         "evaluationOutOfDate": "{{passed}} of {{total}} examples passed (out of date)",
         "showAll": "Show all the agents",
-        "onlyIn": "Only the agents in the state “{{state}}”.",
         "search": "Search an agent",
-        "noMatch": "No agent matches this search."
+        "noMatch": "No agent matches this search or this filter.",
+        "noneLead": "Describe one to the assistant: it writes it with you.",
+        "declaredReady": "The agent “{{name}}” is declared ready",
+        "actionsOf": "Actions for the agent “{{name}}”",
+        "openWorkspace": "Open the workspace",
+        "openEvaluation": "Open the evaluation",
+        "moreTools": "{{count}} more tools",
+        "pagesOf": "Pages of the agent “{{name}}”"
     },
     "workspace": {
         "title": "Workspace",
         "lead": "The files the assistant wrote for the agent “{{name}}”: read them to check what it understood. Only the assistant changes them.",
         "files": "Files",
         "none": "The assistant has written no file yet.",
-        "unavailable": "The workspace is unavailable:",
+        "unavailable": "The workspace is unavailable",
         "choose": "Choose a file to read it.",
         "tools": "Tools",
         "noTool": "This agent uses no tool."
@@ -100,7 +106,7 @@
         "title": "Tool registry",
         "lead": "The tools the IT prepared for your teams: those your agents may use. Their access stays with the IT.",
         "none": "No tool for your teams.",
-        "unavailable": "The tool list is unavailable:",
+        "unavailable": "The tool list is unavailable",
         "name": "Tool",
         "description": "Description",
         "search": "Search a tool",
@@ -110,8 +116,8 @@
         "title": "Requested tools",
         "lead": "The tools agents wait for: say what they must do and where their building stands. Only the company validates a tool.",
         "none": "No requested tool.",
-        "unavailable": "The list of requested tools is unavailable:",
-        "changeFailed": "The requested tool was not changed:",
+        "unavailable": "The list of requested tools is unavailable",
+        "changeFailed": "The requested tool was not changed",
         "name": "Tool",
         "description": "What it must do",
         "state": "State",
@@ -128,14 +134,16 @@
             "requested": "Request again",
             "being-built": "Mark as being built",
             "refused": "Mark as refused"
-        }
+        },
+        "changed": "The tool “{{name}}” is changed",
+        "actionsOf": "Actions for the tool “{{name}}”"
     },
     "session": {
         "loading": "Loading…",
         "signingIn": "Signing in…",
         "signInAgain": "Sign in again",
         "expired": "session expired",
-        "unavailable": "Factory unavailable: {{reason}}"
+        "unavailable": "The factory is unavailable"
     },
     "reserved": {
         "title": "Reserved for agent creators",
@@ -144,7 +152,7 @@
     "evaluation": {
         "title": "Evaluation",
         "lead": "The examples of the agent “{{name}}”: the question asked, what the answer must say, and whether its last definition does.",
-        "unavailable": "The evaluation is unavailable:",
+        "unavailable": "The evaluation is unavailable",
         "none": "No example yet: give some to the assistant.",
         "examples": "Examples",
         "question": "Question",
@@ -154,17 +162,26 @@
         "notEvaluated": "Not evaluated yet.",
         "outOfDate": "Out of date: the definition or an example changed since the last evaluation",
         "passes": "Passes",
-        "fails": "Fails"
+        "fails": "Fails",
+        "score": "Examples that pass"
     },
     "tool": {
         "agents": "Agents that use it",
         "noAgent": "No agent uses this tool.",
-        "unavailable": "The tool is unavailable:"
+        "unavailable": "The tool is unavailable"
     },
     "table": {
         "clearSearch": "Clear the search",
         "previous": "Previous page",
         "next": "Next page",
         "summary": "{{from}}–{{to}} of {{total}}"
+    },
+    "feedback": {
+        "retry": "Retry",
+        "notifications": "Notifications",
+        "close": "Close",
+        "newTab": "(opens in a new tab)",
+        "copy": "Copy",
+        "copied": "Copied"
     }
 }

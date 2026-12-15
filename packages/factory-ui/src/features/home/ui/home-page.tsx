@@ -1,3 +1,4 @@
+import { PageBody } from 'core-ui/PageBody';
 import { PageHeading } from 'core-ui/PageHeading';
 import { Button } from 'core-ui/primitives/button';
 import { MessageSquarePlus } from 'lucide-react';
@@ -12,7 +13,7 @@ export function HomePage() {
     const { t } = useTranslation();
     const { chatUrl } = useSettings();
     return (
-        <div className="h-full space-y-6 overflow-y-auto p-1">
+        <PageBody>
             <PageHeading title={t('home.title')} lead={t('home.lead')}>
                 {chatUrl && (
                     <Button render={<a href={assistantLinkOf(chatUrl)} />} nativeButton={false}>
@@ -24,6 +25,6 @@ export function HomePage() {
             <ToDoSection />
             <JourneySection />
             <ToolsSection />
-        </div>
+        </PageBody>
     );
 }

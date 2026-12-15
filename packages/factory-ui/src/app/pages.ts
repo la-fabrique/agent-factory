@@ -13,6 +13,8 @@ export type Page = {
     path: string;
     titleKey: 'home.title' | 'agents.title' | 'tools.title' | 'workspace.title' | 'evaluation.title' | 'toolRequests.title' | 'reserved.title';
     Component: ComponentType;
+    /** For the pages of one agent: the agent named by the address, shown in the breadcrumb. */
+    agentOf?: (path: string) => string;
 };
 
 export const PAGES: Page[] = [
@@ -21,10 +23,13 @@ export const PAGES: Page[] = [
     { path: '/mcp-servers', titleKey: 'tools.title', Component: McpServersPage }
 ];
 
+// /agents/<name> and /agents/<name>/evaluation.
+const agentOf = (path: string) => decodeURIComponent(path.split('/')[2] ?? '');
+
 // Under the agents in the menu: an agent's workspace is reached from the agent registry.
-const WORKSPACE_PAGE: Page = { path: '/agents', titleKey: 'workspace.title', Component: WorkspacePage };
+const WORKSPACE_PAGE: Page = { path: '/agents', titleKey: 'workspace.title', Component: WorkspacePage, agentOf };
 const WORKSPACE_ADDRESS = /^\/agents\/[^/]+$/;
-const EVALUATION_PAGE: Page = { path: '/agents', titleKey: 'evaluation.title', Component: EvaluationPage };
+const EVALUATION_PAGE: Page = { path: '/agents', titleKey: 'evaluation.title', Component: EvaluationPage, agentOf };
 const EVALUATION_ADDRESS = /^\/agents\/[^/]+\/evaluation$/;
 // Under the tools in the menu: a tool's page is reached from the tool registry.
 const TOOL_PAGE: Page = { path: '/mcp-servers', titleKey: 'tools.title', Component: CompanyToolPage };

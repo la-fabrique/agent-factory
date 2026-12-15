@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { type CompanyTool, listAgentTools } from '../../../shared/api/factory.ts';
 
-export type AgentTools = { status: 'loading' } | { status: 'listed'; tools: CompanyTool[] } | { status: 'unavailable'; reason: string };
+export type AgentTools = { status: 'loading' } | { status: 'listed'; tools: CompanyTool[] } | { status: 'unavailable'; reason: string; retry: () => void };
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function useAgentTools(agent: string): AgentTools {
     const [tools, setTools] = useState<AgentTools>({ status: 'loading' });
-    useEffect(() => {
-        let cancelled = false;
-        void listAgentTools(agent).then(
-            listed => !cancelled && setTools({ status: 'listed', tools: listed }),
-            (e: unknown) => !cancelled && setTools({ status: 'unavailable', reason: e instanceof Error ? e.message : String(e) })
+    const read = useCallback(() => {
+        setTools({ status: 'loading' });
+        listAgentTools(agent).then(
+            listed => setTools({ status: 'listed', tools: listed }),
+            (e: unknown) => setTools({ status: 'unavailable', reason: messageOf(e), retry: read })
         );
-        return () => {
-            cancelled = true;
-        };
     }, [agent]);
+    useEffect(read, [read]);
     return tools;
 }

@@ -1,7 +1,8 @@
-import { AppShell, type ShellNavItem } from 'core-ui/AppShell';
+import { AppShell, type ShellCrumb, type ShellNavItem } from 'core-ui/AppShell';
 import { Bot, Library, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { workspaceLinkOf } from '../features/agents/index.ts';
 import { logout } from '../shared/model/auth.ts';
 import { useMe } from '../shared/model/session.tsx';
 import { assistantLinkOf, useSettings } from '../shared/model/settings.ts';
@@ -14,10 +15,7 @@ function NavLink(props: ComponentProps<'a'>) {
     return <a {...props}>{props.children}</a>;
 }
 
-/**
- * The screen fills the height under the header: each page scrolls its own content. menu: false for a person who
- * gets one page only; the header still lets them sign out.
- */
+/** menu: false for a person who gets one page only; the header still lets them sign out. */
 export function Layout({ page, menu, children }: { page: Page; menu: boolean; children: ReactNode }) {
     const { t } = useTranslation();
     const me = useMe();
@@ -43,14 +41,25 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
             home={<a href="/" aria-label={t('appTitle')} />}
             nav={[...describe, ...pages]}
             otherApps={otherApps}
-            crumbs={[{ label: t(page.titleKey) }]}
+            crumbs={crumbsOf(page, t)}
             user={{ name: me.name ?? me.username, detail: me.username }}
             onLogout={() => void logout()}
             texts={t('shell', { returnObjects: true })}
-            // Window height minus the header (3rem) and, on wide screens, the shell margins (1rem).
-            contentClassName="h-[calc(100svh-3rem)] overflow-hidden md:h-[calc(100svh-4rem)]"
+            // The header stays in view while a long list scrolls.
+            content="scroll"
         >
             {children}
         </AppShell>
     );
+}
+
+// The page of one agent shows where it sits: Agents › hr-support › Evaluation.
+function crumbsOf(page: Page, t: ReturnType<typeof useTranslation>['t']): ShellCrumb[] {
+    if (!page.agentOf) return [{ label: t(page.titleKey) }];
+    const agent = page.agentOf(window.location.pathname);
+    return [
+        { label: t('agents.title'), link: <NavLink href="/agents" /> },
+        { label: agent, link: <NavLink href={workspaceLinkOf(agent)} /> },
+        { label: t(page.titleKey) }
+    ];
 }
