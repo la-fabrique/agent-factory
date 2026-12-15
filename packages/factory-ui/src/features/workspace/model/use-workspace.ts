@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { listWorkspaceFiles, readWorkspaceFile } from '../../../shared/api/factory.ts';
 
-type Loaded<T> = { status: 'loading' } | { status: 'unavailable'; reason: string } | ({ status: 'loaded' } & T);
+type Loaded<T> = { status: 'loading' } | { status: 'unavailable'; reason: string; retry: () => void } | ({ status: 'loaded' } & T);
 
 export type WorkspaceFiles = Loaded<{ files: string[] }>;
 export type OpenedFile = Loaded<{ content: string }>;
@@ -20,21 +20,25 @@ export function useWorkspace(agent: string, file: string | undefined) {
     const [files, setFiles] = useState<WorkspaceFiles>({ status: 'loading' });
     const [opened, setOpened] = useState<OpenedFile>();
 
-    useEffect(() => {
+    const readFiles = useCallback(() => {
+        setFiles({ status: 'loading' });
         listWorkspaceFiles(agent).then(
             found => setFiles({ status: 'loaded', files: found }),
-            e => setFiles({ status: 'unavailable', reason: messageOf(e) })
+            (e: unknown) => setFiles({ status: 'unavailable', reason: messageOf(e), retry: readFiles })
         );
     }, [agent]);
 
-    useEffect(() => {
+    const readFile = useCallback(() => {
         if (file === undefined) return;
         setOpened({ status: 'loading' });
         readWorkspaceFile(agent, file).then(
             content => setOpened({ status: 'loaded', content }),
-            e => setOpened({ status: 'unavailable', reason: messageOf(e) })
+            (e: unknown) => setOpened({ status: 'unavailable', reason: messageOf(e), retry: readFile })
         );
     }, [agent, file]);
+
+    useEffect(readFiles, [readFiles]);
+    useEffect(readFile, [readFile]);
 
     return { files, opened };
 }

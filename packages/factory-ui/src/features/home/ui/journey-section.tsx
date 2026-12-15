@@ -19,13 +19,7 @@ export function JourneySection() {
     const { t } = useTranslation();
     const { list } = useAgents();
     return (
-        <Surface aria-labelledby="journey-title" data-section="journey">
-            <div>
-                <h2 id="journey-title" className="font-heading text-lg font-semibold">
-                    {t('home.journey.title')}
-                </h2>
-                <p className="text-sm text-muted-foreground">{t('home.journey.lead')}</p>
-            </div>
+        <Surface title={t('home.journey.title')} lead={t('home.journey.lead')} data-section="journey">
             <ol className="flex flex-col gap-2 lg:flex-row lg:items-stretch">
                 {AGENT_STATES.map((state, index) => (
                     <Fragment key={state}>
@@ -39,6 +33,7 @@ export function JourneySection() {
                                 className="h-full"
                                 render={<a href={`/agents?state=${state}`} aria-label={t('home.journey.openState', { state: t(`agents.states.${state}`) })} />}
                                 label={t(`agents.states.${state}`)}
+                                loading={list.status === 'loading' && t('session.loading')}
                                 value={shownCount(countOf(list, ({ agents }) => agents.filter(agent => agent.state === state).length))}
                                 detail={list.status === 'unavailable' ? t('home.countUnavailable') : t(`home.journey.explains.${state}`)}
                                 icon={ICONS[state]}

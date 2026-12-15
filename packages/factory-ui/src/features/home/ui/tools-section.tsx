@@ -17,14 +17,12 @@ export function ToolsSection() {
     const validated = countOf(servers, ({ servers }) => servers.length);
     const requested = countOf(requests, ({ requests }) => requests.filter(({ tool }) => STILL_REQUESTED.includes(tool.state)).length);
     return (
-        <Surface aria-labelledby="tools-title" data-section="tools">
-            <h2 id="tools-title" className="font-heading text-lg font-semibold">
-                {t('home.tools.title')}
-            </h2>
+        <Surface title={t('home.tools.title')} data-section="tools">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:w-2/3">
                 <StatTile
                     render={<a href="/mcp-servers" />}
                     label={t('home.tools.validated')}
+                    loading={servers.status === 'loading' && t('session.loading')}
                     value={shownCount(validated)}
                     detail={servers.status === 'unavailable' ? t('home.countUnavailable') : t('home.tools.validatedExplains')}
                     icon={<Wrench />}
@@ -33,6 +31,7 @@ export function ToolsSection() {
                 <StatTile
                     render={<a href="/mcp-servers" />}
                     label={t('home.tools.requested')}
+                    loading={requests.status === 'loading' && t('session.loading')}
                     value={shownCount(requested)}
                     detail={requests.status === 'unavailable' ? t('home.countUnavailable') : t('home.tools.requestedExplains')}
                     icon={<Hourglass />}

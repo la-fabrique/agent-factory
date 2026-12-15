@@ -1,38 +1,30 @@
-import { ErrorAlert, Loading } from 'core-ui/Feedback';
-import { AlertDescription, AlertTitle } from 'core-ui/primitives/alert';
+import { EmptyState, Loading } from 'core-ui/Feedback';
 import { Table, TableBody, TableHead, TableHeader, TableRow } from 'core-ui/primitives/table';
-import { CircleAlert } from 'lucide-react';
+import { SectionHeading } from 'core-ui/SectionHeading';
+import { Inbox } from 'lucide-react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useToolRequests } from '../model/use-tool-requests.ts';
+import { Unavailable } from '../../../shared/ui/unavailable.tsx';
+import { useReport } from '../../../shared/ui/use-report.ts';
+import { type ToolRequestChange, useToolRequests } from '../model/use-tool-requests.ts';
 import { ToolRequestRow } from './tool-request-row.tsx';
 
 /** The tools agents wait for, shown next to the validated ones. */
 export function ToolRequests() {
     const { t } = useTranslation();
-    const { list, refusal, change } = useToolRequests();
+    const headingId = useId();
+    const { list, change } = useToolRequests();
+    const report = useReport();
+    async function changeTool(name: string, toolChange: ToolRequestChange) {
+        report(await change(name, toolChange), { done: t('toolRequests.changed', { name }), refused: t('toolRequests.changeFailed') });
+    }
     return (
-        <section className="space-y-2" aria-label={t('toolRequests.title')}>
-            <h2 className="font-semibold text-lg">{t('toolRequests.title')}</h2>
-            <p className="text-muted-foreground text-sm">{t('toolRequests.lead')}</p>
-            {refusal && (
-                <ErrorAlert data-role="tool-request-refusal">
-                    <CircleAlert />
-                    <AlertTitle>{t('toolRequests.changeFailed')}</AlertTitle>
-                    <AlertDescription>{refusal}</AlertDescription>
-                </ErrorAlert>
-            )}
+        <section className="flex flex-col gap-4" aria-labelledby={headingId}>
+            <SectionHeading id={headingId} title={t('toolRequests.title')} lead={t('toolRequests.lead')} />
             {list.status === 'loading' && <Loading>{t('session.loading')}</Loading>}
-            {list.status === 'unavailable' && (
-                <ErrorAlert>
-                    <CircleAlert />
-                    <AlertTitle>{t('toolRequests.unavailable')}</AlertTitle>
-                    <AlertDescription>{list.reason}</AlertDescription>
-                </ErrorAlert>
-            )}
+            {list.status === 'unavailable' && <Unavailable title={t('toolRequests.unavailable')} reason={list.reason} onRetry={list.retry} />}
             {list.status === 'listed' && list.requests.length === 0 && (
-                <p className="text-muted-foreground" data-role="no-tool-request">
-                    {t('toolRequests.none')}
-                </p>
+                <EmptyState size="sm" icon={<Inbox />} title={t('toolRequests.none')} data-role="no-tool-request" />
             )}
             {list.status === 'listed' && list.requests.length > 0 && (
                 <Table aria-label={t('toolRequests.title')}>
@@ -47,7 +39,7 @@ export function ToolRequests() {
                     </TableHeader>
                     <TableBody>
                         {list.requests.map(request => (
-                            <ToolRequestRow key={request.tool.name} request={request} onChange={toolChange => void change(request.tool.name, toolChange)} />
+                            <ToolRequestRow key={request.tool.name} request={request} onChange={toolChange => void changeTool(request.tool.name, toolChange)} />
                         ))}
                     </TableBody>
                 </Table>

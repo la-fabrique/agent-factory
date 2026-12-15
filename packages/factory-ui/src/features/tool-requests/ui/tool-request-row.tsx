@@ -1,3 +1,4 @@
+import { TableRowAction, TableRowActions, TableRowActionsSeparator } from 'core-ui/DataTable';
 import { Button } from 'core-ui/primitives/button';
 import { TableCell, TableRow } from 'core-ui/primitives/table';
 import { Textarea } from 'core-ui/primitives/textarea';
@@ -5,10 +6,11 @@ import { type Tone, ToneBadge } from 'core-ui/ToneBadge';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ToolRequest, ToolRequestMove, ToolRequestState } from '../../../shared/api/factory.ts';
+import type { ToolRequestChange } from '../model/use-tool-requests.ts';
 
 const TONES: Record<ToolRequestState, Tone> = { requested: 'neutral', 'being-built': 'warn', refused: 'danger', validated: 'ok' };
 
-type Props = { request: ToolRequest; onChange: (change: { description: string } | { state: ToolRequestMove }) => void };
+type Props = { request: ToolRequest; onChange: (change: ToolRequestChange) => void };
 
 export function ToolRequestRow({ request: { tool, offers }, onChange }: Props) {
     const { t } = useTranslation();
@@ -44,13 +46,40 @@ export function ToolRequestRow({ request: { tool, offers }, onChange }: Props) {
                 </ToneBadge>
             </TableCell>
             <TableCell data-role="needed-by">{tool.neededBy.join(', ')}</TableCell>
-            <TableCell className="space-x-2 text-right">
-                {offers.states.map(state => (
-                    <Button key={state} variant="outline" size="sm" type="button" onClick={() => onChange({ state })}>
-                        {t(`toolRequests.moveTo.${state}`)}
-                    </Button>
-                ))}
+            <TableCell>
+                <Moves name={tool.name} moves={offers.states} onMove={state => onChange({ state })} />
             </TableCell>
         </TableRow>
+    );
+}
+
+// The move that moves the building forward is the row's button; refusing, final for the agents that wait, comes last in the menu.
+function Moves({ name, moves, onMove }: { name: string; moves: ToolRequestMove[]; onMove: (state: ToolRequestMove) => void }) {
+    const { t } = useTranslation();
+    const [primary, ...others] = moves.filter(move => move !== 'refused');
+    const refusable = moves.includes('refused');
+    return (
+        <TableRowActions
+            label={t('toolRequests.actionsOf', { name })}
+            primary={
+                primary && (
+                    <Button variant="outline" size="sm" type="button" onClick={() => onMove(primary)}>
+                        {t(`toolRequests.moveTo.${primary}`)}
+                    </Button>
+                )
+            }
+        >
+            {others.map(move => (
+                <TableRowAction key={move} onClick={() => onMove(move)}>
+                    {t(`toolRequests.moveTo.${move}`)}
+                </TableRowAction>
+            ))}
+            {others.length > 0 && refusable && <TableRowActionsSeparator />}
+            {refusable && (
+                <TableRowAction destructive onClick={() => onMove('refused')}>
+                    {t('toolRequests.moveTo.refused')}
+                </TableRowAction>
+            )}
+        </TableRowActions>
     );
 }

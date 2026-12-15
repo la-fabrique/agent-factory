@@ -25,7 +25,9 @@ Then('the factory shows the file "{word}"', async ({ paul }, path: string) => {
 
 Then('Paul reads the content of the file "{word}"', async ({ paul }, path: string) => {
     await paul.workspaceFile(path).getByRole('link').click();
-    await expect(paul.page.locator('[data-role="file-content"]')).toHaveText(contentOf(path), { useInnerText: true });
+    // Line by line, without the line numbers shown beside the code; the final line break is not a line of its own.
+    const lines = paul.page.locator('[data-role="file-content"] [data-slot="code-block-line"] > span:last-child');
+    await expect(lines).toHaveText(contentOf(path).replace(/\n$/, '').split('\n'));
 });
 
 // The assistant itself is out of reach of the browser tests: its factory tools are called as it would call them.

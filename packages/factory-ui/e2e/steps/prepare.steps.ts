@@ -26,5 +26,6 @@ Then('the agent "{word}" is not ready', async ({ paul }, agent: string) => {
 });
 
 Then('Paul sees why the agent is not ready', async ({ paul }) => {
-    await expect(paul.page.getByText('The agent was not declared ready:')).toBeVisible();
+    // The refusal comes as a toast, whose text is also copied for screen readers.
+    await expect(paul.page.getByRole('region', { name: 'Notifications' }).getByText('The agent was not declared ready')).toBeVisible();
 });

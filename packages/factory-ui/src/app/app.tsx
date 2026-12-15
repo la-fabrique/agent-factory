@@ -1,6 +1,7 @@
 // Sign-in (Keycloak redirect) first: nothing is asked of factory-api before the session is established.
 import { ErrorAlert, Loading } from 'core-ui/Feedback';
 import { Button } from 'core-ui/primitives/button';
+import { Toaster } from 'core-ui/Toaster';
 import { useTranslation } from 'react-i18next';
 import { login } from '../shared/model/auth.ts';
 import { MeContext, useSession } from '../shared/model/session.tsx';
@@ -13,20 +14,27 @@ export function App() {
     if (session.status === 'loading') return <Loading>{t('session.signingIn')}</Loading>;
     if (session.status === 'error')
         return (
-            <div className="mx-auto flex max-w-3xl flex-col items-start gap-4 px-4 py-6">
-                <ErrorAlert>{t('session.unavailable', { reason: session.message })}</ErrorAlert>
-                <Button variant="outline" type="button" onClick={() => void login()}>
-                    {t('session.signInAgain')}
-                </Button>
+            <div className="mx-auto max-w-3xl px-4 py-6">
+                <ErrorAlert
+                    title={t('session.unavailable')}
+                    description={session.message}
+                    action={
+                        <Button variant="outline" size="sm" type="button" onClick={() => void login()}>
+                            {t('session.signInAgain')}
+                        </Button>
+                    }
+                />
             </div>
         );
     // Each page is its own address, loaded in full: the factory has too few screens to need a router.
     const page = pageAt(window.location.pathname, session.access);
     return (
         <MeContext.Provider value={session.me}>
-            <Layout page={page} menu={session.access === 'factory'}>
-                <page.Component />
-            </Layout>
+            <Toaster label={t('feedback.notifications')} closeLabel={t('feedback.close')}>
+                <Layout page={page} menu={session.access === 'factory'}>
+                    <page.Component />
+                </Layout>
+            </Toaster>
         </MeContext.Provider>
     );
 }

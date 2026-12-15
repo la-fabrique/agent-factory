@@ -16,7 +16,7 @@
         "toDo": {
             "title": "À faire",
             "none": "Rien à faire : vos agents ne vous attendent pas.",
-            "unavailable": "Ce que vous avez à faire est indisponible :",
+            "unavailable": "Ce que vous avez à faire est indisponible",
             "change": "« {{agent}} » est bloqué : l’outil {{tools}} a été refusé. Modifiez l’agent avec l’assistant.",
             "follow": "« {{agent}} » attend l’outil {{tools}}.",
             "check": "« {{agent}} » est un brouillon : vérifiez-le sur ses exemples, puis déclarez-le prêt.",
@@ -51,8 +51,8 @@
     "agents": {
         "title": "Registre d'agents",
         "lead": "Les agents que vous préparez avec l'assistant et ceux publiés sur la plateforme.",
-        "none": "Aucun agent pour l'instant : décrivez-en un à l'assistant.",
-        "unavailable": "La liste des agents est indisponible :",
+        "none": "Aucun agent pour l’instant",
+        "unavailable": "La liste des agents est indisponible",
         "states": {
             "in-progress": "En cours",
             "draft": "Brouillon",
@@ -62,36 +62,42 @@
         "name": "Agent",
         "state": "État",
         "declareReady": "Déclarer prêt",
-        "declareReadyFailed": "L'agent n'a pas été déclaré prêt :",
+        "declareReadyFailed": "L'agent n'a pas été déclaré prêt",
         "openChat": "Chat",
         "openInChat": "Ouvrir l'agent « {{name}} » dans le chat",
         "openWorkspaceOf": "Ouvrir le workspace de l'agent « {{name}} »",
-        "waitsFor": "Attend l'outil {{tools}}",
-        "blockedBy": "Bloqué : outil refusé {{tools}}",
+        "waitsFor": "Attend",
+        "blockedBy": "Bloqué par",
         "delete": "Supprimer",
-        "deleteOf": "Supprimer l’agent « {{name}} »",
         "deletion": {
             "title": "Supprimer l’agent « {{name}} » ?",
             "whatGoes": "Son espace de travail et les fichiers écrits par l’assistant disparaissent. Une suppression est définitive.",
             "whatGoesPublished": "Son espace de travail et les fichiers écrits par l’assistant disparaissent, et il quitte la plateforme : plus personne ne le trouve dans le chat. Une suppression est définitive.",
             "confirm": "Supprimer",
             "cancel": "Annuler",
-            "failed": "L’agent n’a pas été supprimé :"
+            "failed": "L’agent n’a pas été supprimé",
+            "done": "L’agent « {{name}} » est supprimé"
         },
         "openEvaluationOf": "Ouvrir l’évaluation de l’agent « {{name}} »",
         "evaluation": "{{passed}} exemples sur {{total}} passent",
         "evaluationOutOfDate": "{{passed}} exemples sur {{total}} passaient (obsolète)",
         "showAll": "Voir tous les agents",
-        "onlyIn": "Seulement les agents à l’état « {{state}} ».",
         "search": "Rechercher un agent",
-        "noMatch": "Aucun agent ne correspond à cette recherche."
+        "noMatch": "Aucun agent ne correspond à cette recherche ou à ce filtre.",
+        "noneLead": "Décrivez-en un à l’assistant : il l’écrit avec vous.",
+        "declaredReady": "L’agent « {{name}} » est déclaré prêt",
+        "actionsOf": "Actions sur l’agent « {{name}} »",
+        "openWorkspace": "Ouvrir le workspace",
+        "openEvaluation": "Ouvrir l’évaluation",
+        "moreTools": "{{count}} outils de plus",
+        "pagesOf": "Pages de l’agent « {{name}} »"
     },
     "workspace": {
         "title": "Workspace",
         "lead": "Les fichiers que l'assistant a écrits pour l'agent « {{name}} » : lisez-les pour vérifier ce qu'il a compris. Seul l'assistant les modifie.",
         "files": "Fichiers",
         "none": "L'assistant n'a encore écrit aucun fichier.",
-        "unavailable": "Le workspace est indisponible :",
+        "unavailable": "Le workspace est indisponible",
         "choose": "Choisissez un fichier pour le lire.",
         "tools": "Outils",
         "noTool": "Cet agent n'utilise aucun outil."
@@ -100,7 +106,7 @@
         "title": "Registre d'outils",
         "lead": "Les outils que l'IT a préparés pour vos équipes : ceux que vos agents peuvent utiliser. Leurs accès restent à l'IT.",
         "none": "Aucun outil pour vos équipes.",
-        "unavailable": "La liste des outils est indisponible :",
+        "unavailable": "La liste des outils est indisponible",
         "name": "Outil",
         "description": "Description",
         "search": "Rechercher un outil",
@@ -110,8 +116,8 @@
         "title": "Outils demandés",
         "lead": "Les outils que des agents attendent : précisez ce qu'ils doivent faire et dites où en est leur construction. Seule l'entreprise valide un outil.",
         "none": "Aucun outil demandé.",
-        "unavailable": "La liste des outils demandés est indisponible :",
-        "changeFailed": "L'outil demandé n'a pas été modifié :",
+        "unavailable": "La liste des outils demandés est indisponible",
+        "changeFailed": "L'outil demandé n'a pas été modifié",
         "name": "Outil",
         "description": "Ce qu'il doit faire",
         "state": "État",
@@ -128,14 +134,16 @@
             "requested": "Demander à nouveau",
             "being-built": "Marquer en construction",
             "refused": "Marquer refusé"
-        }
+        },
+        "changed": "L’outil « {{name}} » est modifié",
+        "actionsOf": "Actions sur l’outil « {{name}} »"
     },
     "session": {
         "loading": "Chargement…",
         "signingIn": "Connexion…",
         "signInAgain": "Se reconnecter",
         "expired": "session expirée",
-        "unavailable": "Factory indisponible : {{reason}}"
+        "unavailable": "La factory est indisponible"
     },
     "reserved": {
         "title": "Réservé aux créateurs d'agents",
@@ -144,7 +152,7 @@
     "evaluation": {
         "title": "Évaluation",
         "lead": "Les exemples de l’agent « {{name}} » : la question posée, ce que la réponse doit dire, et si sa dernière définition le dit.",
-        "unavailable": "L’évaluation est indisponible :",
+        "unavailable": "L’évaluation est indisponible",
         "none": "Aucun exemple pour l’instant : donnez-en à l’assistant.",
         "examples": "Exemples",
         "question": "Question",
@@ -154,17 +162,26 @@
         "notEvaluated": "Pas encore évalué.",
         "outOfDate": "Obsolète : la définition ou un exemple a changé depuis la dernière évaluation",
         "passes": "Passe",
-        "fails": "Échoue"
+        "fails": "Échoue",
+        "score": "Exemples qui passent"
     },
     "tool": {
         "agents": "Agents qui l'utilisent",
         "noAgent": "Aucun agent n'utilise cet outil.",
-        "unavailable": "L'outil est indisponible :"
+        "unavailable": "L'outil est indisponible"
     },
     "table": {
         "clearSearch": "Effacer la recherche",
         "previous": "Page précédente",
         "next": "Page suivante",
         "summary": "{{from}}–{{to}} sur {{total}}"
+    },
+    "feedback": {
+        "retry": "Réessayer",
+        "notifications": "Notifications",
+        "close": "Fermer",
+        "newTab": "(s’ouvre dans un nouvel onglet)",
+        "copy": "Copier",
+        "copied": "Copié"
     }
 }

@@ -1,41 +1,43 @@
-import { SortableTableHead, TableSearch, TableToolbar } from 'core-ui/DataTable';
-import { ErrorAlert, Loading } from 'core-ui/Feedback';
+import { SortableTableHead, TableEmpty, TableSearch, TableSkeleton, TableToolbar } from 'core-ui/DataTable';
+import { EmptyState } from 'core-ui/Feedback';
+import { PageBody } from 'core-ui/PageBody';
 import { PageHeading } from 'core-ui/PageHeading';
-import { AlertDescription, AlertTitle } from 'core-ui/primitives/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'core-ui/primitives/table';
+import { TextLink } from 'core-ui/TextLink';
 import { matchesText, useTableState, viewRows } from 'core-ui/table';
-import { CircleAlert } from 'lucide-react';
+import { SearchX, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CompanyTool } from '../../../shared/api/factory.ts';
 import { ListPagination } from '../../../shared/ui/list-pagination.tsx';
+import { Unavailable } from '../../../shared/ui/unavailable.tsx';
 import { ToolRequests } from '../../tool-requests/index.ts';
 import { useMcpServers } from '../model/use-mcp-servers.ts';
+
+const COLUMNS = 2;
 
 export function McpServersPage() {
     const { t } = useTranslation();
     const list = useMcpServers();
     return (
-        <div className="h-full space-y-4 overflow-y-auto p-1">
+        <PageBody>
             <PageHeading title={t('tools.title')} lead={t('tools.lead')} />
-            {list.status === 'loading' && <Loading>{t('session.loading')}</Loading>}
             {list.status === 'unavailable' && (
-                <ErrorAlert data-role="mcp-servers-unavailable">
-                    <CircleAlert />
-                    <AlertTitle>{t('tools.unavailable')}</AlertTitle>
-                    <AlertDescription>{list.reason}</AlertDescription>
-                </ErrorAlert>
+                <Unavailable title={t('tools.unavailable')} reason={list.reason} onRetry={list.retry} data-role="mcp-servers-unavailable" />
             )}
-            {list.status === 'listed' && <McpServersTable servers={list.servers} />}
+            {list.status === 'listed' && list.servers.length === 0 && <EmptyState size="sm" icon={<Wrench />} title={t('tools.none')} />}
+            {(list.status === 'loading' || (list.status === 'listed' && list.servers.length > 0)) && (
+                <McpServersTable servers={list.status === 'listed' ? list.servers : undefined} />
+            )}
             <ToolRequests />
-        </div>
+        </PageBody>
     );
 }
 
-function McpServersTable({ servers }: { servers: CompanyTool[] }) {
+/** The validated tools, with their rows still loading when servers is undefined. */
+function McpServersTable({ servers }: { servers: CompanyTool[] | undefined }) {
     const { t } = useTranslation();
     const { state, toggleSort, setQuery, setPage } = useTableState<'name'>();
-    if (servers.length === 0) return <p className="text-muted-foreground">{t('tools.none')}</p>;
-    const view = viewRows(servers, state, {
+    const view = viewRows(servers ?? [], state, {
         search: (server, query) => matchesText(query, server.title, server.name, server.description),
         sortBy: { name: server => server.title }
     });
@@ -50,34 +52,31 @@ function McpServersTable({ servers }: { servers: CompanyTool[] }) {
                     clearLabel={t('table.clearSearch')}
                 />
             </TableToolbar>
-            {view.total === 0 ? (
-                <p className="text-muted-foreground" data-role="no-match">
-                    {t('tools.noMatch')}
-                </p>
-            ) : (
-                <Table aria-label={t('tools.title')}>
-                    <TableHeader>
-                        <TableRow>
-                            <SortableTableHead direction={state.sort?.direction} onSort={() => toggleSort('name')}>
-                                {t('tools.name')}
-                            </SortableTableHead>
-                            <TableHead>{t('tools.description')}</TableHead>
-                        </TableRow>
-                    </TableHeader>
+            <Table aria-label={t('tools.title')}>
+                <TableHeader>
+                    <TableRow>
+                        <SortableTableHead direction={state.sort?.direction} onSort={() => toggleSort('name')}>
+                            {t('tools.name')}
+                        </SortableTableHead>
+                        <TableHead>{t('tools.description')}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                {servers === undefined ? (
+                    <TableSkeleton columns={COLUMNS} label={t('session.loading')} />
+                ) : (
                     <TableBody>
                         {view.rows.map(server => (
                             <TableRow key={server.name} data-mcp-server={server.name}>
-                                <TableCell className="font-medium">
-                                    <a className="underline-offset-4 hover:underline" href={`/tools/${encodeURIComponent(server.name)}`}>
-                                        {server.title}
-                                    </a>
+                                <TableCell>
+                                    <TextLink href={`/tools/${encodeURIComponent(server.name)}`}>{server.title}</TextLink>
                                 </TableCell>
                                 <TableCell>{server.description}</TableCell>
                             </TableRow>
                         ))}
+                        {view.total === 0 && <TableEmpty colSpan={COLUMNS} icon={<SearchX />} title={t('tools.noMatch')} data-role="no-match" />}
                     </TableBody>
-                </Table>
-            )}
+                )}
+            </Table>
             <ListPagination state={{ ...state, page: view.page }} total={view.total} onPageChange={setPage} />
         </>
     );
