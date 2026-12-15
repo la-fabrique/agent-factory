@@ -338,19 +338,6 @@ code {
     justify-content: center;
 }
 
-/* Handwritten motto, drawn as an image so the site loads no extra font; tilted and set under the work order,
-   as a line signed by hand at the foot of a page. */
-
-.signature {
-    display: block;
-    width: 250px;
-    max-width: 100%;
-    height: auto;
-    margin: 26px 6px 0 auto;
-    transform: rotate(-4deg);
-    transform-origin: right top;
-}
-
 /* Hero work order: the agent moves down the factory line, station by station. Always dark, like the console. */
 
 .order {
