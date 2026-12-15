@@ -338,27 +338,17 @@ code {
     justify-content: center;
 }
 
-/* Handwritten motto, drawn as an image so the site loads no extra font; tilted, as a line jotted by hand.
-   It hangs out of the visual column towards the title, so the work order is pushed down to leave it room. */
-
-.hero__visual {
-    position: relative;
-}
+/* Handwritten motto, drawn as an image so the site loads no extra font; tilted and set under the work order,
+   as a line signed by hand at the foot of a page. */
 
 .signature {
-    position: absolute;
-    left: -150px;
-    bottom: calc(100% - 6px);
     display: block;
-    width: 300px;
+    width: 250px;
     max-width: 100%;
     height: auto;
-    transform: rotate(-8deg);
-    transform-origin: right bottom;
-}
-
-.signature + .order {
-    margin-top: 44px;
+    margin: 26px 6px 0 auto;
+    transform: rotate(-4deg);
+    transform-origin: right top;
 }
 
 /* Hero work order: the agent moves down the factory line, station by station. Always dark, like the console. */
@@ -1036,18 +1026,6 @@ details p {
 
     .hero__inner > * {
         min-width: 0;
-    }
-
-    /* One column: there is no title beside the work order to lean towards, so the motto sits above it. */
-    .signature {
-        position: static;
-        margin: 0 0 34px 4px;
-        transform: rotate(-3deg);
-        transform-origin: left bottom;
-    }
-
-    .signature + .order {
-        margin-top: 0;
     }
 
     .steps li:not(:last-child)::after {
