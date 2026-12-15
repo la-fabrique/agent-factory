@@ -5,6 +5,8 @@ Demo walkthroughs, one file per scenario, to play in order (skill `write-demo`).
 ## Common requirements
 
 - Docker with the Compose plugin, Node.js (for `npm run`).
+- The OpenBao CLI `bao` (a `tar.gz` of the [releases](https://github.com/openbao/openbao/releases), same version as
+  the `openbao` image of `compose.dev.yml`) and `jq`, for the steps where the IT enters an access in the vault.
 
 ## Scenarios
 
