@@ -18,9 +18,10 @@ A **builder** to create an agent in minutes, check that it answers well and keep
 within the company rules. With it, people:
 
 - **build**: they describe the agent they need; the builder asks questions and builds it;
-- **evaluate**: before publishing, they check on their own examples that the agent answers well;
-- **evolve**: they change a published agent; the new version is evaluated again before it replaces
-  the previous one.
+- **evaluate**: when the company installs evaluation, they check on their own examples that the
+  agent answers well before publishing it;
+- **evolve**: they change a published agent; when evaluation is installed, the new version is
+  evaluated again before it replaces the previous one.
 
 The builder is itself an agent, provided with the platform and ready to use from day one. It does
 not define the company rules: it relies on the tools the company's IT has validated, and only offers

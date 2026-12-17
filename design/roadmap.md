@@ -3,15 +3,16 @@
 This document says in which order each product is built, and what each step lets us show.
 It sets the intent, nothing more: progress is computed from the scenarios (`npm run spec:status`).
 
-Three products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
+Four products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
 agents, is Agent Chat, outside this repository:
 
-| Product  | Prefix | What the person experiences                                               |
-| :------- | :----- | :------------------------------------------------------------------------ |
-| Builder  | B      | Paul describes his agent by chatting with the assistant.                  |
-| Factory  | F      | The factory checks, keeps and publishes the agents; Paul follows them.    |
-| Deployer | D      | The deployer runs the published agents on the company's runtime.         |
-| Journeys | J      | An end-to-end demo that crosses several products.                         |
+| Product   | Prefix | What the person experiences                                               |
+| :-------- | :----- | :------------------------------------------------------------------------ |
+| Builder   | B      | Paul describes his agent by chatting with the assistant.                  |
+| Factory   | F      | The factory checks, keeps and publishes the agents; Paul follows them.    |
+| Deployer  | D      | The deployer runs the published agents on the company's runtime.          |
+| Evaluator | E      | The evaluator checks Paul's agent on his examples; Paul browses them.     |
+| Journeys  | J      | An end-to-end demo that crosses several products.                         |
 
 A **milestone** is a demo. It is reached when all its epics are `done`. Within a product, a milestone
 does not start until the previous one is reached, nor until a milestone it requires (from another
@@ -242,6 +243,20 @@ Epics:
 
 - Use the tools of the team
 
+### F10. Paul's agent goes through the factory with or without an evaluator
+
+Demo: without an evaluator, Paul declares the HR support agent ready and publishes it, never evaluated. With one
+installed, the evaluator reads "support-rh" from the factory and gives it "4 of 5 examples pass": the factory shows it
+next to the agent, and Paul cannot declare it ready. After a new definition, the factory shows the result out of date.
+
+Requires: nothing.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Take the result of an evaluator
+
 ## Deployer
 
 ### D1. The deployer runs Paul's published agent
@@ -284,6 +299,24 @@ Hypotheses to resolve: none.
 Epics:
 
 - Evaluate with the access of the tools
+
+## Evaluator
+
+### E1. Paul evaluates his agent and browses its evaluations in the evaluator
+
+Demo: the assistant records Paul's five examples of the HR support agent in the evaluator and has the agent
+evaluated: "How many RTT days do I get?" fails. Paul opens the evaluator and sees the evaluations of "support-rh",
+then, in the last one, why the RTT example fails; the factory shows "4 of 5 examples pass" next to the agent. After a
+new definition, the five pass. Julie creates another "support-rh" after Paul deleted his: she never sees his examples.
+
+Requires: F10, D3.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Evaluate an agent on its examples
+- Browse the evaluations
 
 ## Journeys
 

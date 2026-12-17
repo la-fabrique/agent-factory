@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-12
-elements: [evaluatorApi, evaluatedAgent, llm]
+elements: [evaluatorRunner, evaluatedAgent, llm]
 supersedes: "0016"
 superseded-by: null
 ---

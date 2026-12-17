@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-09
 elements: [agentWorkspaces, workspaceVolume, mcpToolsServer]
 supersedes: null
-superseded-by: null
+superseded-by: "0027"
 ---
 # 0015. Examples and reports kept beside the workspace, never published
 

@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-12
 elements: [agentEvaluator, evaluatorApi, agentEvaluations, dockerAgentCli, factoryDockerProxy, evaluatedAgent, vault, deployerApi]
 supersedes: "0014"
-superseded-by: null
+superseded-by: "0027"
 ---
 # 0024. An agent evaluator evaluates an agent behind its own contract
 
