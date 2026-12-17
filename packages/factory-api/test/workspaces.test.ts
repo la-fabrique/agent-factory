@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -152,6 +152,47 @@ describe('agent uid on the volume', () => {
             const uid = await storage.uidOf('support-rh');
             assert.match(uid ?? '', /^[0-9a-f-]{36}$/);
             assert.equal(await storage.uidOf('support-rh'), uid);
+        }));
+
+    it('gives a new agent a fresh uid even when a deletion left the old uid behind', () =>
+        volume(async (storage, dir) => {
+            const first = await new StartAgent(storage).execute('conges-paie');
+            assert.ok(first.status === 'started');
+            await rm(join(dir, 'conges-paie'), { recursive: true });
+            const second = await new StartAgent(storage).execute('conges-paie');
+            assert.ok(second.status === 'started');
+            assert.notEqual(second.uid, first.uid);
+        }));
+
+    it('keeps the uid of an agent whose deletion was cut short', () =>
+        volume(async (storage, dir) => {
+            const start = await new StartAgent(storage).execute('conges-paie');
+            await mkdir(join(dir, '.deleted'));
+            // A read-only volume root makes removing the workspace fail.
+            await chmod(dir, 0o555);
+            try {
+                await assert.rejects(storage.delete('conges-paie'));
+            } finally {
+                await chmod(dir, 0o755);
+            }
+            assert.ok(start.status === 'started');
+            assert.equal(await storage.uidOf('conges-paie'), start.uid);
+        }));
+
+    it('agrees on one uid when two first reads arrive together', () =>
+        volume(async (storage, dir) => {
+            await mkdir(join(dir, 'support-rh'));
+            const uids = await Promise.all(Array.from({ length: 20 }, () => storage.uidOf('support-rh')));
+            assert.equal(new Set(uids).size, 1);
+            assert.match(uids[0] ?? '', /^[0-9a-f-]{36}$/);
+        }));
+
+    it('replaces an empty uid file left by a crash', () =>
+        volume(async (storage, dir) => {
+            await mkdir(join(dir, 'support-rh'));
+            await mkdir(join(dir, '.uids'));
+            await writeFile(join(dir, '.uids', 'support-rh'), '');
+            assert.match((await storage.uidOf('support-rh')) ?? '', /^[0-9a-f-]{36}$/);
         }));
 
     it('gives no uid to an agent without a workspace', () => volume(async storage => assert.equal(await storage.uidOf('support-rh'), undefined)));

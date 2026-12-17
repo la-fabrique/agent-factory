@@ -32,7 +32,8 @@ export class ListAgents {
         const agents = await Promise.all(
             names.map(async name => {
                 const [uid, evaluation, deactivation] = await Promise.all([
-                    keptNames.has(name) ? this.deps.workspaces.uidOf(name) : undefined,
+                    // Reading a uid may write a missing one: a full or read-only volume must not hide every agent.
+                    keptNames.has(name) ? this.deps.workspaces.uidOf(name).catch(() => undefined) : undefined,
                     this.deps.evaluations.markOf(name),
                     this.deps.deactivations.reasonOf(name)
                 ]);

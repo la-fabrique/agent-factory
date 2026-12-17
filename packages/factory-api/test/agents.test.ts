@@ -16,13 +16,14 @@ function factory(
         tools?: RequestedTool[];
         failing?: Record<string, string[]>;
         deactivated?: Record<string, string>;
+        uidOf?: Workspaces['uidOf'];
     } = {}
 ) {
     const workspaces = new Map(Object.entries(options.workspaces ?? {}));
     const marks = new Map<string, string>();
     const store: Workspaces = {
         names: async () => [...workspaces.keys(), ...(options.started ?? [])],
-        uidOf: async name => `uid-of-${name}`,
+        uidOf: options.uidOf ?? (async name => `uid-of-${name}`),
         draftOf: async name => workspaces.get(name),
         readyDigestOf: async name => marks.get(name),
         markReady: async (name, digest) => {
@@ -115,6 +116,16 @@ describe('états des agents', () => {
         assert.deepEqual(await list.execute(), [
             { name: 'support-rh', uid: 'uid-of-support-rh', state: 'in-progress', hasWorkspace: true, waitsFor: [], blockedBy: [] }
         ]);
+    });
+
+    it('still lists an agent whose missing uid cannot be written, without a uid', async () => {
+        const { list } = factory({
+            started: ['support-rh'],
+            uidOf: async () => {
+                throw new Error('ENOSPC');
+            }
+        });
+        assert.deepEqual(await list.execute(), [{ name: 'support-rh', state: 'in-progress', hasWorkspace: true, waitsFor: [], blockedBy: [] }]);
     });
 });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import type { WorkspaceStorage } from '../application/ports.ts';
 import { EVALUATIONS_DIR, examplesDir, workspaceDir } from '../domain/agent-name.ts';
@@ -33,7 +33,8 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         try {
             await mkdir(this.workspace(name));
             await rm(this.deletedMark(name), { force: true });
-            await this.uidOf(name);
+            // Always a fresh uid: a uid file left by a deletion that raced a read must not pass to the new agent.
+            await this.writeUid(name, (tmp, file) => rename(tmp, file));
             return true;
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
@@ -41,15 +42,32 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         }
     }
 
-    // An agent kept from before uids existed, or saved without a start, gets its uid on first read. Exclusive creation:
-    // two first reads at once agree on one uid.
+    // An agent kept from before uids existed, or saved without a start, gets its uid on first read. The uid is written
+    // whole in a temporary file then linked into place: link fails if the file exists, so two first reads at once
+    // agree on one uid, and no reader ever sees a half-written one.
     async uidOf(name: string): Promise<string | undefined> {
         if (!(await stat(this.workspace(name)).catch(() => undefined))?.isDirectory()) return undefined;
-        await mkdir(join(this.dir, UIDS_DIR), { recursive: true });
-        await writeFile(this.uidFile(name), randomUUID(), { encoding: 'utf8', flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {
-            if (error.code !== 'EEXIST') throw error;
-        });
+        const known = await readIfAny(this.uidFile(name));
+        if (known) return known;
+        await this.writeUid(name, (tmp, file) =>
+            link(tmp, file).catch(async (error: NodeJS.ErrnoException) => {
+                if (error.code !== 'EEXIST') throw error;
+                // An empty file left by a crash is no uid: replace it.
+                if (!(await readIfAny(file))) await rename(tmp, file);
+            })
+        );
         return readIfAny(this.uidFile(name));
+    }
+
+    private async writeUid(name: string, place: (tmp: string, file: string) => Promise<void>): Promise<void> {
+        await mkdir(join(this.dir, UIDS_DIR), { recursive: true });
+        const tmp = join(this.dir, UIDS_DIR, `.${name}.${randomUUID()}`);
+        await writeFile(tmp, randomUUID(), 'utf8');
+        try {
+            await place(tmp, this.uidFile(name));
+        } finally {
+            await rm(tmp, { force: true });
+        }
     }
 
     async files(name: string): Promise<string[] | undefined> {
@@ -83,13 +101,15 @@ export class VolumeWorkspaces implements WorkspaceStorage {
     }
 
     // The mark comes first: an assistant writing meanwhile is told the agent was deleted, not that it was never started.
+    // The uid goes last: a deletion cut short leaves the agent with its uid, so the bricks outside the factory can still
+    // clean up what they keep under it.
     async delete(name: string): Promise<void> {
         await mkdir(join(this.dir, DELETED_DIR), { recursive: true });
         await writeFile(this.deletedMark(name), '', 'utf8');
         await this.eraseReady(name);
-        await rm(this.uidFile(name), { force: true });
         await rm(join(this.dir, EVALUATIONS_DIR, name), { recursive: true, force: true });
         await rm(this.workspace(name), { recursive: true, force: true });
+        await rm(this.uidFile(name), { force: true });
     }
 
     async examples(name: string): Promise<Map<string, string>> {
