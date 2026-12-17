@@ -11,6 +11,9 @@ export const isAgentState = (state: unknown): state is AgentState => AGENT_STATE
 /** The tools the agent waits for keep it from being ready; a refused one blocks it, since it will never come. */
 export type Agent = {
     name: string;
+    /** What a brick outside the factory keeps the agent's data under: a later agent of the same name has another.
+     * Absent for an agent the factory never prepared. */
+    uid?: string;
     state: AgentState;
     /** False for an agent published on the platform that the factory never prepared: it has nothing to show of it. */
     hasWorkspace: boolean;

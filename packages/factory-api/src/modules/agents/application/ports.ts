@@ -4,6 +4,8 @@ import type { RequestedTool } from '../../tool-requests/index.ts';
 export interface Workspaces {
     /** Every agent with a workspace, with or without a definition. */
     names(): Promise<string[]>;
+    /** The agent's uid; undefined without a workspace. */
+    uidOf(name: string): Promise<string | undefined>;
     /** The last accepted definition of that agent, undefined without one. */
     draftOf(name: string): Promise<string | undefined>;
     readyDigestOf(name: string): Promise<string | undefined>;

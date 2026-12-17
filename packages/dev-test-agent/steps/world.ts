@@ -39,6 +39,8 @@ export class ScenarioWorld extends World {
     readyRefusal: string | undefined;
     /** Why the factory did not delete the agent. */
     deletionRefusal: string | undefined;
+    /** The uid of each agent Paul deleted, by name. */
+    deletedUids: Map<string, string> = new Map();
     /** The evaluation of an agent Paul opened in the factory. */
     evaluation: Evaluation | undefined;
     /** The factory's home page: what Paul has to do, the validated tools, and the requested ones. */

@@ -194,11 +194,20 @@ first, so a registry that does not respond refuses the deletion (503) and leaves
    the agent was never published. A deployer that does not respond refuses the deletion (503) and leaves the agent
    as it was (test service `factory-api-without-deployer`);
 2. the agent is removed from the agents waiting for each requested tool; the request itself stays;
-3. the workspace and its ready mark are removed, and `.deleted/<name>` remembers the deletion.
+3. the workspace, its uid and its ready mark are removed, and `.deleted/<name>` remembers the deletion.
 
 An agent the factory did not publish (`builder-assistant`) is refused (409). Deleting again finishes a deletion cut
 short. While `.deleted/<name>` exists, `write_workspace_file` and `submit_agent_definition` tell the assistant the
 agent was deleted rather than restarting it; `start_agent` under that name clears the mark.
+
+### Agent uid
+
+The factory names an agent by its name, but a name comes back once its agent is deleted. Each agent with a
+workspace therefore has a `uid` (random UUID) in `.uids/<name>`, given by `start_agent`, or on first read for an
+agent saved without a start or kept from before uids existed. Deleting the agent removes it; a new agent under the
+same name gets another one. `start_agent` and `GET /api/agents` return it: a brick that keeps data about an agent
+outside the factory (the evaluator first) keeps it under the `uid`, not the name. An agent published on the
+platform that the factory never prepared has none.
 
 ## Agent workspace
 

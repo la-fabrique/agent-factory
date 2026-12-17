@@ -31,6 +31,7 @@ matter, and a published agent he deleted is no longer offered in the chat.
 - A deletion that fails leaves the agent as it was
 - A requested tool stays when the agent that needed it is deleted
 - The name of a deleted agent can be given again
+- A new agent under a deleted agent's name is another agent
 - The assistant cannot write in a deleted agent
 
 ## Decisions
@@ -39,6 +40,10 @@ matter, and a published agent he deleted is no longer offered in the chat.
   agent, its place in the chat.
 - Deleting removes the workspace, the agent's state and, for a published agent, its deployment, its declaration in the
   agent registry and its token.
+- At creation, the factory gives each agent an identifier that is never given again, and shows it wherever it
+  describes the agent. A brick that keeps data about an agent outside the factory (the evaluator first) keeps it
+  under this identifier, not the name: a new agent under a deleted agent's name never gets the deleted one's data.
+  The factory itself still names an agent by its name. An agent created before the identifier existed gets one too.
 - The assistant tells Paul when the agent he is building was deleted, rather than starting it again behind his back:
   starting it again is a new start, under a name Paul agrees to.
 

@@ -14,6 +14,7 @@ export const STATE_LABELS: Record<string, FactoryAgent['state']> = { 'In progres
 
 export type FactoryAgent = {
     name: string;
+    uid?: string;
     state: 'in-progress' | 'draft' | 'ready' | 'published';
     hasWorkspace: boolean;
     chatLink?: string;

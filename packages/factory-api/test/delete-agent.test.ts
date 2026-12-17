@@ -106,7 +106,7 @@ describe('the assistant after a deletion', () => {
     it('starts a new agent under the deleted name, and writes in it', async () => {
         const { deleteAgent, storage } = factory({ started: ['conges-paie'] });
         await deleteAgent.execute('conges-paie');
-        assert.deepEqual(await new StartAgent(storage).execute('conges-paie'), { status: 'started', name: 'conges-paie' });
+        assert.deepEqual(await new StartAgent(storage).execute('conges-paie'), { status: 'started', name: 'conges-paie', uid: 'uid-1' });
         const result = await new WriteWorkspaceFile(storage).execute({ agent: 'conges-paie', path: 'need.md', content: 'Congés' });
         assert.equal(result.status, 'written');
     });

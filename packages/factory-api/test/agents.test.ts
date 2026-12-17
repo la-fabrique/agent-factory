@@ -16,12 +16,14 @@ function factory(
         tools?: RequestedTool[];
         failing?: Record<string, string[]>;
         deactivated?: Record<string, string>;
+        uidOf?: Workspaces['uidOf'];
     } = {}
 ) {
     const workspaces = new Map(Object.entries(options.workspaces ?? {}));
     const marks = new Map<string, string>();
     const store: Workspaces = {
         names: async () => [...workspaces.keys(), ...(options.started ?? [])],
+        uidOf: options.uidOf ?? (async name => `uid-of-${name}`),
         draftOf: async name => workspaces.get(name),
         readyDigestOf: async name => marks.get(name),
         markReady: async (name, digest) => {
@@ -88,21 +90,41 @@ describe('états des agents', () => {
         await declare.execute('notes-de-frais');
         assert.deepEqual(await list.execute(), [
             { name: 'builder-assistant', state: 'published', hasWorkspace: false, waitsFor: [], blockedBy: [] },
-            { name: 'conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
-            { name: 'notes-de-frais', state: 'ready', hasWorkspace: true, waitsFor: [], blockedBy: [] },
-            { name: 'support-rh', state: 'published', hasWorkspace: true, waitsFor: [], blockedBy: [] }
+            { name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
+            { name: 'notes-de-frais', uid: 'uid-of-notes-de-frais', state: 'ready', hasWorkspace: true, waitsFor: [], blockedBy: [] },
+            { name: 'support-rh', uid: 'uid-of-support-rh', state: 'published', hasWorkspace: true, waitsFor: [], blockedBy: [] }
         ]);
     });
 
     it('shows a draft the factory withdrew from the chat with the reason', async () => {
         const { list } = factory({ workspaces: { conges: 'a' }, deactivated: { conges: 'the IT withdrew the tool « Leave balances »' } });
         assert.deepEqual(await list.execute(), [
-            { name: 'conges', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [], deactivation: 'the IT withdrew the tool « Leave balances »' }
+            {
+                name: 'conges',
+                uid: 'uid-of-conges',
+                state: 'draft',
+                hasWorkspace: true,
+                waitsFor: [],
+                blockedBy: [],
+                deactivation: 'the IT withdrew the tool « Leave balances »'
+            }
         ]);
     });
 
     it('shows an agent started without a definition as in progress', async () => {
         const { list } = factory({ started: ['support-rh'] });
+        assert.deepEqual(await list.execute(), [
+            { name: 'support-rh', uid: 'uid-of-support-rh', state: 'in-progress', hasWorkspace: true, waitsFor: [], blockedBy: [] }
+        ]);
+    });
+
+    it('still lists an agent whose missing uid cannot be written, without a uid', async () => {
+        const { list } = factory({
+            started: ['support-rh'],
+            uidOf: async () => {
+                throw new Error('ENOSPC');
+            }
+        });
         assert.deepEqual(await list.execute(), [{ name: 'support-rh', state: 'in-progress', hasWorkspace: true, waitsFor: [], blockedBy: [] }]);
     });
 });
@@ -136,8 +158,15 @@ describe('agents waiting for a requested tool', () => {
             tools: [tool('donnees-paie', 'requested', ['support-rh']), tool('planning-sap', 'refused', ['support-rh'])]
         });
         assert.deepEqual(await list.execute(), [
-            { name: 'conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
-            { name: 'support-rh', state: 'draft', hasWorkspace: true, waitsFor: ['donnees-paie', 'planning-sap'], blockedBy: ['planning-sap'] }
+            { name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
+            {
+                name: 'support-rh',
+                uid: 'uid-of-support-rh',
+                state: 'draft',
+                hasWorkspace: true,
+                waitsFor: ['donnees-paie', 'planning-sap'],
+                blockedBy: ['planning-sap']
+            }
         ]);
     });
 
@@ -170,8 +199,16 @@ describe('agents evaluated on their examples', () => {
     it('shows how many examples pass next to the state of an evaluated agent only', async () => {
         const { list } = factory({ workspaces: { 'support-rh': 'v1', 'conges-paie': 'v1' }, failing: { 'support-rh': ['How many RTT days do I get?'] } });
         assert.deepEqual(await list.execute(), [
-            { name: 'conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
-            { name: 'support-rh', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [], evaluation: { passed: 1, total: 2, outOfDate: false } }
+            { name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
+            {
+                name: 'support-rh',
+                uid: 'uid-of-support-rh',
+                state: 'draft',
+                hasWorkspace: true,
+                waitsFor: [],
+                blockedBy: [],
+                evaluation: { passed: 1, total: 2, outOfDate: false }
+            }
         ]);
     });
 });
@@ -180,7 +217,7 @@ describe('page des agents', () => {
     it('donne à un agent publié le lien qui l’ouvre dans le chat', async () => {
         assert.deepEqual((await readAgentsPage('http://localhost:5175')).body, {
             agents: [
-                { name: 'conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
+                { name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
                 {
                     name: 'support-rh',
                     state: 'published',
@@ -196,7 +233,7 @@ describe('page des agents', () => {
     it('ne donne aucun lien quand aucun chat n’est configuré', async () => {
         assert.deepEqual((await readAgentsPage(undefined)).body, {
             agents: [
-                { name: 'conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
+                { name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
                 { name: 'support-rh', state: 'published', hasWorkspace: false, waitsFor: [], blockedBy: [] }
             ]
         });
@@ -204,7 +241,7 @@ describe('page des agents', () => {
 
     it('ne liste que les agents de l’état demandé', async () => {
         assert.deepEqual((await readAgentsPage(undefined, '/api/agents?state=draft')).body, {
-            agents: [{ name: 'conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] }]
+            agents: [{ name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] }]
         });
     });
 
