@@ -15,7 +15,7 @@ info:
     - An evaluation reaches the real company tools.
     - The evaluator chooses and pays the judge; the factory never calls the LLM to judge.
 servers:
-  - url: http://agent-evaluator:8080
+  - url: http://evaluator-runner:8080
     description: default address on the platform network
 security:
   - factory: []

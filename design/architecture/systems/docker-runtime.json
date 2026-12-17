@@ -16,7 +16,7 @@
           {
             "id": "factoryDockerProxy",
             "name": "Evaluator Docker proxy",
-            "description": "Opens the Docker API's build, image and container endpoints to the agent evaluator",
+            "description": "Opens the Docker API's build, image and container endpoints to the evaluator runner",
             "technology": "docker-socket-proxy"
           },
           {

@@ -1,7 +1,7 @@
 import type { EvaluationRequest, Evaluator, EvaluatorRun } from '../application/ports.ts';
 import type { ExampleResult } from '../domain/evaluation.ts';
 
-/** How the factory reaches the agent evaluator: its address, and a token it accepts, fresh on every call. */
+/** How the factory reaches the evaluator runner: its address, and a token it accepts, fresh on every call. */
 export type AgentEvaluatorAccess = { url: URL; token: () => Promise<string> };
 
 export type EvaluatorEvaluationsConfig = {

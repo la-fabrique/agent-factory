@@ -82,9 +82,9 @@ const usableCompanyTools = new UsableCompanyTools({ catalog, access: companyTool
 const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
 const evaluateAgent = new EvaluateAgent({
     store: workspaces,
-    // The agent evaluator runs the agent with the access of its company tools: the factory sends their names only.
+    // The evaluator runner runs the agent with the access of its company tools: the factory sends their names only.
     evaluator: new EvaluatorEvaluations({
-        evaluator: { url: new URL(required('AGENT_EVALUATOR_URL')), token: publisherToken(env.AGENT_EVALUATOR_SCOPE || 'agent-evaluator') },
+        evaluator: { url: new URL(required('EVALUATOR_RUNNER_URL')), token: publisherToken(env.EVALUATOR_RUNNER_SCOPE || 'evaluator-runner') },
         image: required('PUBLISHED_AGENT_IMAGE'),
         // Above the evaluator's own timeout: a run it stops still gives its partial results or its reason.
         timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000) + 60_000

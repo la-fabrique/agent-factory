@@ -34,10 +34,10 @@ services:
       - CHAT_URL
       # Base address of the factory UI: the assistant gives Paul <FACTORY_UI_URL>/agents/<name>?file=<path> to read a file.
       - FACTORY_UI_URL
-      # Evaluation: the agent evaluator runs the agent on Paul's examples; the factory calls it with its own Keycloak
-      # client, for the agent-evaluator scope (AGENT_EVALUATOR_SCOPE), and waits for it a little over EVALUATION_TIMEOUT_MS.
-      - AGENT_EVALUATOR_URL
-      - AGENT_EVALUATOR_SCOPE
+      # Evaluation: the evaluator runner runs the agent on Paul's examples; the factory calls it with its own Keycloak
+      # client, for the evaluator-runner scope (EVALUATOR_RUNNER_SCOPE), and waits for it a little over EVALUATION_TIMEOUT_MS.
+      - EVALUATOR_RUNNER_URL
+      - EVALUATOR_RUNNER_SCOPE
       - EVALUATION_TIMEOUT_MS
     volumes:
       - definitions:/definitions
@@ -49,14 +49,14 @@ services:
   # Evaluates an agent that is not published on Paul's examples, with Docker Agent's eval: each example runs in a
   # container built from the base image and the produced-agent image, as hardened as a published agent, on the published
   # agents' network, with the access of the agent's company tools read in the vault and the one evaluation key; the judge
-  # model grades the answers. Only a client token with the agent-publisher role, for the agent-evaluator audience
-  # (EVALUATOR_AUDIENCE), may call it.
-  agent-evaluator:
-    build: packages/agent-evaluator
-    image: ai-build-agent-evaluator:dev
+  # model grades the answers. Only a client token with the agent-publisher role, for the evaluator-runner audience
+  # (EVALUATOR_RUNNER_AUDIENCE), may call it.
+  evaluator-runner:
+    build: packages/evaluator-runner
+    image: ai-build-evaluator-runner:dev
     environment:
       - KEYCLOAK_ISSUER
-      - EVALUATOR_AUDIENCE
+      - EVALUATOR_RUNNER_AUDIENCE
       # The vault where the IT enters the access of each company tool, at <OPENBAO_COMPANY_TOOLS_MOUNT>/<tool>.
       - OPENBAO_URL
       - OPENBAO_TOKEN
@@ -87,7 +87,7 @@ services:
       interval: 2s
       retries: 15
 
-  # Docker Engine API for the evaluations: containers, images and builds. Only agent-evaluator reaches it, on its own
+  # Docker Engine API for the evaluations: containers, images and builds. Only evaluator-runner reaches it, on its own
   # network: the evaluated agents run on the agents network, from where they must not start any container on the host.
   evaluator-docker-proxy:
     image: tecnativa/docker-socket-proxy:v0.4.1
@@ -215,10 +215,10 @@ networks:
   control:
     external: true
     name: ${COMPOSE_PROJECT_NAME}-runtime_control
-  # agent-evaluator and its Docker proxy only.
+  # evaluator-runner and its Docker proxy only.
   evaluator-docker:
     internal: true
 
 volumes:
-  # Only factory-api writes here, so every definition in it has passed the checks; agent-evaluator reads it.
+  # Only factory-api writes here, so every definition in it has passed the checks; evaluator-runner reads it.
   definitions:

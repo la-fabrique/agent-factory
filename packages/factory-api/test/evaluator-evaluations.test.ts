@@ -6,7 +6,7 @@ import { EvaluatorEvaluations } from '../src/modules/evaluations/adapters/evalua
 
 type Received = { method?: string; url?: string; authorization?: string; body: unknown };
 
-describe('the agent evaluator, as the factory asks it', () => {
+describe('the evaluator runner, as the factory asks it', () => {
     let evaluator: Server;
     let url: URL;
     const received: Received[] = [];

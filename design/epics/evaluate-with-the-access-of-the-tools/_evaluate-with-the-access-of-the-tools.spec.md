@@ -4,7 +4,7 @@ status: done
 milestone: D3
 priority: 16
 adr: [19, 24]
-packages: [agent-evaluator, factory-api]
+packages: [evaluator-runner, factory-api]
 ---
 
 # Evaluate with the access of the tools
@@ -13,7 +13,7 @@ packages: [agent-evaluator, factory-api]
 
 Paul evaluates the leave agent, which uses the tool "Leave balances", before publishing it. Its answers on his
 examples must be the ones employees will get, so the agent under evaluation reaches the payroll software with the key
-the IT entered. The agent evaluator runs the evaluation, with Docker Agent's own evaluation and the agent's access,
+the IT entered. The evaluator runner runs the evaluation, with Docker Agent's own evaluation and the agent's access,
 since the factory never handles a key.
 
 ## Out of scope

@@ -37,7 +37,7 @@ export async function readJson(request: IncomingMessage): Promise<unknown> {
     }
 }
 
-export const pathOf = (request: IncomingMessage): string => new URL(request.url ?? '/', 'http://agent-evaluator').pathname;
+export const pathOf = (request: IncomingMessage): string => new URL(request.url ?? '/', 'http://evaluator-runner').pathname;
 
 async function dispatch(request: IncomingMessage, response: ServerResponse, handlers: RequestHandler[], checkAccessToken: AccessTokenCheck): Promise<void> {
     if (pathOf(request) === '/health') {

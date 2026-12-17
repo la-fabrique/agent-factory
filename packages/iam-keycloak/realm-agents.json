@@ -347,7 +347,7 @@
     {
       "clientId": "factory-api",
       "name": "factory-api",
-      "description": "Agent factory API: service account with the agent-publisher role. Has the agent deployer run and remove the published agents, the agent evaluator evaluate the others, reads them and keeps the tool requests in the agent registry.",
+      "description": "Agent factory API: service account with the agent-publisher role. Has the agent deployer run and remove the published agents, the evaluator runner evaluate the others, reads them and keeps the tool requests in the agent registry.",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
@@ -363,7 +363,7 @@
       "optionalClientScopes": [
         "agent-registry",
         "agent-deployer",
-        "agent-evaluator"
+        "evaluator-runner"
       ]
     },
     {
@@ -1005,8 +1005,8 @@
       ]
     },
     {
-      "name": "agent-evaluator",
-      "description": "Audience of the agent evaluator",
+      "name": "evaluator-runner",
+      "description": "Audience of the evaluator runner",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "true",
@@ -1014,11 +1014,11 @@
       },
       "protocolMappers": [
         {
-          "name": "audience agent-evaluator",
+          "name": "audience evaluator-runner",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
           "config": {
-            "included.custom.audience": "agent-evaluator",
+            "included.custom.audience": "evaluator-runner",
             "access.token.claim": "true",
             "id.token.claim": "false"
           }

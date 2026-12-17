@@ -41,5 +41,5 @@ const evaluations = new EvaluateAgents({
     secrets: [llmKey]
 });
 
-const checkAccessToken = keycloakClientTokens({ issuer: required('KEYCLOAK_ISSUER'), audience: env.EVALUATOR_AUDIENCE || 'agent-evaluator' });
+const checkAccessToken = keycloakClientTokens({ issuer: required('KEYCLOAK_ISSUER'), audience: env.EVALUATOR_RUNNER_AUDIENCE || 'evaluator-runner' });
 createHttpServer([createEvaluationHandler(evaluations)], checkAccessToken).listen(Number(env.PORT ?? 8080));

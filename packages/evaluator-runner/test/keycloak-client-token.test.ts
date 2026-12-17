@@ -32,11 +32,11 @@ describe("the factory's Keycloak token on the evaluator", () => {
     });
     after(() => keycloak.close());
 
-    const check = () => keycloakClientTokens({ issuer, audience: 'agent-evaluator' });
+    const check = () => keycloakClientTokens({ issuer, audience: 'evaluator-runner' });
     const inAnHour = () => Math.floor(Date.now() / 1000) + 3600;
     const valid = () => ({
         iss: issuer,
-        aud: ['agent-evaluator', 'agent-registry'],
+        aud: ['evaluator-runner', 'agent-registry'],
         exp: inAnHour(),
         sub: 'service-account-factory-api',
         azp: 'factory-api',
@@ -95,7 +95,7 @@ describe("the factory's Keycloak token on the evaluator", () => {
     });
 
     it('fails rather than letting a token through when Keycloak does not answer', async () => {
-        const unreachable = keycloakClientTokens({ issuer: 'http://127.0.0.1:1/realms/agents', audience: 'agent-evaluator' });
+        const unreachable = keycloakClientTokens({ issuer: 'http://127.0.0.1:1/realms/agents', audience: 'evaluator-runner' });
         await assert.rejects(unreachable(`Bearer ${tokenOf(valid())}`));
     });
 });

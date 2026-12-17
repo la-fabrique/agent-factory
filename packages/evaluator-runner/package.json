@@ -1,5 +1,5 @@
 {
-    "name": "agent-evaluator",
+    "name": "evaluator-runner",
     "private": true,
     "type": "module",
     "scripts": {

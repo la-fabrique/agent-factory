@@ -24,13 +24,13 @@ services:
       PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       FACTORY_UI_URL: ${FACTORY_UI_URL:-http://localhost:8081}
-      AGENT_EVALUATOR_URL: http://agent-evaluator:8080
+      EVALUATOR_RUNNER_URL: http://evaluator-runner:8080
     depends_on:
       agent-registry:
         condition: service_healthy
       agent-deployer:
         condition: service_healthy
-      agent-evaluator:
+      evaluator-runner:
         condition: service_healthy
       keycloak:
         condition: service_healthy
@@ -199,12 +199,12 @@ services:
       dev-registry-llm-key:
         condition: service_healthy
 
-  agent-evaluator:
+  evaluator-runner:
     environment:
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
       OPENBAO_URL: http://openbao:8200
-      # Created by packages/vault-openbao/openbao.hcl, with the agent-evaluator policy.
-      OPENBAO_TOKEN: dev-agent-evaluator-vault-token
+      # Created by packages/vault-openbao/openbao.hcl, with the evaluator-runner policy.
+      OPENBAO_TOKEN: dev-evaluator-runner-vault-token
       LLM_BASE_URL: http://dev-llm-proxy:8080
       EVALUATION_BASE_IMAGE: alpine:3.22
       EVALUATION_JUDGE_MODEL: anthropic/claude-haiku-5-5
