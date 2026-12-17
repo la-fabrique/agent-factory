@@ -31,9 +31,14 @@ export class ListAgents {
         const names = [...new Set([...keptNames, ...publishedNames])].sort();
         const agents = await Promise.all(
             names.map(async name => {
-                const [evaluation, deactivation] = await Promise.all([this.deps.evaluations.markOf(name), this.deps.deactivations.reasonOf(name)]);
+                const [uid, evaluation, deactivation] = await Promise.all([
+                    keptNames.has(name) ? this.deps.workspaces.uidOf(name) : undefined,
+                    this.deps.evaluations.markOf(name),
+                    this.deps.deactivations.reasonOf(name)
+                ]);
                 return {
                     name,
+                    ...(uid === undefined ? {} : { uid }),
                     state: stateOf(await this.deps.readiness.of(name), publishedNames.has(name)),
                     hasWorkspace: keptNames.has(name),
                     ...awaitedBy(name, tools),

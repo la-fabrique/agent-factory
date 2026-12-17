@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import type { WorkspaceStorage } from '../application/ports.ts';
@@ -8,6 +9,8 @@ import { EVALUATIONS_DIR, examplesDir, workspaceDir } from '../domain/agent-name
 const READY_DIR = '.ready';
 // Kept outside the workspaces too, so that a name deleted then given again starts from an empty workspace.
 const DELETED_DIR = '.deleted';
+// Outside the workspaces as well: an agent cannot change the uid that the bricks outside the factory know it by.
+const UIDS_DIR = '.uids';
 // Docker Agent's eval reads every JSON file of the cases folder as one case.
 const CASE_EXTENSION = '.json';
 const LAST_EVALUATION = 'last.summary';
@@ -30,11 +33,23 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         try {
             await mkdir(this.workspace(name));
             await rm(this.deletedMark(name), { force: true });
+            await this.uidOf(name);
             return true;
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
             throw error;
         }
+    }
+
+    // An agent kept from before uids existed, or saved without a start, gets its uid on first read. Exclusive creation:
+    // two first reads at once agree on one uid.
+    async uidOf(name: string): Promise<string | undefined> {
+        if (!(await stat(this.workspace(name)).catch(() => undefined))?.isDirectory()) return undefined;
+        await mkdir(join(this.dir, UIDS_DIR), { recursive: true });
+        await writeFile(this.uidFile(name), randomUUID(), { encoding: 'utf8', flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'EEXIST') throw error;
+        });
+        return readIfAny(this.uidFile(name));
     }
 
     async files(name: string): Promise<string[] | undefined> {
@@ -72,6 +87,7 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         await mkdir(join(this.dir, DELETED_DIR), { recursive: true });
         await writeFile(this.deletedMark(name), '', 'utf8');
         await this.eraseReady(name);
+        await rm(this.uidFile(name), { force: true });
         await rm(join(this.dir, EVALUATIONS_DIR, name), { recursive: true, force: true });
         await rm(this.workspace(name), { recursive: true, force: true });
     }
@@ -111,6 +127,10 @@ export class VolumeWorkspaces implements WorkspaceStorage {
 
     async isDeleted(name: string): Promise<boolean> {
         return (await stat(this.deletedMark(name)).catch(() => undefined)) !== undefined;
+    }
+
+    private uidFile(name: string): string {
+        return join(this.dir, UIDS_DIR, name);
     }
 
     private deletedMark(name: string): string {

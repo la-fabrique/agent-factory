@@ -14,6 +14,10 @@ export class AgentWorkspaces {
         return (await this.storage.names()).filter(isValidAgentName);
     }
 
+    uidOf(name: string): Promise<string | undefined> {
+        return isValidAgentName(name) ? this.storage.uidOf(name) : Promise.resolve(undefined);
+    }
+
     /** The last checked definition of the agent, undefined without one. */
     draftOf(name: string): Promise<string | undefined> {
         return isValidAgentName(name) ? this.storage.read(name, definitionPath(name)) : Promise.resolve(undefined);

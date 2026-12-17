@@ -7,6 +7,8 @@ export function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, 
     const deleted = new Set<string>();
     const examples = new Map<string, Map<string, string>>();
     const evaluations = new Map<string, string>();
+    const uids = new Map<string, string>();
+    let lastUid = 0;
     const workspace = (name: string) => workspaces.get(name) ?? workspaces.set(name, new Map()).get(name) ?? new Map();
     return {
         workspaces,
@@ -15,7 +17,13 @@ export function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, 
             if (workspaces.has(name)) return false;
             workspace(name);
             deleted.delete(name);
+            uids.set(name, `uid-${++lastUid}`);
             return true;
+        },
+        uidOf: async name => {
+            if (!workspaces.has(name)) return undefined;
+            if (!uids.has(name)) uids.set(name, `uid-${++lastUid}`);
+            return uids.get(name);
         },
         files: async name => (workspaces.has(name) ? [...workspace(name).keys()] : undefined),
         read: async (name, path) => workspaces.get(name)?.get(path),
@@ -32,6 +40,7 @@ export function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, 
         delete: async name => {
             deleted.add(name);
             marks.delete(name);
+            uids.delete(name);
             workspaces.delete(name);
             examples.delete(name);
             evaluations.delete(name);

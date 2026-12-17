@@ -63,6 +63,14 @@ Feature: Delete an agent
       When the assistant starts the agent "conges-paie"
       Then the factory shows the agent "conges-paie" in the state "In progress"
 
+  Rule: A new agent under a deleted agent's name is another agent
+
+    Scenario: The assistant starts a new agent under the name of the agent Paul deleted
+      Given the assistant has started the agent "conges-paie"
+      And Paul has deleted the agent "conges-paie" in the factory
+      When the assistant starts the agent "conges-paie"
+      Then the factory tells the agent "conges-paie" apart from the deleted one
+
   Rule: The assistant cannot write in a deleted agent
 
     Scenario: The assistant writes in the agent Paul deleted

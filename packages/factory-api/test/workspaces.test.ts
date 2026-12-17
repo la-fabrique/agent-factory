@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { VolumeWorkspaces } from '../src/modules/workspaces/adapters/volume-workspaces.ts';
 import { freeNameFor, normalizeAgentName } from '../src/modules/workspaces/domain/agent-name.ts';
 import { fileTheAssistantMayWrite, workspacePathOf } from '../src/modules/workspaces/domain/workspace-path.ts';
 import { AgentWorkspaces, ReadWorkspace, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
@@ -56,7 +60,7 @@ describe('workspace path', () => {
 describe('agent workspaces', () => {
     it('starts an agent under its readable name', async () => {
         const storage = inMemoryStorage();
-        assert.deepEqual(await new StartAgent(storage).execute('Congés RH'), { status: 'started', name: 'conges-rh' });
+        assert.deepEqual(await new StartAgent(storage).execute('Congés RH'), { status: 'started', name: 'conges-rh', uid: 'uid-1' });
         assert.ok(storage.workspaces.has('conges-rh'));
     });
 
@@ -113,4 +117,42 @@ describe('agent workspaces', () => {
         assert.equal(await workspaces.draftOf('support-rh'), 'agents: {}');
         assert.deepEqual(await new ReadWorkspace(storage).files('support-rh'), ['support-rh.yaml']);
     });
+});
+
+describe('agent uid on the volume', () => {
+    const volume = async <T>(use: (storage: VolumeWorkspaces, dir: string) => Promise<T>): Promise<T> => {
+        const dir = await mkdtemp(join(tmpdir(), 'workspaces-'));
+        try {
+            return await use(new VolumeWorkspaces(dir), dir);
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    };
+
+    it('keeps the uid given when the agent started', () =>
+        volume(async storage => {
+            const start = await new StartAgent(storage).execute('conges-paie');
+            assert.ok(start.status === 'started');
+            assert.equal(await storage.uidOf('conges-paie'), start.uid);
+        }));
+
+    it('never gives the uid of a deleted agent to a new agent of the same name', () =>
+        volume(async storage => {
+            const first = await new StartAgent(storage).execute('conges-paie');
+            await storage.delete('conges-paie');
+            assert.equal(await storage.uidOf('conges-paie'), undefined);
+            const second = await new StartAgent(storage).execute('conges-paie');
+            assert.ok(first.status === 'started' && second.status === 'started');
+            assert.notEqual(second.uid, first.uid);
+        }));
+
+    it('gives a lasting uid to an agent kept from before uids existed', () =>
+        volume(async (storage, dir) => {
+            await mkdir(join(dir, 'support-rh'));
+            const uid = await storage.uidOf('support-rh');
+            assert.match(uid ?? '', /^[0-9a-f-]{36}$/);
+            assert.equal(await storage.uidOf('support-rh'), uid);
+        }));
+
+    it('gives no uid to an agent without a workspace', () => volume(async storage => assert.equal(await storage.uidOf('support-rh'), undefined)));
 });
