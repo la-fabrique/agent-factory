@@ -1,23 +1,9 @@
-@ADR-5 @ADR-10
+@ADR-5 @ADR-10 @ADR-27
 Feature: Declare ready an evaluated agent
   Evaluating is optional, but an agent whose examples fail on its last definition cannot be declared ready: Paul
   sees why.
 
   Rule: An agent whose examples fail on its last definition cannot be declared ready
-
-    @e2e
-    Scenario: Paul declares ready the agent whose RTT example fails
-      Given the agent "support-rh" is a draft
-      And the example "How many RTT days do I get?" of the agent "support-rh" fails
-      When Paul declares the agent "support-rh" ready in the factory
-      Then the agent "support-rh" is not ready
-      And Paul sees why the agent is not ready
-
-    Scenario: Paul declares ready the agent whose examples all pass
-      Given the agent "support-rh" is a draft
-      And all the examples of the agent "support-rh" pass
-      When Paul declares the agent "support-rh" ready in the factory
-      Then the factory shows the agent "support-rh" in the state "Ready"
 
     Scenario: Paul declares ready the agent he never evaluated
       Given the agent "support-rh" is a draft

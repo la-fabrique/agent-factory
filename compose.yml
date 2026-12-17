@@ -34,11 +34,9 @@ services:
       - CHAT_URL
       # Base address of the factory UI: the assistant gives Paul <FACTORY_UI_URL>/agents/<name>?file=<path> to read a file.
       - FACTORY_UI_URL
-      # Evaluation: the evaluator runner runs the agent on Paul's examples; the factory calls it with its own Keycloak
-      # client, for the evaluator-runner scope (EVALUATOR_RUNNER_SCOPE), and waits for it a little over EVALUATION_TIMEOUT_MS.
-      - EVALUATOR_RUNNER_URL
-      - EVALUATOR_RUNNER_SCOPE
-      - EVALUATION_TIMEOUT_MS
+      # "true" when an evaluator is attached to the factory: only then may it read the agents to evaluate and give their
+      # results, and does a failing example keep an agent from being ready. Unset, nothing is evaluated.
+      - EVALUATION_REQUIRED
     volumes:
       - definitions:/definitions
     healthcheck:
@@ -46,11 +44,53 @@ services:
       interval: 2s
       retries: 15
 
+  # Optional: keeps Paul's examples by agent uid, serves the assistant's evaluation tools, has the agent evaluated by
+  # the runner and gives the factory the result. It reads the agent from the factory and gives the result with the
+  # token of the person who asked (audience EVALUATOR_API_AUDIENCE, evaluator-api by default); it calls the runner with
+  # its own Keycloak client, for the evaluator-runner scope (EVALUATOR_RUNNER_SCOPE), and waits for it a little over
+  # EVALUATION_TIMEOUT_MS. The factory never calls it.
+  evaluator-api:
+    build: packages/evaluator-api
+    image: ai-build-evaluator-api:dev
+    environment:
+      - KEYCLOAK_ISSUER
+      - EVALUATOR_API_AUDIENCE
+      - EVALUATOR_API_CLIENT_ID
+      - EVALUATOR_API_CLIENT_SECRET
+      - FACTORY_API_URL
+      - EVALUATOR_RUNNER_URL
+      - EVALUATOR_RUNNER_SCOPE
+      - EVALUATION_TIMEOUT_MS
+      # The produced-agent image: the agent is evaluated on the engine it is published on.
+      - PUBLISHED_AGENT_IMAGE
+    volumes:
+      - evaluations:/evaluations
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
+      interval: 2s
+      retries: 15
+
+  # The evaluator's screens: Paul browses the evaluations of the agents of his teams. Read-only, behind evaluator-api.
+  evaluator-ui:
+    build: packages/evaluator-ui
+    image: ai-build-evaluator-ui:dev
+    environment:
+      # Where its menu leads back to the factory; empty, no link.
+      FACTORY_UI_URL: ${FACTORY_UI_URL:-}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      evaluator-api:
+        condition: service_healthy
+
   # Evaluates an agent that is not published on Paul's examples, with Docker Agent's eval: each example runs in a
   # container built from the base image and the produced-agent image, as hardened as a published agent, on the published
   # agents' network, with the access of the agent's company tools read in the vault and the one evaluation key; the judge
   # model grades the answers. Only a client token with the agent-publisher role, for the evaluator-runner audience
-  # (EVALUATOR_RUNNER_AUDIENCE), may call it.
+  # (EVALUATOR_RUNNER_AUDIENCE), may call it: the evaluator API's.
   evaluator-runner:
     build: packages/evaluator-runner
     image: ai-build-evaluator-runner:dev
@@ -197,6 +237,9 @@ services:
   factory-ui:
     build: packages/factory-ui
     image: ai-build-factory-ui:dev
+    environment:
+      # The evaluator's screens, when the company installed one; empty, no link.
+      EVALUATOR_UI_URL: ${EVALUATOR_UI_URL:-}
     read_only: true
     tmpfs:
       - /tmp
@@ -222,3 +265,5 @@ networks:
 volumes:
   # Only factory-api writes here, so every definition in it has passed the checks; evaluator-runner reads it.
   definitions:
+  # Paul's examples and the reports of their evaluations, by agent uid: only evaluator-api reads and writes here.
+  evaluations:

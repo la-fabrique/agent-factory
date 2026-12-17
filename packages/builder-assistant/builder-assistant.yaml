@@ -11,7 +11,7 @@ agents:
     toolsets:
       - type: shell
       - type: filesystem
-      # Only MCP toolset: the assistant sees the validated servers but cannot call them, and only factory-api saves.
+      # The factory's tools: the assistant sees the validated servers but cannot call them, and only factory-api saves.
       - type: mcp
         # factory-api is on the stack's private network (Docker Agent docs, "MCP Tool" page, allow_private_ips).
         allow_private_ips: true
@@ -20,6 +20,15 @@ agents:
           transport_type: streamable
           # The person's token the chat sends on each run: factory-api refuses a call without it (Docker Agent docs,
           # "Remote MCP" page, ${headers.NAME}).
+          headers:
+            Authorization: Bearer ${headers.X-Forwarded-Access-Token}
+      # The evaluator's tools: the examples and the evaluations live there, never in the factory. The same token
+      # names both audiences, and the evaluator relays it to the factory.
+      - type: mcp
+        allow_private_ips: true
+        remote:
+          url: http://evaluator-api:8080/mcp
+          transport_type: streamable
           headers:
             Authorization: Bearer ${headers.X-Forwarded-Access-Token}
     instruction: |

@@ -1,14 +1,17 @@
 import { EmptyState, Loading } from 'core-ui/Feedback';
 import { PageBody } from 'core-ui/PageBody';
 import { PageHeading } from 'core-ui/PageHeading';
+import { Button } from 'core-ui/primitives/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'core-ui/primitives/table';
 import { ScoreMeter } from 'core-ui/ScoreMeter';
 import { ToneBadge } from 'core-ui/ToneBadge';
-import { ListChecks } from 'lucide-react';
+import { ClipboardCheck, ListChecks } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { EvaluatedExample, Evaluation } from '../../../shared/api/factory.ts';
+import { useDeploymentConfig } from '../../../shared/model/deployment.ts';
+import { useSettings } from '../../../shared/model/settings.ts';
 import { Unavailable } from '../../../shared/ui/unavailable.tsx';
-import { AgentTabs } from '../../agents/index.ts';
+import { AgentTabs, workspaceLinkOf } from '../../agents/index.ts';
 import { evaluatedAgentOf, useEvaluation } from '../model/use-evaluation.ts';
 
 // Read only: Paul adds examples and has the agent evaluated through the assistant.
@@ -16,9 +19,20 @@ export function EvaluationPage() {
     const { t } = useTranslation();
     const agent = evaluatedAgentOf(window.location);
     const loaded = useEvaluation(agent);
+    const { evaluation } = useSettings();
+    const { evaluatorUrl } = useDeploymentConfig();
+    // A factory without an evaluator has no evaluation page: an old link leads to the agent's workspace.
+    if (evaluation === false) window.location.replace(workspaceLinkOf(agent));
     return (
         <PageBody>
-            <PageHeading title={`${t('evaluation.title')} · ${agent}`} lead={t('evaluation.lead', { name: agent })} />
+            <PageHeading title={`${t('evaluation.title')} · ${agent}`} lead={t('evaluation.lead', { name: agent })}>
+                {evaluatorUrl && (
+                    <Button render={<a href={`${evaluatorUrl}/agents/${encodeURIComponent(agent)}`} />} nativeButton={false} variant="outline">
+                        <ClipboardCheck />
+                        {t('evaluation.openInEvaluator')}
+                    </Button>
+                )}
+            </PageHeading>
             <AgentTabs agent={agent} current="evaluation" />
             {loaded.status === 'loading' && <Loading>{t('session.loading')}</Loading>}
             {loaded.status === 'unavailable' && <Unavailable title={t('evaluation.unavailable')} reason={loaded.reason} onRetry={loaded.retry} />}

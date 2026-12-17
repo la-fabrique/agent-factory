@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Given } from '@cucumber/cucumber';
-import { addExample } from './clients/factory.ts';
+import { addExample } from './clients/evaluator.ts';
 import { imposeReplies } from './clients/llm.ts';
 import { forgetPayrollCalls } from './clients/payroll.ts';
 import { draftLeaveAgent, LEAVE_AGENT } from './team-tools.steps.ts';

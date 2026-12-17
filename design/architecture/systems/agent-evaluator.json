@@ -31,6 +31,48 @@
               {
                 "name": "code",
                 "value": "packages/evaluator-api"
+              },
+              {
+                "name": "code.transverse",
+                "value": "src/api/http, src/shared"
+              }
+            ],
+            "components": [
+              {
+                "id": "evaluatorMcpTools",
+                "name": "Evaluation MCP tools",
+                "description": "Exposes to the assistant the tools that record examples and have an agent evaluated",
+                "technology": "MCP, HTTP streamable",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/api/mcp"
+                  }
+                ]
+              },
+              {
+                "id": "examplesRestApi",
+                "name": "Evaluations REST API",
+                "description": "Exposes the agents, their evaluations and their examples",
+                "technology": "HTTP/JSON",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/api/rest"
+                  }
+                ]
+              },
+              {
+                "id": "agentExamples",
+                "name": "Examples and evaluations",
+                "description": "Keeps the examples and every evaluation by agent uid, has the agent evaluated, gives the factory the result",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/evaluations"
+                  }
+                ]
               }
             ]
           },
@@ -73,30 +115,30 @@
       },
       {
         "from": "evaluatorUi",
-        "to": "evaluatorApi",
+        "to": "examplesRestApi",
         "description": "Reads the examples and evaluations via",
         "technology": "HTTP/JSON"
       },
       {
         "from": "assistant",
-        "to": "evaluatorApi",
+        "to": "evaluatorMcpTools",
         "description": "Records examples and has the agent evaluated via",
         "technology": "MCP"
       },
       {
-        "from": "evaluatorApi",
+        "from": "agentExamples",
         "to": "restApi",
-        "description": "Reads the agent to evaluate and gives the result to",
+        "description": "Reads the agents from, gives results to",
         "technology": "HTTP/JSON, factory evaluation contract"
       },
       {
-        "from": "evaluatorApi",
+        "from": "agentExamples",
         "to": "evaluationsVolume",
         "description": "Stores the examples and reports in",
         "technology": "Files"
       },
       {
-        "from": "evaluatorApi",
+        "from": "agentExamples",
         "to": "evaluatorRunner",
         "description": "Has the agent evaluated on its examples by",
         "technology": "HTTP/JSON, evaluator contract"
@@ -104,7 +146,7 @@
       {
         "from": "evaluatorApi",
         "to": "keycloak",
-        "description": "Checks the creator's token, gets its own client token from",
+        "description": "Checks the person's token, gets its own client token from",
         "technology": "OIDC"
       },
       {
@@ -136,6 +178,16 @@
         "to": "keycloak",
         "description": "Checks the evaluator API's token against",
         "technology": "OIDC"
+      },
+      {
+        "from": "evaluatorMcpTools",
+        "to": "agentExamples",
+        "description": "Records the examples and has the agent evaluated with"
+      },
+      {
+        "from": "examplesRestApi",
+        "to": "agentExamples",
+        "description": "Reads the agents, evaluations and examples from"
       }
     ]
   },
@@ -151,6 +203,12 @@
       "key": "evaluatorContainers",
       "scope": "agentEvaluator",
       "title": "Agent Evaluator - containers"
+    },
+    {
+      "type": "component",
+      "key": "evaluatorApi",
+      "scope": "evaluatorApi",
+      "title": "Evaluator API - components"
     },
     {
       "type": "dynamic",

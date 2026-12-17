@@ -1,6 +1,6 @@
 ---
 name: Evaluate an agent on its examples
-status: todo
+status: done
 milestone: E1
 priority: 18
 adr: [25, 27]
@@ -33,8 +33,3 @@ reaches another agent under the same name.
 - A changed example makes the evaluation out of date
 - The evaluator gives the factory the result of each evaluation
 - The evaluator forgets the examples of an agent the factory no longer knows
-
-## Open questions
-
-- The scenarios of the epic "Evaluate an agent" (F7) where the factory keeps the examples and runs them move here
-  once this epic is done: retire them from F7 then, or rewrite them?

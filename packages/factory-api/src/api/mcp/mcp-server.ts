@@ -10,7 +10,6 @@ import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modu
 import type { AgentStart, FileWrite, StartAgent, WriteWorkspaceFile } from '../../modules/workspaces/index.ts';
 import { groupsOf } from '../../shared/keycloak-access-token.ts';
 import { pathOf, type RequestHandler } from '../http/index.ts';
-import { type EvaluationToolsUseCases, registerEvaluationTools } from './evaluation-tools.ts';
 
 export type AssistantToolsUseCases = {
     listCompanyTools: ListCompanyTools;
@@ -21,7 +20,7 @@ export type AssistantToolsUseCases = {
     writeWorkspaceFile: WriteWorkspaceFile;
     requestTool: RequestTool;
     followToolRequests: FollowToolRequests;
-} & EvaluationToolsUseCases;
+};
 
 // Where Paul reads the workspace; unset, the assistant gets no link to give him.
 export type AssistantToolsSettings = { factoryUiUrl?: string };
@@ -50,7 +49,6 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
     registerRequestTools(server, useCases, creatorTeams);
-    registerEvaluationTools(server, useCases, creatorTeams);
     server.registerTool(
         'list_validated_mcp_servers',
         {

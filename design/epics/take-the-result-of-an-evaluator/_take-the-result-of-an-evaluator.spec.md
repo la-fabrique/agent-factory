@@ -28,15 +28,21 @@ never calls the evaluator.
 - The factory gives an evaluator the agent to evaluate, or why it may not be evaluated
 - The factory shows the last result an evaluator gave next to the agent
 - A new definition makes the result out of date
+- Without an evaluator, the factory refuses a result
+- Without an evaluator, the factory shows nothing of the evaluation
 - Without an evaluator, an agent is declared ready without an evaluation
 - An agent whose last result fails cannot be declared ready, even out of date
 
-## Open questions
+## Decisions
 
-- Who may give the factory a result: any call with the token of a creator of the agent's teams, or also a role or a
-  client the factory configuration names?
-- A changed example made the factory's result out of date; the factory now sees only the definition: does the
-  evaluator give it a new result, marked out of date, when an example changes?
-- The rule "An agent whose examples fail on its last definition cannot be declared ready" of the epic "Evaluate an
-  agent" (F7) becomes the last rule above once the evaluator gives the result: retire it from F7 when this epic is
-  done?
+- The evaluator gives the factory each example's result (question, what the answer must say, passes or not, why),
+  not a count: the factory keeps showing the detail of the last evaluation until the evaluator's own screens do.
+- When an example changes after an evaluation, the evaluator gives the factory the last result again, marked out of
+  date.
+- Whoever installs the factory declares whether an evaluator is attached, without giving its address: the factory
+  never knows the evaluator. Without one, the factory refuses any result and none blocks an agent from being ready,
+  not even one kept from before. The link to the evaluator's screens is set in the factory's web app; the factory
+  keeps its own page of the last result, which leads to the evaluator's.
+- A result is taken from any call with the token of an agent creator (role `agent-editor`), the token the evaluator
+  relays: every agent creator sees and works on every agent.
+- The rule on failing examples moved from the epic "Evaluate an agent" (F7) to this epic.

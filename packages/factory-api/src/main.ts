@@ -14,8 +14,7 @@ import { ListCompanyTools } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
 import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-definition-parser.ts';
 import { ReadAgentTools, SubmitAgentDefinition } from './modules/definitions/index.ts';
-import { EvaluatorEvaluations } from './modules/evaluations/adapters/evaluator-evaluations.ts';
-import { AgentEvaluations, EvaluateAgent, RecordExample } from './modules/evaluations/index.ts';
+import { AgentEvaluations, GiveAgentToEvaluate, TakeEvaluationResult } from './modules/evaluations/index.ts';
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
@@ -76,19 +75,15 @@ const toolRegistry = new RegistryToolRequests(agentRegistryAccess);
 const followToolRequests = new FollowToolRequests(toolRegistry);
 const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
-const evaluations = new AgentEvaluations(workspaces);
+// An evaluator is optional: only when one is attached do its results show and block an agent from being ready.
+const evaluatorAttached = env.EVALUATION_REQUIRED === 'true';
+const evaluations = new AgentEvaluations(workspaces, evaluatorAttached);
 const parser = new YamlDefinitionParser();
 const usableCompanyTools = new UsableCompanyTools({ catalog, access: companyToolAccess });
 const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
-const evaluateAgent = new EvaluateAgent({
+// An evaluator runs the agent with the access of its company tools: the factory gives their names only.
+const giveAgentToEvaluate = new GiveAgentToEvaluate({
     store: workspaces,
-    // The evaluator runner runs the agent with the access of its company tools: the factory sends their names only.
-    evaluator: new EvaluatorEvaluations({
-        evaluator: { url: new URL(required('EVALUATOR_RUNNER_URL')), token: publisherToken(env.EVALUATOR_RUNNER_SCOPE || 'evaluator-runner') },
-        image: required('PUBLISHED_AGENT_IMAGE'),
-        // Above the evaluator's own timeout: a run it stops still gives its partial results or its reason.
-        timeoutMs: Number(env.EVALUATION_TIMEOUT_MS ?? 600_000) + 60_000
-    }),
     profiles: {
         needsOf: async (name, definition, creatorTeams) => {
             const parsed = parser.parse(definition);
@@ -167,16 +162,14 @@ const server = createHttpServer(
                     readyMarks,
                     isValidAgentName
                 }),
-                followToolRequests,
-                recordExample: new RecordExample(workspaces),
-                evaluateAgent
+                followToolRequests
             },
             { factoryUiUrl }
         ),
         createAgentsHandler(
             {
                 listAgents,
-                listToDo: new ListToDo(listAgents),
+                listToDo: new ListToDo(listAgents, evaluatorAttached),
                 declareAgentReady,
                 deleteAgent: new DeleteAgent({
                     platform: {
@@ -194,10 +187,13 @@ const server = createHttpServer(
             { chatUrl }
         ),
         createWorkspaceHandler(new ReadWorkspace(storage)),
-        createEvaluationHandler(evaluations),
+        createEvaluationHandler({
+            evaluations,
+            evaluator: evaluatorAttached ? { giveAgentToEvaluate, takeEvaluationResult: new TakeEvaluationResult(workspaces) } : undefined
+        }),
         createCompanyToolsHandler({ listCompanyTools, readAgentTools }),
         createToolRequestsHandler(followToolRequests),
-        createSettingsHandler({ chatUrl })
+        createSettingsHandler({ chatUrl, evaluation: evaluatorAttached })
     ],
     {
         // The factory UI signs Paul in, and the chat exchanges his token for the assistant: both name factory-api

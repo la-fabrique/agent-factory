@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { addExample, type EvaluatedExample, evaluateAgent, listAgents, readEvaluation } from './clients/factory.ts';
+import { addExample, evaluateAgent, readExamples } from './clients/evaluator.ts';
+import { type EvaluatedExample, listAgents, readEvaluation, startAgent } from './clients/factory.ts';
 import { imposeReplies } from './clients/llm.ts';
 import type { ScenarioWorld } from './world.ts';
 
@@ -18,13 +19,19 @@ async function recordExample(agent: string, question: string, expected: string):
     assert.equal(reply.content.status, 'recorded', reply.text);
 }
 
-async function answer(text: string): Promise<'skipped' | undefined> {
+// An agent with an example is an agent of Paul's: the assistant has started it, before any definition.
+export async function recordExampleOfAStartedAgent(agent: string, question: string, expected: string): Promise<void> {
+    if (!(await listAgents()).some(listed => listed.name === agent)) assert.equal((await startAgent(agent)).content.status, 'started');
+    await recordExample(agent, question, expected);
+}
+
+export async function answer(text: string): Promise<'skipped' | undefined> {
     const scenario = ANSWER_SCENARIOS[text];
     assert.ok(scenario !== undefined, `no LLM scenario answers: ${text}`);
     return imposeReplies(scenario);
 }
 
-async function evaluate(world: ScenarioWorld, agent: string): Promise<void> {
+export async function evaluate(world: ScenarioWorld, agent: string): Promise<void> {
     world.toolReply = await evaluateAgent(agent);
     assert.equal(world.toolReply.content.status, 'evaluated', world.toolReply.text);
 }
@@ -39,8 +46,8 @@ async function exampleOf(world: ScenarioWorld, agent: string, question: string):
 Given(
     'the agent {quoted} has the example {quoted} whose answer must say {quoted}',
     async function (this: ScenarioWorld, agent: string, question: string, expected: string) {
-        if (this.stepRole === 'context') await recordExample(agent, question, expected);
-        else assert.ok((await readEvaluation(agent)).examples.some(example => example.question === question && example.expected === expected));
+        if (this.stepRole === 'context') await recordExampleOfAStartedAgent(agent, question, expected);
+        else assert.ok((await readExamples(agent)).examples.some(example => example.question === question && example.expected === expected));
     }
 );
 
@@ -50,7 +57,7 @@ When(
 );
 
 Given('the agent {quoted} has no example', async (agent: string) => {
-    assert.deepEqual((await readEvaluation(agent)).examples, []);
+    assert.deepEqual((await readExamples(agent)).examples, []);
 });
 
 Given('the agent {quoted} answers {quoted}', async (_agent: string, text: string) => await answer(text));
@@ -106,8 +113,11 @@ Then('the factory shows that the example {quoted} fails', async function (this: 
     assert.equal((await exampleOf(this, 'support-rh', question)).result?.passed, false);
 });
 
+// In the evaluator once Paul opened an evaluation there, in the factory otherwise.
 Then('Paul sees why the example {quoted} fails', async function (this: ScenarioWorld, question: string) {
-    assert.match((await exampleOf(this, 'support-rh', question)).result?.reason ?? '', /\S/);
+    const opened = this.evaluatorEvaluation?.examples.find(example => example.question === question);
+    const reason = opened === undefined ? (await exampleOf(this, 'support-rh', question)).result?.reason : opened.reason;
+    assert.match(reason ?? '', /\S/);
 });
 
 Then(

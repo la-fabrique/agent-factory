@@ -1,6 +1,7 @@
 ---
 paths:
   - "packages/factory-ui/**"
+  - "packages/evaluator-ui/**"
 ---
 
 # Archétype web-app : feature slices

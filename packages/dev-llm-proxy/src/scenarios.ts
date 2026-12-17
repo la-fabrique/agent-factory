@@ -281,6 +281,9 @@ export const SCENARIOS: Record<string, Scenario> = {
     // assistant to check it on his examples.
     'answer-without-rtt': { turns: { 0: EVALUATE }, evaluatedAnswer: NO_RTT_ANSWER },
     'answer-every-example': { turns: { 0: EVALUATE }, evaluatedAnswer: EVERY_EXAMPLE_ANSWER },
+    // The same agent as Paul improves it: first it says nothing of use, last it also tells how many days carry over.
+    'answer-nothing': { turns: { 0: EVALUATE }, evaluatedAnswer: 'I cannot tell you' },
+    'answer-with-carry-over': { turns: { 0: EVALUATE }, evaluatedAnswer: `${EVERY_EXAMPLE_ANSWER}, and you carry over 5 days` },
     // The leave agent under evaluation asked for a balance calls the payroll software, with the access it was given.
     'evaluate-the-leave-balance': {
         turns: { 0: EVALUATE },

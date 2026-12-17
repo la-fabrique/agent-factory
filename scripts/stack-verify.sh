@@ -8,7 +8,7 @@
 #   scripts/stack-verify.sh --check               dependencies and npm run check only, without the stack
 #   scripts/stack-verify.sh --ci                  continuous integration: full run, @slow run and browser proofs on
 #                                                 one stack, without npm run check (its own --check job)
-# Browser proofs (@e2e) run only with --ci or npm run factory-ui:e2e: the local runs stay on the API.
+# Browser proofs (@e2e) run only with --ci or npm run <web app>:e2e: the local runs stay on the API.
 # Targeted and real-LLM runs write separate reports: spec:status only counts the full and @slow runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -107,8 +107,8 @@ mkdir -p "$reports"
 
 if [ "$mode" = ci ]; then
   # On CI the host user is not the runners' user: the report folders must be writable by both.
-  mkdir -p "$reports" packages/factory-ui/playwright-report
-  chmod a+rwx "$reports" packages/factory-ui/playwright-report
+  mkdir -p "$reports" packages/factory-ui/playwright-report packages/evaluator-ui/playwright-report
+  chmod a+rwx "$reports" packages/factory-ui/playwright-report packages/evaluator-ui/playwright-report
   # Every run is played to the end, even after a failure: each report must say where it stands.
   status=0
   echo "==> Scénarios (Cucumber) : passage complet, puis @slow"
@@ -116,6 +116,7 @@ if [ "$mode" = ci ]; then
   "${compose[@]}" run --rm --no-deps test-agent --profile slow || status=1
   echo "==> Preuves navigateur (@e2e)"
   "${compose[@]}" run --rm --build --no-deps factory-ui-e2e || status=1
+  "${compose[@]}" run --rm --build --no-deps evaluator-ui-e2e || status=1
   exit $status
 fi
 

@@ -127,7 +127,7 @@
               {
                 "id": "agentEvaluations",
                 "name": "Agent evaluations",
-                "description": "Keeps each agent's last evaluation result given by an evaluator and tells whether it is out of date",
+                "description": "Gives an evaluator the agent to evaluate, keeps the last result it gives, tells whether it is out of date",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -239,7 +239,7 @@
       {
         "from": "restApi",
         "to": "agentEvaluations",
-        "description": "Records and reads the evaluation results with"
+        "description": "Gives agents to evaluate, records and reads results with"
       },
       {
         "from": "agentStates",
@@ -392,9 +392,14 @@
         "technology": "HTTP/JSON, agentregistry API"
       },
       {
-        "from": "restApi",
+        "from": "agentEvaluations",
         "to": "agentPublication",
-        "description": "Reads an agent to evaluate, as it would be published, from"
+        "description": "Checks the company tools as a publication does with"
+      },
+      {
+        "from": "agentEvaluations",
+        "to": "definitionCheck",
+        "description": "Reads the LLM of the definition with"
       }
     ]
   },

@@ -48,6 +48,7 @@
     },
     "describeNewAgent": "Describe a new agent",
     "openChat": "Open the chat",
+    "openEvaluator": "Open the evaluator",
     "agents": {
         "title": "Agent registry",
         "lead": "The agents you prepare with the assistant and those published on the platform.",
@@ -152,6 +153,7 @@
     "evaluation": {
         "title": "Evaluation",
         "lead": "The examples of the agent “{{name}}”: the question asked, what the answer must say, and whether its last definition does.",
+        "openInEvaluator": "See every evaluation in the evaluator",
         "unavailable": "The evaluation is unavailable",
         "none": "No example yet: give some to the assistant.",
         "examples": "Examples",

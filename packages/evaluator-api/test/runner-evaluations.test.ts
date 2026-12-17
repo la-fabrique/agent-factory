@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
-import { EvaluatorEvaluations } from '../src/modules/evaluations/adapters/evaluator-evaluations.ts';
+import { RunnerEvaluations } from '../src/modules/evaluations/adapters/runner-evaluations.ts';
 
 type Received = { method?: string; url?: string; authorization?: string; body: unknown };
 
-describe('the evaluator runner, as the factory asks it', () => {
+describe('the evaluator runner, as the evaluator API asks it', () => {
     let evaluator: Server;
     let url: URL;
     const received: Received[] = [];
@@ -37,7 +37,7 @@ describe('the evaluator runner, as the factory asks it', () => {
     after(() => evaluator.close());
 
     const evaluations = () =>
-        new EvaluatorEvaluations({ evaluator: { url, token: async () => 'factory-token' }, image: 'produced-agent@sha256:1', timeoutMs: 5000, pollMs: 1 });
+        new RunnerEvaluations({ runner: { url, token: async () => 'evaluator-api-token' }, image: 'produced-agent@sha256:1', timeoutMs: 5000, pollMs: 1 });
     const request = (name = 'conges') => ({
         name,
         digest: 'abc',
@@ -57,7 +57,7 @@ describe('the evaluator runner, as the factory asks it', () => {
         assert.deepEqual(received[0], {
             method: 'POST',
             url: '/evaluations',
-            authorization: 'Bearer factory-token',
+            authorization: 'Bearer evaluator-api-token',
             body: {
                 agent: {
                     name: 'conges',
@@ -85,9 +85,9 @@ describe('the evaluator runner, as the factory asks it', () => {
         assert.ok(!run.ok && run.reason.includes('no such workspace'), JSON.stringify(run));
     });
 
-    it('fails when the evaluator cannot be reached', async () => {
-        const run = await new EvaluatorEvaluations({
-            evaluator: { url: new URL('http://127.0.0.1:1/'), token: async () => 't' },
+    it('fails when the runner cannot be reached', async () => {
+        const run = await new RunnerEvaluations({
+            runner: { url: new URL('http://127.0.0.1:1/'), token: async () => 't' },
             image: 'i',
             timeoutMs: 10
         }).run(request());

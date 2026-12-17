@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { readEvaluation } from './clients/factory.ts';
+import { readExamples } from './clients/evaluator.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
 import { agreeWithTheNeedOfTheHrSupportAgent, finishTheDefinition } from './conversation.steps.ts';
 import { EVALUATION_TIMEOUT } from './evaluate.steps.ts';
@@ -60,7 +60,7 @@ When('Paul declines the example {quoted}', async function (this: ScenarioWorld, 
 });
 
 Then('the agent {quoted} has no example {quoted}', async (agent: string, question: string) => {
-    const { examples } = await readEvaluation(agent);
+    const { examples } = await readExamples(agent);
     assert.ok(!examples.some(example => example.question === question), JSON.stringify(examples));
 });
 
@@ -74,20 +74,20 @@ When('Paul asks the assistant to check the agent on his examples', EVALUATION_TI
 });
 
 Then('the assistant tells Paul that the example {quoted} passes', function (this: ScenarioWorld, question: string) {
-    const line = lineAbout(this.lastReply(), question);
+    const line = lineAbout(this.whatPaulIsTold(), question);
     assert.ok(PASSES.test(line) && !FAILS.test(line), line);
 });
 
 // Why: the reply says what the answer must say, which the agent's answer lacks.
 Then('the assistant tells Paul that the example {quoted} fails, and why', async function (this: ScenarioWorld, question: string) {
-    const reply = this.lastReply();
+    const reply = this.whatPaulIsTold();
     assert.match(lineAbout(reply, question), FAILS);
-    const expected = (await readEvaluation('support-rh')).examples.find(example => example.question === question)?.expected ?? '';
+    const expected = (await readExamples('support-rh')).examples.find(example => example.question === question)?.expected ?? '';
     assert.ok(expected !== '' && reply.includes(expected), `no reason given for "${question}": ${reply}`);
 });
 
 Then('the assistant tells Paul that all the examples of the agent {quoted} pass', async function (this: ScenarioWorld, agent: string) {
-    const { passed, total, outOfDate } = await readEvaluation(agent);
+    const { passed, total, outOfDate } = await readExamples(agent);
     assert.deepEqual({ passed, total, outOfDate }, { passed: total, total, outOfDate: false });
     const reply = this.lastReply();
     assert.ok(PASSES.test(reply) && !FAILS.test(reply), reply);

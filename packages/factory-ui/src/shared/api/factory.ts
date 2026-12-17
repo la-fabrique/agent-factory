@@ -44,7 +44,8 @@ export type ToolRequest = {
 export type CompanyTool = { name: string; title: string; description: string };
 
 /** chatUrl: the company's chat, absent when none is configured. */
-export type FactorySettings = { chatUrl?: string };
+/** evaluation: whether an evaluator is attached to the factory; absent until read. */
+export type FactorySettings = { chatUrl?: string; evaluation?: boolean };
 
 async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await call(path, init);

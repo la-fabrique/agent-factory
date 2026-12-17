@@ -3,7 +3,7 @@ name: Evaluate an agent
 status: done
 milestone: F7
 priority: 11
-adr: [2, 5, 10, 14]
+adr: [5, 10, 27]
 packages: [factory-api, factory-ui]
 ---
 
@@ -11,10 +11,10 @@ packages: [factory-api, factory-ui]
 
 ## Goal
 
-Paul, agent creator, wants to know that the HR support agent answers well before his colleagues use it. The factory
-keeps his examples with the agent, runs each one on its last definition and shows him, example by example, whether the
-answer says what he expects, and why not. Evaluating is optional, but an agent is never declared ready while one of
-its examples fails on its last definition.
+Paul, agent creator, wants to know that the HR support agent answers well before his colleagues use it. The
+evaluator runs each of his examples on the agent's last definition and gives the factory the result; the factory shows
+him, example by example, whether the answer says what he expects, and why not. Evaluating is optional, but with an
+evaluator attached, an agent is never declared ready while one of its examples fails.
 
 ## Out of scope
 
@@ -27,7 +27,6 @@ its examples fails on its last definition.
 
 ## Business rules
 
-- The factory runs every example on the agent's last definition
 - Each example passes or fails, with why it fails
 - A new definition or a changed example makes the evaluation out of date
 - An agent whose examples fail on its last definition cannot be declared ready
@@ -35,7 +34,9 @@ its examples fails on its last definition.
 ## Decisions
 
 - Evaluating is optional: an agent with no example can be declared ready.
-- Only the assistant runs an evaluation; Paul asks it in the chat. The factory shows the results.
+- Only the assistant has an agent evaluated; Paul asks it in the chat. The evaluator keeps the examples and runs them,
+  the factory shows the last result it gives (epics "Take the result of an evaluator" and "Evaluate an agent on its
+  examples").
 - During an evaluation the agent uses its real tools, including those that change data.
 - The evaluation is a mark next to the agent's state, like waiting for a tool, not a state of its own: evaluating
   is optional.

@@ -35,7 +35,5 @@ export const workspaceDir = (name: string): string => name;
 export const definitionPath = (name: string): string => `${name}.yaml`;
 
 // Beside the workspaces, never in them: a published or evaluated agent mounts only its own folder, so it cannot read
-// what its answers must say. No agent name starts with a dot.
+// what its answers had to say. No agent name starts with a dot.
 export const EVALUATIONS_DIR = '.evaluations';
-/** The folder Docker Agent's eval reads the cases from, relative to the volume. */
-export const examplesDir = (name: string): string => `${EVALUATIONS_DIR}/${name}/cases`;

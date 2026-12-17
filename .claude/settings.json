@@ -65,9 +65,11 @@
       "packages/dev-test-agent/node_modules",
       "packages/factory-api/node_modules",
       "packages/factory-ui/node_modules",
+      "packages/evaluator-ui/node_modules",
       "packages/dev-llm-proxy/node_modules",
       "packages/dev-payroll-mcp/node_modules",
-      "packages/evaluator-runner/node_modules"
+      "packages/evaluator-runner/node_modules",
+      "packages/evaluator-api/node_modules"
     ],
     "bgIsolation": "none"
   },

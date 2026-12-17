@@ -1,23 +1,45 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import type { EvaluateAgent, EvaluationRun, ExampleRecord, ExampleView, RecordExample } from '../../modules/evaluations/index.ts';
+import type { Authorization, EvaluateAgent, EvaluationRun, ExampleRecord, ExampleView, RecordExample } from '../../modules/evaluations/index.ts';
+import { pathOf, type RequestHandler } from '../http/index.ts';
 
 export type EvaluationToolsUseCases = { recordExample: RecordExample; evaluateAgent: EvaluateAgent };
 
-export function registerEvaluationTools(server: McpServer, { recordExample, evaluateAgent }: EvaluationToolsUseCases, creatorTeams: string[]): void {
+const MCP_PATH = '/mcp';
+
+// No MCP session: each request gets its own MCP server, so nothing is kept between calls. The token is the creator's,
+// relayed by the assistant, and already checked: the factory reads their teams from it.
+export function createEvaluationToolsHandler(useCases: EvaluationToolsUseCases): RequestHandler {
+    return async (request, response) => {
+        if (pathOf(request) !== MCP_PATH) return false;
+        const server = buildMcpServer(useCases, request.headers.authorization);
+        const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+        response.on('close', () => {
+            void transport.close();
+            void server.close();
+        });
+        await server.connect(transport);
+        await transport.handleRequest(request, response);
+        return true;
+    };
+}
+
+function buildMcpServer({ recordExample, evaluateAgent }: EvaluationToolsUseCases, as: Authorization): McpServer {
+    const server = new McpServer({ name: 'evaluator-api', version: '0.1.0' });
     server.registerTool(
         'add_example',
         {
             description:
-                "Ajoute à l'agent démarré un exemple de l'utilisateur : une question qu'on lui posera et ce que la réponse doit dire, dans les mots de l'utilisateur. La même question remplace son exemple. Les exemples restent dans la factory : l'agent publié ne les lit jamais.",
+                "Ajoute à l'agent démarré un exemple de l'utilisateur : une question qu'on lui posera et ce que la réponse doit dire, dans les mots de l'utilisateur. La même question remplace son exemple. Les exemples restent dans l'évaluateur : l'agent publié ne les lit jamais.",
             inputSchema: {
                 agent: z.string().describe("Nom de l'agent démarré (exemple : support-rh)"),
                 question: z.string().describe('Question posée à l’agent (exemple : Combien de jours de RTT ai-je ?)'),
                 expected: z.string().describe('Ce que la réponse doit dire (exemple : 10 jours)')
             }
         },
-        async (example): Promise<CallToolResult> => toRecordResult(await recordExample.execute(example))
+        async (example): Promise<CallToolResult> => toRecordResult(await recordExample.execute({ ...example, as }))
     );
     server.registerTool(
         'evaluate_agent',
@@ -26,8 +48,9 @@ export function registerEvaluationTools(server: McpServer, { recordExample, eval
                 "Évalue l'agent : chaque exemple de l'utilisateur est posé à sa dernière définition. Renvoie, exemple par exemple, s'il passe et pourquoi il échoue ; la factory montre le même détail. Un agent dont un exemple échoue ne peut pas être déclaré prêt. Prend une à plusieurs minutes.",
             inputSchema: { agent: z.string().describe("Nom de l'agent (exemple : support-rh)") }
         },
-        async ({ agent }): Promise<CallToolResult> => toEvaluationResult(await evaluateAgent.execute({ agent, creatorTeams }))
+        async ({ agent }): Promise<CallToolResult> => toEvaluationResult(await evaluateAgent.execute({ agent, as }))
     );
+    return server;
 }
 
 function toRecordResult(result: ExampleRecord): CallToolResult {

@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# Usage: scripts/factory-ui-e2e.sh [playwright test options…]
-# The browser evidence (packages/factory-ui/playwright-report/epics.ndjson) is read by npm run spec:status.
+# Usage: scripts/web-app-e2e.sh <factory-ui|evaluator-ui> [playwright test options…]
+# The browser evidence (packages/<web app>/playwright-report/epics.ndjson) is read by npm run spec:status.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+app=${1:-}
+case "$app" in
+  factory-ui | evaluator-ui) shift ;;
+  *) echo "usage: scripts/web-app-e2e.sh <factory-ui|evaluator-ui> [playwright test options…]" >&2; exit 2 ;;
+esac
 
 compose=(docker compose -f compose.yml -f compose.dev.yml -f compose.test.yml)
 # The published agents are started by factory-api, not by Compose: down does not remove them.
@@ -15,9 +21,9 @@ scripts/remove-published-agents.sh
 scripts/agent-runtime.sh up
 # factory-api starts the published agents from this image; Compose does not build it.
 npm run --silent produced-agent:build
-"${compose[@]}" up -d --build --quiet-pull --wait factory-api dev-llm-proxy keycloak agent-registry factory-ui
+"${compose[@]}" up -d --build --quiet-pull --wait factory-api factory-api-without-evaluator evaluator-api dev-llm-proxy keycloak agent-registry factory-ui evaluator-ui
 scripts/agent-runtime.sh apply
 
-mkdir -p packages/factory-ui/playwright-report
-echo "==> Scénarios @e2e (navigateur)"
-"${compose[@]}" run --rm --build --no-deps factory-ui-e2e "$@"
+mkdir -p "packages/$app/playwright-report"
+echo "==> Scénarios @e2e (navigateur) : $app"
+"${compose[@]}" run --rm --build --no-deps "$app-e2e" "$@"

@@ -27,7 +27,7 @@ example's result and why it fails, and follows one example across the evaluation
 - Paul sees the evaluations of his agent, the latest first, with how many examples pass
 - An evaluation shows each example, whether it passes, and why it fails
 - An example shows its result in each evaluation
-- Paul sees only the evaluations of the agents of his teams
+- An agent creator sees the evaluations of every agent
 
 ## Open questions
 

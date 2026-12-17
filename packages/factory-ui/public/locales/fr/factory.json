@@ -48,6 +48,7 @@
     },
     "describeNewAgent": "Décrire un nouvel agent",
     "openChat": "Ouvrir le chat",
+    "openEvaluator": "Ouvrir l'évaluateur",
     "agents": {
         "title": "Registre d'agents",
         "lead": "Les agents que vous préparez avec l'assistant et ceux publiés sur la plateforme.",
@@ -152,6 +153,7 @@
     "evaluation": {
         "title": "Évaluation",
         "lead": "Les exemples de l’agent « {{name}} » : la question posée, ce que la réponse doit dire, et si sa dernière définition le dit.",
+        "openInEvaluator": "Voir toutes les évaluations dans l'évaluateur",
         "unavailable": "L’évaluation est indisponible",
         "none": "Aucun exemple pour l’instant : donnez-en à l’assistant.",
         "examples": "Exemples",

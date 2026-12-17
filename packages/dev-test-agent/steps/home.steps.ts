@@ -7,7 +7,7 @@ import type { ScenarioWorld } from './world.ts';
 const STILL_REQUESTED: RequestedTool['state'][] = ['requested', 'being-built'];
 
 When('Paul opens the home page of the factory', async function (this: ScenarioWorld) {
-    const [toDo, servers, requests] = await Promise.all([listToDo(), listMcpServersInFactory(this.factory), listToolRequests()]);
+    const [toDo, servers, requests] = await Promise.all([listToDo(this.factory), listMcpServersInFactory(this.factory), listToolRequests()]);
     assert.ok('servers' in servers, `MCP servers: ${JSON.stringify(servers)}`);
     this.home = {
         toDo,
