@@ -7,10 +7,8 @@ import { test as base, createBdd } from 'playwright-bdd';
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 /** The same factory, started without an evaluator attached. */
 export const factoryApiWithoutEvaluatorUrl = process.env.FACTORY_API_WITHOUT_EVALUATOR_URL ?? 'http://localhost:8086';
-const evaluatorApiUrl = process.env.EVALUATOR_API_URL ?? 'http://localhost:8090';
 const agentRegistryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
 const agentDeployerUrl = process.env.AGENT_DEPLOYER_URL ?? 'http://localhost:12123';
-const devLlmProxyUrl = process.env.DEV_LLM_PROXY_URL ?? 'http://localhost:8082';
 
 const TOOL_STATE = 'la-fabrique.github.io/tool-state';
 const BY_SCENARIO = 'la-fabrique.github.io/applied-by-scenario';
@@ -41,25 +39,6 @@ const asPublisher = async (scope: 'agent-registry' | 'agent-deployer' = 'agent-r
 // Paul's token as the factory's web app gets it (authorization code with PKCE), for the calls a scenario makes to
 // the factory API outside the page: the API refuses any call without one.
 const paulFactoryToken = (): Promise<string> => paulTokenFrom('factory-ui', 'http://factory-ui:8080/');
-
-// Paul's token as the chat sends it to the assistant: exchanged for the audiences of the factory and of the evaluator,
-// which the assistant relays to both.
-async function paulAssistantToken(): Promise<string> {
-    const response = await fetch(`${oidcIssuer}/protocol/openid-connect/token`, {
-        method: 'POST',
-        body: new URLSearchParams({
-            grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
-            client_id: 'chat-api',
-            client_secret: process.env.CHAT_API_CLIENT_SECRET ?? 'chat-api-dev-secret',
-            subject_token: await paulTokenFrom('chat-ui', 'http://localhost:5175/'),
-            subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
-            scope: 'factory-api'
-        })
-    });
-    const { access_token } = (await response.json()) as { access_token?: string };
-    if (access_token === undefined) throw new Error(`Keycloak: no assistant token for paul (status ${response.status})`);
-    return access_token;
-}
 
 async function paulTokenFrom(clientId: string, redirect: string): Promise<string> {
     const verifier = randomBytes(32).toString('base64url');
@@ -222,16 +201,6 @@ export class Stack {
         expect(response.status(), await response.text()).toBe(200);
     }
 
-    async addExample(agent: string, question: string, expected: string): Promise<void> {
-        const content = (await this.callAssistantTool('add_example', { agent, question, expected }, evaluatorApiUrl)) as { status?: string };
-        expect(content.status, JSON.stringify(content)).toBe('recorded');
-    }
-
-    async evaluateAgent(agent: string): Promise<void> {
-        const content = (await this.callAssistantTool('evaluate_agent', { agent }, evaluatorApiUrl)) as { status?: string };
-        expect(content.status, JSON.stringify(content)).toBe('evaluated');
-    }
-
     /** As an evaluator gives the factory its result for the agent's current definition, with Paul's token. */
     async giveEvaluationResult(agent: string, examples: { question: string; expected: string; passed: boolean; reason?: string }[]): Promise<void> {
         const authorization = `Bearer ${await paulFactoryToken()}`;
@@ -252,12 +221,6 @@ export class Stack {
             }
         });
         expect(response.status(), await response.text()).toBe(204);
-    }
-
-    /** The replies the LLM mock gives, the evaluated agent's answer among them. */
-    async selectLlmScenario(name: string): Promise<void> {
-        const response = await this.request.put(`${devLlmProxyUrl}/scenario`, { data: { name } });
-        expect(response.status(), await response.text()).toBe(200);
     }
 
     async publishAgent(name: string): Promise<void> {
@@ -332,10 +295,10 @@ export class Stack {
         return items.some(({ metadata }) => metadata?.name === name);
     }
 
-    // As the assistant does for Paul: it relays his token to the factory or the evaluator, which read his teams from it.
-    private async callAssistantTool(name: string, args: Record<string, string>, baseUrl = factoryApiUrl): Promise<unknown> {
-        const token = baseUrl === evaluatorApiUrl ? await paulAssistantToken() : await paulFactoryToken();
-        const response = await this.request.post(`${baseUrl}/mcp`, {
+    // As the assistant does for Paul: it relays his token to the factory, which reads his teams from it.
+    private async callAssistantTool(name: string, args: Record<string, string>): Promise<unknown> {
+        const token = await paulFactoryToken();
+        const response = await this.request.post(`${factoryApiUrl}/mcp`, {
             headers: { accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
             data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }
         });

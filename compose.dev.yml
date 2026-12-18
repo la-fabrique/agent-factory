@@ -7,8 +7,8 @@ services:
     # Extended rather than only overridden: compose.test.yml derives a second factory from this wired one.
     extends: { file: compose.yml, service: factory-api }
     environment:
-      # The development stack runs evaluator-api.
-      EVALUATION_REQUIRED: "true"
+      # The development stack runs no evaluator.
+      EVALUATION_REQUIRED: "false"
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
@@ -36,23 +36,6 @@ services:
       openbao:
         condition: service_healthy
 
-  evaluator-api:
-    environment:
-      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
-      # Client of the development realm, with the agent-publisher role and the evaluator-runner scope only.
-      EVALUATOR_API_CLIENT_ID: evaluator-api
-      EVALUATOR_API_CLIENT_SECRET: evaluator-api-dev-secret
-      FACTORY_API_URL: http://factory-api:8080
-      EVALUATOR_RUNNER_URL: http://evaluator-runner:8080
-      PUBLISHED_AGENT_IMAGE: ai-build-produced-agent:dev
-    depends_on:
-      factory-api:
-        condition: service_healthy
-      evaluator-runner:
-        condition: service_healthy
-      keycloak:
-        condition: service_healthy
-
   builder-assistant:
     environment:
       ANTHROPIC_BASE_URL: http://dev-llm-proxy:8080
@@ -62,14 +45,10 @@ services:
     depends_on:
       dev-llm-proxy:
         condition: service_healthy
-      evaluator-api:
-        condition: service_healthy
 
   # http://localhost:8081 (npm run stack:up). FACTORY_UI_PORT moves the host port only, to start a second stack
   # beside this one: Keycloak accepts the sign-in of the factory on http://localhost:8081 alone.
   factory-ui:
-    environment:
-      EVALUATOR_UI_URL: http://localhost:${EVALUATOR_UI_PORT:-8087}
     ports:
       - "127.0.0.1:${FACTORY_UI_PORT:-8081}:8080"
     # The texts, mounted over those of the image: a language is added or a text fixed without a new build.
@@ -77,19 +56,6 @@ services:
       - ./packages/factory-ui/public/locales:/usr/share/nginx/html/locales:ro
     depends_on:
       # The page signs in to Keycloak before calling factory-api.
-      keycloak:
-        condition: service_healthy
-
-  evaluator-ui:
-    environment:
-      FACTORY_UI_URL: http://localhost:${FACTORY_UI_PORT:-8081}
-    ports:
-      - "127.0.0.1:${EVALUATOR_UI_PORT:-8087}:8080"
-    # The texts, mounted over those of the image: a language is added or a text fixed without a new build.
-    volumes:
-      - ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-ui/public/locales:/usr/share/nginx/html/locales:ro
-    depends_on:
-      # The page signs in to Keycloak before calling evaluator-api.
       keycloak:
         condition: service_healthy
 
@@ -232,22 +198,6 @@ services:
       dev-registry-llm-key:
         condition: service_healthy
 
-  evaluator-runner:
-    environment:
-      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
-      OPENBAO_URL: http://openbao:8200
-      # Created by packages/vault-openbao/openbao.hcl, with the evaluator-runner policy.
-      OPENBAO_TOKEN: dev-evaluator-runner-vault-token
-      LLM_BASE_URL: http://dev-llm-proxy:8080
-      EVALUATION_BASE_IMAGE: alpine:3.22
-      EVALUATION_JUDGE_MODEL: anthropic/claude-haiku-5-5
-      EVALUATION_LLM_KEY: dev-llm-proxy-evaluation-key
-    depends_on:
-      keycloak:
-        condition: service_healthy
-      openbao:
-        condition: service_healthy
-
   dev-llm-proxy:
     build: packages/dev-llm-proxy
     image: ai-build-dev-llm-proxy:dev
@@ -255,8 +205,6 @@ services:
       LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
       # The assistant's key: it is not published, so it has no key in the registry.
       FIXED_API_KEY: dev-llm-proxy-key
-      # The evaluator's key: the mock answers as the evaluated agent and as the judge.
-      EVALUATION_API_KEY: dev-llm-proxy-evaluation-key
     depends_on:
       dev-registry-llm-key:
         condition: service_healthy

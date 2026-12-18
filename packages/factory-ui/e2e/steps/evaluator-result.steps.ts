@@ -24,6 +24,16 @@ Given('the evaluator gave the result "{}" for the last definition of the agent "
     await stack.giveEvaluationResult(agent, examples);
 });
 
+Given(
+    'the evaluator gave the result where "{}" passes and "{}" fails for the agent "{word}"',
+    async ({ stack }, passing: string, failing: string, agent: string) => {
+        await stack.giveEvaluationResult(agent, [
+            { question: passing, expected: '25 days', passed: true },
+            { question: failing, expected: '10 days', passed: false, reason: 'The answer does not say "10 days"' }
+        ]);
+    }
+);
+
 // No tab leads to the evaluation, and its address leads back to the workspace once the factory said it has no evaluator.
 Then('the factory does not offer the evaluation of the agent "{word}"', async ({ paul }, agent: string) => {
     const workspace = `/agents/${encodeURIComponent(agent)}`;

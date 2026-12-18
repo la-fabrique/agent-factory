@@ -1,7 +1,5 @@
 # The product's services only: the company's systems (registries, LLM, Keycloak, database) are reached at the
 # addresses given in the environment. compose.dev.yml stands them in and wires them; compose.test.yml adds the tests.
-# The optional evaluator is built from the agent-evaluator repository, checked out beside this one (EVALUATOR_DIR,
-# ../agent-evaluator by default).
 services:
   factory-api:
     build: packages/factory-api
@@ -45,109 +43,6 @@ services:
       test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
       interval: 2s
       retries: 15
-
-  # Optional: keeps Paul's examples by agent uid, serves the assistant's evaluation tools, has the agent evaluated by
-  # the runner and gives the factory the result. It reads the agent from the factory and gives the result with the
-  # token of the person who asked (audience EVALUATOR_API_AUDIENCE, evaluator-api by default); it calls the runner with
-  # its own Keycloak client, for the evaluator-runner scope (EVALUATOR_RUNNER_SCOPE), and waits for it a little over
-  # EVALUATION_TIMEOUT_MS. The factory never calls it.
-  evaluator-api:
-    build: ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-api
-    image: ai-build-evaluator-api:dev
-    environment:
-      - KEYCLOAK_ISSUER
-      - EVALUATOR_API_AUDIENCE
-      - EVALUATOR_API_CLIENT_ID
-      - EVALUATOR_API_CLIENT_SECRET
-      - FACTORY_API_URL
-      - EVALUATOR_RUNNER_URL
-      - EVALUATOR_RUNNER_SCOPE
-      - EVALUATION_TIMEOUT_MS
-      # The produced-agent image: the agent is evaluated on the engine it is published on.
-      - PUBLISHED_AGENT_IMAGE
-    volumes:
-      - evaluations:/evaluations
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
-      interval: 2s
-      retries: 15
-
-  # The evaluator's screens: Paul browses the evaluations of every agent. Read-only, behind evaluator-api.
-  evaluator-ui:
-    build: ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-ui
-    image: ai-build-evaluator-ui:dev
-    environment:
-      # Where its menu leads back to the factory; empty, no link.
-      FACTORY_UI_URL: ${FACTORY_UI_URL:-}
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    depends_on:
-      evaluator-api:
-        condition: service_healthy
-
-  # Evaluates an agent that is not published on Paul's examples, with Docker Agent's eval: each example runs in a
-  # container built from the base image and the produced-agent image, as hardened as a published agent, on the published
-  # agents' network, with the access of the agent's company tools read in the vault and the one evaluation key; the judge
-  # model grades the answers. Only a client token with the agent-publisher role, for the evaluator-runner audience
-  # (EVALUATOR_RUNNER_AUDIENCE), may call it: the evaluator API's.
-  evaluator-runner:
-    build: ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-runner
-    image: ai-build-evaluator-runner:dev
-    environment:
-      - KEYCLOAK_ISSUER
-      - EVALUATOR_RUNNER_AUDIENCE
-      # The vault where the IT enters the access of each company tool, at <OPENBAO_COMPANY_TOOLS_MOUNT>/<tool>.
-      - OPENBAO_URL
-      - OPENBAO_TOKEN
-      - OPENBAO_COMPANY_TOOLS_MOUNT
-      - LLM_BASE_URL
-      - EVALUATION_BASE_IMAGE
-      - EVALUATION_JUDGE_MODEL
-      - EVALUATION_LLM_KEY
-      - EVALUATION_TIMEOUT_MS
-      - DOCKER_HOST=tcp://evaluator-docker-proxy:2375
-      - EVALUATION_NETWORK=${COMPOSE_PROJECT_NAME}-runtime_agents
-      # Each evaluated agent mounts only its own folder of this volume.
-      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
-    volumes:
-      - definitions:/definitions:ro
-    read_only: true
-    tmpfs:
-      - /tmp:uid=1000,gid=1000
-      - /home/node:uid=1000,gid=1000
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    networks: [default, evaluator-docker]
-    depends_on:
-      evaluator-docker-proxy:
-        condition: service_started
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
-      interval: 2s
-      retries: 15
-
-  # Docker Engine API for the evaluations: containers, images and builds. Only evaluator-runner reaches it, on its own
-  # network: the evaluated agents run on the agents network, from where they must not start any container on the host.
-  evaluator-docker-proxy:
-    image: tecnativa/docker-socket-proxy:v0.4.1
-    environment:
-      BUILD: 1
-      CONTAINERS: 1
-      IMAGES: 1
-      POST: 1
-      DELETE: 1
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    read_only: true
-    tmpfs:
-      - /run
-      - /tmp
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    networks: [evaluator-docker]
 
   # The company's catalog of agents, where the chat finds them: it runs none of them.
   agent-registry:
@@ -260,12 +155,7 @@ networks:
   control:
     external: true
     name: ${COMPOSE_PROJECT_NAME}-runtime_control
-  # evaluator-runner and its Docker proxy only.
-  evaluator-docker:
-    internal: true
 
 volumes:
-  # Only factory-api writes here, so every definition in it has passed the checks; evaluator-runner reads it.
+  # Only factory-api writes here, so every definition in it has passed the checks.
   definitions:
-  # Paul's examples and the reports of their evaluations, by agent uid: only evaluator-api reads and writes here.
-  evaluations:

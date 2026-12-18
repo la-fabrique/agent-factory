@@ -37,20 +37,11 @@ jobs:
       - run: npm run ci:check
 
   # Every scenario on CI: the full run, the @slow ones and the browser proofs, which local runs leave out.
-  # The optional evaluator the scenarios attach is built from its own repository, at EVALUATOR_REF.
   stack:
     name: scenarios
     runs-on: ubuntu-latest
-    env:
-      EVALUATOR_DIR: .evaluator
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with:
-          repository: la-fabrique/agent-evaluator
-          ref: ${{ vars.EVALUATOR_REF || 'main' }}
-          path: .evaluator
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24.11

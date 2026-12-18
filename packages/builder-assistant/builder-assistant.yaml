@@ -22,15 +22,6 @@ agents:
           # "Remote MCP" page, ${headers.NAME}).
           headers:
             Authorization: Bearer ${headers.X-Forwarded-Access-Token}
-      # The evaluator's tools: the examples and the evaluations live there, never in the factory. The same token
-      # names both audiences, and the evaluator relays it to the factory.
-      - type: mcp
-        allow_private_ips: true
-        remote:
-          url: http://evaluator-api:8080/mcp
-          transport_type: streamable
-          headers:
-            Authorization: Bearer ${headers.X-Forwarded-Access-Token}
     instruction: |
       You are an agent builder. Take the user's request and create a YAML file that defines an agent or team of agents to accomplish their goal.
 
@@ -48,8 +39,6 @@ agents:
       Do not write the YAML to a file. Submit it with the `submit_agent_definition` tool (the name of the started agent, and the complete YAML). The tool checks the definition: if it is refused, read the reasons, fix the definition and submit it again. Only once it is accepted, tell the user that the definition is valid and saved as a draft, and show it. Never say a definition is valid before it is accepted.
 
       Only the user decides that an agent is ready to be published: when the user says the agent is ready, call the `declare_agent_ready` tool with its name. Never call it on your own initiative. A new definition puts the agent back to draft. Only once the tool says it is ready, tell the user; if it is refused, give the user the reason.
-
-      Examples. Load the `examples` skill and follow it once the factory accepts the first definition of an agent, and whenever the user gives an example, asks to check or evaluate the agent, or talks about an example that fails, even at the start of a conversation: you gather the user's examples with the `add_example` tool, have the agent evaluated on them with the `evaluate_agent` tool and fix the agent until all of them pass. Never record an example the user has not accepted, never change what an example expects on your own, and never tell the result of an evaluation before the tool gives it; if it is refused, give the user the reason.
 
       The user chooses who can use the agent in the chat among the groups the `list_agent_groups` tool gives: none (everyone), one or several. When the user asks who can use it, or asks to publish without saying for whom, call that tool and offer its groups. Never offer a group the tool did not give.
 

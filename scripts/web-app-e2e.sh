@@ -21,7 +21,7 @@ scripts/remove-published-agents.sh
 scripts/agent-runtime.sh up
 # factory-api starts the published agents from this image; Compose does not build it.
 npm run --silent produced-agent:build
-"${compose[@]}" up -d --build --quiet-pull --wait factory-api factory-api-without-evaluator evaluator-api dev-llm-proxy keycloak agent-registry factory-ui evaluator-ui
+"${compose[@]}" up -d --build --quiet-pull --wait factory-api factory-api-without-evaluator dev-llm-proxy keycloak agent-registry factory-ui
 scripts/agent-runtime.sh apply
 
 mkdir -p "packages/$app/playwright-report"

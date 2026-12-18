@@ -18,12 +18,6 @@
         "technology": "Browser"
       },
       {
-        "from": "assistant",
-        "to": "agentEvaluator",
-        "description": "Records examples and has the agent evaluated via",
-        "technology": "MCP"
-      },
-      {
         "from": "agentEvaluator",
         "to": "restApi",
         "description": "Reads the agents from, gives results to",

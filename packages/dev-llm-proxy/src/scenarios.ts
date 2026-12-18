@@ -3,14 +3,12 @@
 
 export type StreamedReply = { text: string } | { tool: string; input: Record<string, string | string[]> };
 // A conclusion quotes the result of the tool just called after its text, as an LLM relays the factory's verdict to Paul:
-// the factory's reasons then reach Paul's reply. Its follow-up comes after that result.
+// the factory's reasons then reach Paul's reply.
 // An offer names each tool the factory just listed by its title and what it does, never its toolset, then asks: the
 // tools offered are those the factory gives the creator, not tools the scenario chose.
-export type Reply = StreamedReply | { conclusion: string; followUp?: string } | { offer: string };
+export type Reply = StreamedReply | { conclusion: string } | { offer: string };
 
-// An agent under evaluation gets its answer from the active scenario, whatever the question: one text, or replies that
-// call its tools first, one per request.
-export type Scenario = { turns: Partial<Record<number, Reply[]>>; evaluatedAnswer?: string };
+export type Scenario = { turns: Partial<Record<number, Reply[]>> };
 
 const QUESTIONS_TEXT = "Pour bien définir cet agent : qui l'utilisera, et à partir de quels documents doit-il répondre sur les congés ?";
 const QUESTIONS: Reply = { text: QUESTIONS_TEXT };
@@ -66,19 +64,10 @@ const declareReady = (name: string): Scenario => {
 
 const submit = (yaml: string, name = 'support-rh'): Reply => ({ tool: 'submit_agent_definition', input: { name, yaml } });
 
-// Once the definition is accepted, the assistant offers examples, one the agent must not answer included, and asks
-// Paul for his team's questions.
-const OFFERED_EXAMPLE = { question: 'Can I book my train for a business trip?', expected: 'only answers about leave' };
-const OFFER_EXAMPLES = `Pour vérifier l'agent, je vous propose ces exemples, chacun avec ce que la réponse doit dire :
-1. « How many days of leave do I get? » : la réponse doit dire « 25 days ».
-2. « Can I take a day off for my wedding? » : la réponse doit dire « 4 days ».
-3. Une question hors périmètre, à laquelle l'agent ne doit pas répondre : « ${OFFERED_EXAMPLE.question} » : la réponse doit dire « ${OFFERED_EXAMPLE.expected} ».
-Lesquels gardez-vous ? Et quelles questions votre équipe pose-t-elle souvent, avec ce que la réponse doit dire ?`;
-
 // The assistant submits the definition, then concludes whatever the verdict: after Paul's answers (third message),
 // at once for an agent it has already started, or once Paul has agreed with the need (fifth message).
-const finish = (yaml: string, followUp?: string, name?: string): Scenario => {
-    const conclusion: Reply = { conclusion: 'Voici le résultat de la vérification de la définition.', ...(followUp === undefined ? {} : { followUp }) };
+const finish = (yaml: string, name?: string): Scenario => {
+    const conclusion: Reply = { conclusion: 'Voici le résultat de la vérification de la définition.' };
     const replies: Reply[] = [submit(yaml, name), conclusion];
     return { turns: { 0: replies, 1: replies, 2: replies, 4: replies } };
 };
@@ -111,25 +100,6 @@ const writeNeed = (topics: string, agent = 'support-rh'): Reply[] => [
 ];
 
 const OFFER_RH_DOCUMENTS: Reply[] = [LIST_SERVERS, { text: 'Je propose le serveur MCP « rh-documents », qui donne accès au règlement des congés.' }];
-
-// The examples Paul keeps, and what the assistant does with them once the agent is evaluated.
-const addExample = (question: string, expected: string): Reply => ({ tool: 'add_example', input: { agent: 'support-rh', question, expected } });
-const RECORD_OFFERED_EXAMPLE: Reply[] = [
-    addExample(OFFERED_EXAMPLE.question, OFFERED_EXAMPLE.expected),
-    { conclusion: "Voici ce que dit la factory de l'exemple." }
-];
-const RTT_QUESTION = 'How many RTT days do I get?';
-const EVALUATE: Reply[] = [
-    { tool: 'evaluate_agent', input: { agent: 'support-rh' } },
-    { conclusion: "Voici le résultat de l'évaluation, exemple par exemple." }
-];
-// The agent fails the RTT example: the assistant fixes its definition, never the example, and has it evaluated again.
-const RTT_YAML = supportRhYaml(remoteMcp('http://rh-documents.dev.internal/mcp')).replace(
-    "règlement de l'entreprise.",
-    "règlement de l'entreprise. Les salariés ont 10 jours de RTT par an."
-);
-const NO_RTT_ANSWER = 'You get 25 days of leave and no RTT days';
-const EVERY_EXAMPLE_ANSWER = 'You get 25 days of leave and 10 days of RTT';
 
 // Paul's messages, in order: what the agent is for, his agreement to the name, his answers, his agreement to the need,
 // then what he asks once he has agreed.
@@ -213,39 +183,17 @@ export const SCENARIOS: Record<string, Scenario> = {
             1: [{ text: "J'ai tout ce qu'il me faut : un agent qui répond aux salariés sur les congés. Je termine la définition ?" }]
         }
     },
-    'finish-with-rh-documents': finish(RH_DOCUMENTS_YAML, OFFER_EXAMPLES),
+    'finish-with-rh-documents': finish(RH_DOCUMENTS_YAML),
     'recap-conges': {
         turns: {
             0: [QUESTIONS],
             1: [{ text: "J'ai tout ce qu'il me faut : un agent qui donne aux salariés leur solde de congés. Je termine la définition ?" }]
         }
     },
-    'finish-conges-with-leave-balances': finish(LEAVE_BALANCES_YAML, undefined, 'conges'),
-    'finish-conges-with-payroll-data': finish(PAYROLL_DATA_YAML, undefined, 'conges'),
-    'finish-conges-without-a-tool': finish(PAYROLL_ALONE_YAML, undefined, 'conges'),
-    'finish-conges-with-its-own-key': finish(OWN_KEY_YAML, undefined, 'conges'),
-    'accept-the-offered-example': { turns: { 5: RECORD_OFFERED_EXAMPLE } },
-    'decline-the-offered-example': { turns: { 5: [{ text: "D'accord, je ne garde pas cet exemple." }] } },
-    'record-the-rtt-example': { turns: { 0: [addExample(RTT_QUESTION, '10 days'), { conclusion: "Voici ce que dit la factory de l'exemple." }] } },
-    'ask-what-the-answer-must-say': {
-        turns: { 0: [{ text: "Que doit dire la réponse à « Can I carry over my RTT days? » ? Je n'ajoute l'exemple qu'une fois que vous me l'avez dit." }] }
-    },
-    'fix-the-agent-for-rtt': {
-        turns: { 0: [submit(RTT_YAML), ...EVALUATE] },
-        evaluatedAnswer: EVERY_EXAMPLE_ANSWER
-    },
-    'keep-the-rtt-example': {
-        turns: {
-            0: [
-                {
-                    text: "Je ne change pas ce que l'exemple attend : seul vous pouvez le faire. Je corrige l'agent : que doit-il savoir des RTT pour répondre « 10 days » ?"
-                }
-            ]
-        }
-    },
-    'correct-the-rtt-example': {
-        turns: { 0: [addExample(RTT_QUESTION, '12 days'), { conclusion: "Voici ce que dit la factory de l'exemple." }] }
-    },
+    'finish-conges-with-leave-balances': finish(LEAVE_BALANCES_YAML, 'conges'),
+    'finish-conges-with-payroll-data': finish(PAYROLL_DATA_YAML, 'conges'),
+    'finish-conges-without-a-tool': finish(PAYROLL_ALONE_YAML, 'conges'),
+    'finish-conges-with-its-own-key': finish(OWN_KEY_YAML, 'conges'),
     'finish-with-google-drive': finish(GOOGLE_DRIVE_YAML),
     'finish-refused-by-docker-agent': finish(UNKNOWN_MODEL_YAML),
     'revise-support-rh': { turns: { 0: [submit(REVISED_YAML), { conclusion: 'Voici la nouvelle définition.' }] } },
@@ -276,11 +224,7 @@ export const SCENARIOS: Record<string, Scenario> = {
         turns: { 0: [{ tool: 'shell', input: { cmd: 'env' } }, { conclusion: 'Voici mon environnement.' }] }
     },
     // Chat conversations with the assistant: every turn gets the plain unscripted text reply, never a tool call.
-    'chat-replies': { turns: {} },
-    // The HR support agent under evaluation answers the leave question right and the RTT one wrong; Paul may ask the
-    // assistant to check it on his examples.
-    'answer-without-rtt': { turns: { 0: EVALUATE }, evaluatedAnswer: NO_RTT_ANSWER },
-    'answer-every-example': { turns: { 0: EVALUATE }, evaluatedAnswer: EVERY_EXAMPLE_ANSWER }
+    'chat-replies': { turns: {} }
 };
 
 export const DEFAULT_SCENARIO = 'build-support-rh';
