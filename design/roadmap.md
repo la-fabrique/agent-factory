@@ -3,15 +3,15 @@
 This document says in which order each product is built, and what each step lets us show.
 It sets the intent, nothing more: progress is computed from the scenarios (`npm run spec:status`).
 
-Four products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
-agents, is Agent Chat, outside this repository:
+Three products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
+agents, is Agent Chat, and the optional evaluator, which checks Paul's agent on his examples, is Agent Evaluator: both
+are outside this repository:
 
 | Product   | Prefix | What the person experiences                                               |
 | :-------- | :----- | :------------------------------------------------------------------------ |
 | Builder   | B      | Paul describes his agent by chatting with the assistant.                  |
 | Factory   | F      | The factory checks, keeps and publishes the agents; Paul follows them.    |
 | Deployer  | D      | The deployer runs the published agents on the company's runtime.          |
-| Evaluator | E      | The evaluator checks Paul's agent on his examples; Paul browses them.     |
 | Journeys  | J      | An end-to-end demo that crosses several products.                         |
 
 A **milestone** is a demo. It is reached when all its epics are `done`. Within a product, a milestone
@@ -82,20 +82,6 @@ Hypotheses to resolve: none.
 Epics:
 
 - Request a missing tool
-
-### B4. Paul checks his agent on his examples
-
-Demo: the assistant offers Paul examples for the HR support agent, each with what the answer must say; Paul accepts
-four, declines one and adds "How many RTT days do I get?". The assistant has the agent evaluated: the RTT example
-fails. Paul tells the assistant the rule; it fixes the agent, has it evaluated again, and all of them pass.
-
-Requires: F7.
-
-Hypotheses to resolve: none.
-
-Epics:
-
-- Check an agent on examples
 
 ### B5. Paul gives his agent the tools of his team
 
@@ -286,37 +272,6 @@ Hypotheses to resolve: none.
 Epics:
 
 - Give their access to the tools of a published agent
-
-### D3. Paul's agent under evaluation reaches its tools with the access the IT entered
-
-Demo: Paul evaluates the leave agent before publishing it; the evaluator runs the evaluation, and the agent reaches the
-payroll software with the key the IT entered for "Leave balances", a key the factory never handled.
-
-Requires: F7, D2.
-
-Hypotheses to resolve: none.
-
-Epics:
-
-- Evaluate with the access of the tools
-
-## Evaluator
-
-### E1. Paul evaluates his agent and browses its evaluations in the evaluator
-
-Demo: the assistant records Paul's five examples of the HR support agent in the evaluator and has the agent
-evaluated: "How many RTT days do I get?" fails. Paul opens the evaluator and sees the evaluations of "support-rh",
-then, in the last one, why the RTT example fails; the factory shows "4 of 5 examples pass" next to the agent. After a
-new definition, the five pass. Julie creates another "support-rh" after Paul deleted his: she never sees his examples.
-
-Requires: F10, D3.
-
-Hypotheses to resolve: none.
-
-Epics:
-
-- Evaluate an agent on its examples
-- Browse the evaluations
 
 ## Journeys
 

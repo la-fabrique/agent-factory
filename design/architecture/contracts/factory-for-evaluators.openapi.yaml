@@ -1,0 +1,189 @@
+openapi: 3.1.0
+info:
+  title: Factory for evaluators — what the factory offers any evaluator
+  version: "0.1.0"
+  description: |
+    An evaluator reads from the factory the agents and the agent to evaluate, then gives the factory
+    the result. The factory never calls an evaluator: any evaluator that honours this contract can be
+    attached to it.
+
+    - Every call carries the token of the person who asked, as the assistant or the evaluator's web
+      app relays it: audience `factory-api`, realm role `agent-editor`. The factory reads the person's
+      teams from it to check the company tools the agent may use.
+    - An evaluator keeps its data under the agent's uid, never its name: a name may be taken again by
+      another agent once the first is deleted. It drops its data of an agent only when the factory
+      answers `404` with `unknown: true`; any other refusal may be passing.
+    - A factory with no evaluator attached answers `404` without `unknown` to the two evaluation
+      routes, and takes no result.
+servers:
+  - url: http://factory-api:8080
+    description: default address on the platform network
+security:
+  - person: []
+paths:
+  /api/agents:
+    get:
+      operationId: listAgents
+      summary: The agents of the factory, each with its uid
+      description: Other fields of the factory's own list are not part of this contract.
+      responses:
+        "200":
+          description: Every agent the factory shows the person
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agents]
+                properties:
+                  agents:
+                    type: array
+                    items:
+                      type: object
+                      required: [name]
+                      properties:
+                        name: { $ref: "#/components/schemas/AgentName" }
+                        uid:
+                          type: string
+                          description: Absent for an agent published without the factory, which cannot be evaluated.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/agents/{agent}/to-evaluate:
+    parameters:
+      - $ref: "#/components/parameters/Agent"
+    get:
+      operationId: giveAgentToEvaluate
+      summary: The agent to evaluate, or why it may not be evaluated
+      responses:
+        "200":
+          description: The agent may be evaluated, on the definition the digest names
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentToEvaluate" }
+              examples:
+                supportRh:
+                  value:
+                    name: support-rh
+                    uid: 0b6f6a1e-7f1c-4b1e-9a55-2d0f0c7b8e21
+                    digest: 3f2a…
+                    llm: { provider: anthropic, models: [claude-haiku-5-5] }
+                    tools: [rh-documents]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: |
+            `unknown: true`: the factory no longer knows the agent, and the evaluator may drop its data.
+            Without it: no evaluator is attached, or another refusal.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFound" }
+        "409":
+          description: The agent exists but may not be evaluated now, for instance without a definition
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, name, uid]
+                properties:
+                  error: { type: string, description: Why, in the person's words }
+                  name: { $ref: "#/components/schemas/AgentName" }
+                  uid: { type: string }
+  /api/agents/{agent}/evaluation:
+    parameters:
+      - $ref: "#/components/parameters/Agent"
+    put:
+      operationId: takeEvaluationResult
+      summary: Gives the factory the result of the last evaluation of the agent
+      description: |
+        Replaces the last result. The factory compares its digest with the current definition to tell
+        whether it is out of date; `outOfDate` says an example changed since, which only the evaluator
+        knows. A failing result blocks the agent from being declared ready, even once out of date.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluationResult" }
+      responses:
+        "204": { description: Taken }
+        "400":
+          description: Not a result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: |
+            The uid is no longer that of the agent of this name, or no evaluator is attached: the result
+            is not taken.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+components:
+  securitySchemes:
+    person:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The person's Keycloak token, audience `factory-api`, realm role `agent-editor`.
+  parameters:
+    Agent:
+      name: agent
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/AgentName" }
+  responses:
+    Unauthorized:
+      description: No valid token
+    Forbidden:
+      description: The person is not an agent creator
+  schemas:
+    AgentName:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+    AgentToEvaluate:
+      type: object
+      required: [name, uid, digest, llm, tools]
+      properties:
+        name: { $ref: "#/components/schemas/AgentName" }
+        uid: { type: string, format: uuid }
+        digest:
+          type: string
+          description: SHA-256 of the definition to evaluate, given back with the result
+        llm:
+          type: object
+          required: [provider, models]
+          properties:
+            provider: { type: string }
+            models: { type: array, items: { type: string } }
+        tools:
+          type: array
+          description: The company tools the agent uses, still allowed to the person's teams
+          items: { type: string }
+    EvaluationResult:
+      type: object
+      required: [uid, definitionDigest, outOfDate, examples]
+      properties:
+        uid: { type: string }
+        definitionDigest: { type: string, description: The digest the factory gave for the agent evaluated }
+        outOfDate: { type: boolean }
+        examples:
+          type: array
+          items:
+            type: object
+            required: [question, expected, passed]
+            properties:
+              question: { type: string }
+              expected: { type: string, description: What the answer must say }
+              passed: { type: boolean }
+              reason: { type: string, description: Why it fails }
+    NotFound:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        unknown: { type: boolean, const: true }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }

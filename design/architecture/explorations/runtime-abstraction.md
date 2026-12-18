@@ -39,7 +39,7 @@ factory pushes every published agent again (`PUT`, same contract); nothing else 
 | :-- | :-- |
 | `factory-api/.../registry-agent-deployments.ts:120-127` | The factory writes Docker details: volume, subpath, tmpfs, plain `env`. |
 | `factory-api/.../llm-access.ts:52` | The factory picks the provider's variable names (`ANTHROPIC_BASE_URL`). |
-| `factory-api/.../docker-agent-eval.ts:56-60` | The factory starts the evaluation containers itself ([ADR 14](../decisions/0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)). |
+| `factory-api/.../docker-agent-eval.ts:56-60` | The factory starts the evaluation containers itself (ADR 14). |
 | `agent-registry/internal/docker/` | The registry runs the agents: token, vault, LLM key, revisions and containers mixed in one adapter. |
 | `compose.runtime.yml`, `scripts/remove-published-agents.sh` | Test and dev tooling bound to Docker. |
 

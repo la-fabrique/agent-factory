@@ -8,11 +8,8 @@ Feature: Evaluate the agent on its examples
     @e2e
     Scenario: Paul sees which of his examples fail, and why
       Given the agent "support-rh" is a draft
-      And the agent "support-rh" has the example "How many days of leave do I get?" whose answer must say "25 days"
-      And the agent "support-rh" has the example "How many RTT days do I get?" whose answer must say "10 days"
-      And the agent "support-rh" answers "You get 25 days of leave and no RTT days"
-      When the assistant evaluates the agent "support-rh"
-      And Paul opens the evaluation of the agent "support-rh" in the factory
+      And the evaluator gave the result where "How many days of leave do I get?" passes and "How many RTT days do I get?" fails for the agent "support-rh"
+      When Paul opens the evaluation of the agent "support-rh" in the factory
       Then the factory shows that the example "How many days of leave do I get?" passes
       And the factory shows that the example "How many RTT days do I get?" fails
       And Paul sees why the example "How many RTT days do I get?" fails
@@ -21,6 +18,6 @@ Feature: Evaluate the agent on its examples
 
     Scenario: Paul's example changes after the evaluation
       Given the agent "support-rh" is a draft
-      And all the examples of the agent "support-rh" pass
-      When the agent "support-rh" gets the example "How many RTT days do I get?" whose answer must say "12 days"
+      And the evaluator gave the result "5 of 5 examples pass" for the last definition of the agent "support-rh"
+      When the evaluator tells the factory that an example of the agent "support-rh" changed
       Then the factory shows that the evaluation of the agent "support-rh" is out of date

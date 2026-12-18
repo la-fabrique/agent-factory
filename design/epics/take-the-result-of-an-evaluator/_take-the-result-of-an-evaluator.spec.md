@@ -3,7 +3,7 @@ name: Take the result of an evaluator
 status: todo
 milestone: F10
 priority: 17
-adr: [5, 27]
+adr: [5, 27, 28]
 packages: [factory-api, factory-ui]
 ---
 
@@ -18,9 +18,9 @@ never calls the evaluator.
 
 ## Out of scope
 
-- Keeping the examples, running them and showing each example's result: epic "Evaluate an agent on its examples".
-- Browsing the history of the evaluations: epic "Browse the evaluations".
-- Writing the examples with Paul and fixing the agent: epic "Check an agent on examples".
+- Keeping the examples, running them and showing each example's result: epic "Evaluate an agent on its examples" of the agent-evaluator repository.
+- Browsing the history of the evaluations: epic "Browse the evaluations" of the agent-evaluator repository.
+- Writing the examples with Paul and fixing the agent: epic "Check an agent on examples" of the agent-evaluator repository.
 - Giving each agent an identity never given to another agent: epic "Delete an agent".
 
 ## Business rules

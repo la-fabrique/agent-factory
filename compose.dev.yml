@@ -87,7 +87,7 @@ services:
       - "127.0.0.1:${EVALUATOR_UI_PORT:-8087}:8080"
     # The texts, mounted over those of the image: a language is added or a text fixed without a new build.
     volumes:
-      - ./packages/evaluator-ui/public/locales:/usr/share/nginx/html/locales:ro
+      - ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-ui/public/locales:/usr/share/nginx/html/locales:ro
     depends_on:
       # The page signs in to Keycloak before calling evaluator-api.
       keycloak:

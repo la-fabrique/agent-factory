@@ -7,12 +7,11 @@ Feature: Declare ready an evaluated agent
 
     Scenario: Paul declares ready the agent he never evaluated
       Given the agent "support-rh" is a draft
-      And the agent "support-rh" has no example
       When Paul declares the agent "support-rh" ready in the factory
       Then the factory shows the agent "support-rh" in the state "Ready"
 
     Scenario: Paul declares the agent ready in the chat while an example fails
       Given the agent "support-rh" is a draft
-      And the example "How many RTT days do I get?" of the agent "support-rh" fails
+      And the evaluator gave the result "4 of 5 examples pass" for the last definition of the agent "support-rh"
       When Paul tells the assistant that the agent "support-rh" is ready
       Then the agent "support-rh" is not ready

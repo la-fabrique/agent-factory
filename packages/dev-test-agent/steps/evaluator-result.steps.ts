@@ -5,6 +5,7 @@ import {
     askAgentToEvaluate,
     digestOf,
     type EvaluationResult,
+    type ExampleResult,
     giveEvaluationResult,
     giveEvaluationResultWithoutEvaluator
 } from './clients/factory-evaluation.ts';
@@ -20,6 +21,12 @@ async function uidOf(agent: string): Promise<string> {
     return uid;
 }
 
+/** The result an evaluator gives for the agent's last definition. */
+async function resultFor(agent: string, examples: ExampleResult[]): Promise<EvaluationResult> {
+    const definition = await readWorkspaceFile(agent, `${agent}.yaml`);
+    return { uid: await uidOf(agent), definitionDigest: digestOf(definition), examples };
+}
+
 /** "4 of 5 examples pass", as an evaluator gives it for the agent's definition: one result per example. */
 async function resultOf(text: string, agent: string): Promise<EvaluationResult> {
     const [, passed = '', total = ''] = RESULT.exec(text) ?? [];
@@ -30,8 +37,7 @@ async function resultOf(text: string, agent: string): Promise<EvaluationResult> 
         passed: index < Number(passed),
         ...(index < Number(passed) ? {} : { reason: `The answer does not say "Answer ${index + 1}"` })
     }));
-    const definition = await readWorkspaceFile(agent, `${agent}.yaml`);
-    return { uid: await uidOf(agent), definitionDigest: digestOf(definition), examples };
+    return resultFor(agent, examples);
 }
 
 async function giveResult(text: string, agent: string): Promise<void> {
@@ -44,6 +50,21 @@ Given('the company has installed no evaluator', function (this: ScenarioWorld) {
 
 Given('the evaluator gave the result {quoted} for the last definition of the agent {quoted}', async (text: string, agent: string) => {
     await giveResult(text, agent);
+});
+
+Given(
+    'the evaluator gave the result where {quoted} passes and {quoted} fails for the agent {quoted}',
+    async (passing: string, failing: string, agent: string) => {
+        const examples = [
+            { question: passing, expected: '25 days', passed: true },
+            { question: failing, expected: '10 days', passed: false, reason: 'The answer does not say "10 days"' }
+        ];
+        await giveEvaluationResult(agent, await resultFor(agent, examples));
+    }
+);
+
+When('the evaluator tells the factory that an example of the agent {quoted} changed', async (agent: string) => {
+    await giveEvaluationResult(agent, { ...(await resultOf('5 of 5 examples pass', agent)), outOfDate: true });
 });
 
 // To the factory the scenario uses: one without an evaluator may refuse it.

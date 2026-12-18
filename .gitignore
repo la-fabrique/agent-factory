@@ -17,3 +17,6 @@ design/status.md
 # Environment variables files
 .env
 .env.local
+
+# The evaluator checked out by the CI (EVALUATOR_DIR)
+.evaluator/

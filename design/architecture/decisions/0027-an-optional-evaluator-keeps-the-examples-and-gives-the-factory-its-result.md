@@ -1,8 +1,8 @@
 ---
 status: accepted
 date: 2026-12-17
-elements: [assistant, mcpToolsServer, restApi, agentEvaluations, agentWorkspaces, evaluatorUi, evaluatorApi, evaluationsVolume, evaluatorRunner]
-supersedes: ["0002", "0015", "0024"]
+elements: [assistant, mcpToolsServer, restApi, agentEvaluations, agentWorkspaces, agentEvaluator]
+supersedes: ["0002"]
 superseded-by: null
 ---
 # 0027. An optional evaluator keeps the examples and gives the factory its result
@@ -11,10 +11,9 @@ superseded-by: null
 
 Evaluation is one of the platform's tools, next to the assistant, the factory and the deployment, and a company may
 install the platform without it. Until now, the factory kept the examples and reports beside the workspaces
-([ADR 15](0015-examples-and-reports-kept-beside-the-workspace.md)), served the assistant's only MCP tools, evaluation
-ones included ([ADR 2](0002-the-assistant-acts-only-through-factory-mcp-tools.md)), and called an agent evaluator
-behind its contract ([ADR 24](0024-an-agent-evaluator-evaluates-an-agent-behind-its-own-contract.md)). The factory
-could not work without an evaluator, and Paul could only read the last evaluation of an agent, in the factory.
+(ADR 15), served the assistant's only MCP tools, evaluation ones included
+([ADR 2](0002-the-assistant-acts-only-through-factory-mcp-tools.md)), and called an agent evaluator behind its
+contract (ADR 24). The factory could not work without an evaluator, and Paul could only read the last evaluation of an agent, in the factory.
 
 ## Options considered
 
@@ -37,7 +36,7 @@ The evaluator is an optional system of three containers:
 - `evaluator-api`: keeps the examples and reports in its own volume, serves the assistant's evaluation MCP tools, and
   has the agent evaluated by the runner;
 - `evaluator-runner`: the former agent evaluator, renamed, behind the same evaluator contract
-  ([agent-evaluator.openapi.yaml](../contracts/agent-evaluator.openapi.yaml)), now called by `evaluator-api`.
+  (`agent-evaluator.openapi.yaml`), now called by `evaluator-api`.
 
 Only the evaluator depends on the factory. `evaluator-api` reads from the factory the agent to evaluate (its uid, its
 definition and digest, its company tools still allowed to the creator's teams), or why it may not be evaluated; it

@@ -1,9 +1,0 @@
-{
-    "name": "evaluator-runner",
-    "private": true,
-    "type": "module",
-    "scripts": {
-        "start": "node src/main.ts",
-        "test": "node --test"
-    }
-}

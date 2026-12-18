@@ -1,8 +1,6 @@
 ---
 paths:
   - "packages/factory-api/**"
-  - "packages/evaluator-runner/**"
-  - "packages/evaluator-api/**"
 ---
 
 # Archétype domain-service : surfaces d'API et hexagone par module métier

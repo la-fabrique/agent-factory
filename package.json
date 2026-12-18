@@ -21,7 +21,6 @@
     "stack:verify:slow": "scripts/stack-verify.sh --slow",
     "stack:verify:real-llm": "scripts/stack-verify.sh --real-llm",
     "factory-ui:e2e": "scripts/web-app-e2e.sh factory-ui",
-    "evaluator-ui:e2e": "scripts/web-app-e2e.sh evaluator-ui",
     "worktree:merge": ".claude/skills/merge-worktree/scripts/worktree-merge.sh",
     "core-ui:update": ".claude/skills/update-core-ui/scripts/update-core-ui.sh",
     "check": "node scripts/architecture/check.mjs",

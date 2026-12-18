@@ -18,7 +18,7 @@ evaluator attached, an agent is never declared ready while one of its examples f
 
 ## Out of scope
 
-- Writing the examples with Paul and fixing the agent when one fails: epic "Check an agent on examples".
+- Writing the examples with Paul and fixing the agent when one fails: epic "Check an agent on examples" of the agent-evaluator repository.
 - Comparing a new version of a published agent with the previous one: a later epic ("evolve" in the vision).
 - Evaluating what a published agent answers to the people who use it: control of published agents (vision).
 - Paul writing or changing an example in the factory: only the assistant writes, as for the workspace.
@@ -34,9 +34,8 @@ evaluator attached, an agent is never declared ready while one of its examples f
 ## Decisions
 
 - Evaluating is optional: an agent with no example can be declared ready.
-- Only the assistant has an agent evaluated; Paul asks it in the chat. The evaluator keeps the examples and runs them,
-  the factory shows the last result it gives (epics "Take the result of an evaluator" and "Evaluate an agent on its
-  examples").
+- The evaluator keeps the examples and runs them, the factory shows the last result it gives (epic "Take the result
+  of an evaluator", and epic "Evaluate an agent on its examples" of the agent-evaluator repository).
 - During an evaluation the agent uses its real tools, including those that change data.
 - The evaluation is a mark next to the agent's state, like waiting for a tool, not a state of its own: evaluating
   is optional.

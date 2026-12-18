@@ -86,8 +86,6 @@ services:
       - ./design/epics:/epics:ro
       - ./packages/dev-test-agent/reports:/app/reports
       - definitions:/definitions
-      # Read only: where the scenarios check that the evaluator forgot the examples of a deleted agent.
-      - evaluations:/evaluations:ro
     depends_on:
       factory-api:
         condition: service_healthy
@@ -126,26 +124,4 @@ services:
       - definitions:/definitions
     depends_on:
       factory-ui:
-        condition: service_started
-
-  # The evaluator's browser evidence: Paul browses the evaluations of his agent in evaluator-ui.
-  evaluator-ui-e2e:
-    build:
-      context: packages/evaluator-ui
-      dockerfile: e2e/Dockerfile
-    profiles: [test]
-    environment:
-      EVALUATOR_UI_URL: http://evaluator-ui:8080
-      FACTORY_API_URL: http://factory-api:8080
-      EVALUATOR_API_URL: http://evaluator-api:8080
-      # The evaluation scenarios choose what the evaluated agent answers.
-      DEV_LLM_PROXY_URL: http://dev-llm-proxy:8080
-      # Emptied before each scenario: no agent of a previous scenario stays.
-      DEFINITIONS_DIR: /definitions
-    volumes:
-      - ./design/epics:/app/design/epics:ro
-      - ./packages/evaluator-ui/playwright-report:/app/packages/evaluator-ui/playwright-report
-      - definitions:/definitions
-    depends_on:
-      evaluator-ui:
         condition: service_started

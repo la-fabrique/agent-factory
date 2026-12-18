@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Usage: scripts/web-app-e2e.sh <factory-ui|evaluator-ui> [playwright test options…]
+# Usage: scripts/web-app-e2e.sh <factory-ui> [playwright test options…]
 # The browser evidence (packages/<web app>/playwright-report/epics.ndjson) is read by npm run spec:status.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 app=${1:-}
 case "$app" in
-  factory-ui | evaluator-ui) shift ;;
-  *) echo "usage: scripts/web-app-e2e.sh <factory-ui|evaluator-ui> [playwright test options…]" >&2; exit 2 ;;
+  factory-ui) shift ;;
+  *) echo "usage: scripts/web-app-e2e.sh <factory-ui> [playwright test options…]" >&2; exit 2 ;;
 esac
 
 compose=(docker compose -f compose.yml -f compose.dev.yml -f compose.test.yml)

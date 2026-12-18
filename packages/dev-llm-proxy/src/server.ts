@@ -77,7 +77,6 @@ function stream(reply: StreamedReply, response: ServerResponse): void {
 function evaluationReplyTo(request: MessagesRequest): StreamedReply {
     if (isJudgeRequest(request)) return { text: verdictOf(request) };
     const scenario = SCENARIOS[current];
-    if (scenario?.evaluatedReplies !== undefined) return streamedOf(scenario.evaluatedReplies[positionOf(request).step] ?? UNSCRIPTED_REPLY, request);
     return scenario?.evaluatedAnswer === undefined ? UNSCRIPTED_REPLY : { text: scenario.evaluatedAnswer };
 }
 

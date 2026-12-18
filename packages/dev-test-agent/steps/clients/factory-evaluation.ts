@@ -34,7 +34,8 @@ export async function askAgentToEvaluate(agent: string): Promise<AgentToEvaluate
     throw new Error(`agent to evaluate: HTTP ${response.status} ${JSON.stringify(body)}`);
 }
 
-export type EvaluationResult = { uid: string; definitionDigest: string; examples: ExampleResult[] };
+/** outOfDate: an example changed since the evaluation, as the evaluator tells the factory. */
+export type EvaluationResult = { uid: string; definitionDigest: string; examples: ExampleResult[]; outOfDate?: boolean };
 
 export async function giveEvaluationResult(agent: string, result: EvaluationResult): Promise<void> {
     const response = await offerEvaluationResult(agent, result, factoryApiUrl);
@@ -52,7 +53,7 @@ async function offerEvaluationResult(agent: string, result: EvaluationResult, ba
         await asTheEvaluatorFor('paul', {
             method: 'PUT',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ ...result, outOfDate: false })
+            body: JSON.stringify({ outOfDate: false, ...result })
         })
     );
 }

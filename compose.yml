@@ -1,5 +1,7 @@
 # The product's services only: the company's systems (registries, LLM, Keycloak, database) are reached at the
 # addresses given in the environment. compose.dev.yml stands them in and wires them; compose.test.yml adds the tests.
+# The optional evaluator is built from the agent-evaluator repository, checked out beside this one (EVALUATOR_DIR,
+# ../agent-evaluator by default).
 services:
   factory-api:
     build: packages/factory-api
@@ -50,7 +52,7 @@ services:
   # its own Keycloak client, for the evaluator-runner scope (EVALUATOR_RUNNER_SCOPE), and waits for it a little over
   # EVALUATION_TIMEOUT_MS. The factory never calls it.
   evaluator-api:
-    build: packages/evaluator-api
+    build: ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-api
     image: ai-build-evaluator-api:dev
     environment:
       - KEYCLOAK_ISSUER
@@ -70,9 +72,9 @@ services:
       interval: 2s
       retries: 15
 
-  # The evaluator's screens: Paul browses the evaluations of the agents of his teams. Read-only, behind evaluator-api.
+  # The evaluator's screens: Paul browses the evaluations of every agent. Read-only, behind evaluator-api.
   evaluator-ui:
-    build: packages/evaluator-ui
+    build: ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-ui
     image: ai-build-evaluator-ui:dev
     environment:
       # Where its menu leads back to the factory; empty, no link.
@@ -92,7 +94,7 @@ services:
   # model grades the answers. Only a client token with the agent-publisher role, for the evaluator-runner audience
   # (EVALUATOR_RUNNER_AUDIENCE), may call it: the evaluator API's.
   evaluator-runner:
-    build: packages/evaluator-runner
+    build: ${EVALUATOR_DIR:-../agent-evaluator}/packages/evaluator-runner
     image: ai-build-evaluator-runner:dev
     environment:
       - KEYCLOAK_ISSUER

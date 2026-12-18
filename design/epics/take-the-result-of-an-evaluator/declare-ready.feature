@@ -3,6 +3,7 @@ Feature: Declare ready an agent, with or without an evaluator
   Evaluating is optional: without an evaluator, Paul declares his agent ready and publishes it never evaluated. With
   one, an agent whose last result fails cannot be declared ready, even once a new definition makes it out of date.
 
+  @ADR-28
   Rule: Without an evaluator, an agent is declared ready without an evaluation
 
     @e2e

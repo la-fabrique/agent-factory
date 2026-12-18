@@ -107,8 +107,8 @@ mkdir -p "$reports"
 
 if [ "$mode" = ci ]; then
   # On CI the host user is not the runners' user: the report folders must be writable by both.
-  mkdir -p "$reports" packages/factory-ui/playwright-report packages/evaluator-ui/playwright-report
-  chmod a+rwx "$reports" packages/factory-ui/playwright-report packages/evaluator-ui/playwright-report
+  mkdir -p "$reports" packages/factory-ui/playwright-report
+  chmod a+rwx "$reports" packages/factory-ui/playwright-report
   # Every run is played to the end, even after a failure: each report must say where it stands.
   status=0
   echo "==> Scénarios (Cucumber) : passage complet, puis @slow"
@@ -116,7 +116,6 @@ if [ "$mode" = ci ]; then
   "${compose[@]}" run --rm --no-deps test-agent --profile slow || status=1
   echo "==> Preuves navigateur (@e2e)"
   "${compose[@]}" run --rm --build --no-deps factory-ui-e2e || status=1
-  "${compose[@]}" run --rm --build --no-deps evaluator-ui-e2e || status=1
   exit $status
 fi
 
