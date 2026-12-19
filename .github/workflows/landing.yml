@@ -23,6 +23,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      # GitHub Pages caches every file for 10 minutes: without a new URL, a browser can pair the new page with
+      # the old stylesheet.
+      - name: Version the stylesheet
+        run: |
+          sed -i "s|href=\"styles.css\"|href=\"styles.css?v=${GITHUB_SHA::12}\"|" packages/landing/index.html
+          grep -q 'href="styles.css?v=' packages/landing/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

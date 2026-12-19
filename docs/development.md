@@ -111,7 +111,7 @@ Paul's token.
 | `npm run landing:serve` | preview the public website on http://localhost:8090 |
 | `npm run factory-ui:e2e` | `@e2e` scenarios of the factory UI in a browser (`scripts/web-app-e2e.sh`), fresh stack with the LLM mock; an epic's features must be listed in `features` of the web app's `playwright.config.ts` (and in `paths` of `packages/dev-test-agent/cucumber.mjs` for `stack:verify`); each run replaces the browser evidence `playwright-report/epics.ndjson`, so `--grep` leaves the other scenarios without evidence |
 | `npm run ci:check` | dependencies and `npm run check`, without the stack (CI `check` job) |
-| `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job) |
+| `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job); a failed run leaves the containers' logs in `packages/dev-test-agent/reports/stack.log` |
 | `npm run spec:status` | progress of the epics (`design/status.md`) |
 | `npm run docs:review` | review one unit of the documentation with the agent `.github/agents/docs-reviewer.yaml` and print the issues it would file, without filing any (`ANTHROPIC_API_KEY` in `.env`); the `docs-review` workflow, started by hand (`gh workflow run docs-review`), files them, one unit per run, with the repository secret `ANTHROPIC_API_KEY`; its `dry-run` input only reports them |
 
