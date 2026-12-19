@@ -56,9 +56,10 @@ submit_agent_definition(yaml)        ──▶ rules ──▶ dry-run ──▶
 
 ## Consequences
 
-- Each published agent mounts only its own workspace, read-only; what it needs at run time (`AGENTS.md`, skills)
-  ships with its definition.
+- Each published agent mounts only its published version, read-only; what it needs at run time (`AGENTS.md`,
+  skills) ships with its definition.
 - Moving to another storage changes one adapter, not the rules.
 - A new Docker Agent rule is enforced as soon as the factory's image carries it.
-- No version history: the last file written replaces the previous one ([P4](../README.md#open-points)).
+- The workspace keeps no history: the last file written replaces the previous one; only published versions are kept
+  ([P4](../README.md#open-points)).
 - Data a published agent produces for a task is not in its workspace: it needs its own place.

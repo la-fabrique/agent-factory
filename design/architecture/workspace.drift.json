@@ -763,7 +763,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0019-a-published-agent-runs-a-version-of-its-workspace-frozen-at-publication.md",
+      "adr": "design/architecture/decisions/0019-published-agents-run-a-frozen-version-through-an-agent-deployer-one-per-runtime.md",
       "elements": [
         "agentPublication",
         "workspaceVolume",

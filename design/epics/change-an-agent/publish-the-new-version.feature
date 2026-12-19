@@ -1,4 +1,4 @@
-@ADR-4 @ADR-5 @ADR-6 @ADR-19
+@ADR-4 @ADR-5 @ADR-6
 Feature: Publish the new version
   Paul's new definition waits as a draft while his colleagues keep talking with the published version. Once Paul
   declares it ready and publishes it, the new version replaces the previous one under the same name.
