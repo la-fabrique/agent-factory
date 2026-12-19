@@ -148,7 +148,7 @@ func provider(deployment Deployment) struct{ key, baseURL string } {
 // workloadOf is checked before any secret is drawn; the agent's token and LLM key are added once drawn.
 func (d *Deployer) workloadOf(deployment Deployment, access ToolAccess) (Workload, error) {
 	llm := provider(deployment)
-	platform := []string{"AGENT_NAME", "DEFINITION_DIGEST", llm.baseURL, llm.key, tokenVariable}
+	platform := []string{"AGENT_NAME", "VERSION_DIGEST", llm.baseURL, llm.key, tokenVariable}
 	for _, variable := range platform {
 		if _, taken := access.Env[variable]; taken {
 			return Workload{}, fmt.Errorf("%w: a company tool's access names the platform's variable %s", ErrInvalid, variable)
@@ -157,13 +157,13 @@ func (d *Deployer) workloadOf(deployment Deployment, access ToolAccess) (Workloa
 	env := map[string]string{}
 	maps.Copy(env, access.Env)
 	env["AGENT_NAME"] = deployment.Name
-	env["DEFINITION_DIGEST"] = deployment.Package.Digest
+	env["VERSION_DIGEST"] = deployment.Package.Digest
 	env[llm.baseURL] = d.config.LLMBaseURL
 	return Workload{
 		Name:      deployment.Name,
 		Revision:  deployment.Revision,
 		Image:     deployment.Image,
-		Workspace: deployment.Package.Reference,
+		Workspace: versionFolderOf(deployment.Package),
 		Port:      deployment.Entry.Port,
 		Path:      deployment.Entry.Path,
 		Env:       env,

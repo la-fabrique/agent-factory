@@ -3,9 +3,11 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { createAgentsHandler } from '../src/api/rest/index.ts';
+import { newVersionOf } from '../src/modules/agents/domain/agent-state.ts';
 import type { Evaluations, PublishedAgents, RequestedTools, Workspaces } from '../src/modules/agents/index.ts';
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from '../src/modules/agents/index.ts';
 import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
+import { digestOf } from '../src/shared/digest.ts';
 
 // Volume en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
 function factory(
@@ -16,6 +18,8 @@ function factory(
         tools?: RequestedTool[];
         failing?: Record<string, string[]>;
         deactivated?: Record<string, string>;
+        publishedDigests?: Record<string, string>;
+        publishedByOthers?: string[];
         uidOf?: Workspaces['uidOf'];
     } = {}
 ) {
@@ -48,7 +52,11 @@ function factory(
             published,
             requestedTools,
             evaluations,
-            deactivations: { reasonOf: async name => options.deactivated?.[name] }
+            deactivations: { reasonOf: async name => options.deactivated?.[name] },
+            publishedVersions: {
+                isOurs: async name => !(options.publishedByOthers ?? []).includes(name),
+                digestOf: async name => options.publishedDigests?.[name]
+            }
         })
     };
 }
@@ -92,7 +100,7 @@ describe('états des agents', () => {
             { name: 'builder-assistant', state: 'published', hasWorkspace: false, waitsFor: [], blockedBy: [] },
             { name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
             { name: 'notes-de-frais', uid: 'uid-of-notes-de-frais', state: 'ready', hasWorkspace: true, waitsFor: [], blockedBy: [] },
-            { name: 'support-rh', uid: 'uid-of-support-rh', state: 'published', hasWorkspace: true, waitsFor: [], blockedBy: [] }
+            { name: 'support-rh', uid: 'uid-of-support-rh', state: 'published', hasWorkspace: true, waitsFor: [], blockedBy: [], newVersion: 'draft' }
         ]);
     });
 
@@ -258,5 +266,48 @@ describe('page des agents', () => {
 
     it('does not ask to check a draft on its examples without an evaluator', async () => {
         assert.deepEqual((await readAgentsPage(undefined, '/api/to-do', false)).body, { toDo: [] });
+    });
+});
+
+describe("nouvelle version d'un agent publié", () => {
+    it('ne marque rien quand le brouillon est la définition publiée', () => {
+        assert.equal(newVersionOf({ draft: 'd1', ready: 'd1', published: 'd1' }), undefined);
+    });
+
+    it('marque un brouillon plus récent que la définition publiée', () => {
+        assert.equal(newVersionOf({ draft: 'd2', ready: 'd1', published: 'd1' }), 'draft');
+    });
+
+    it('marque prête une nouvelle définition déclarée prête', () => {
+        assert.equal(newVersionOf({ draft: 'd2', ready: 'd2', published: 'd1' }), 'ready');
+    });
+
+    it('ne marque pas prête une définition dont on ignore si elle tourne', () => {
+        assert.equal(newVersionOf({ draft: 'd2', ready: 'd2' }), undefined);
+    });
+
+    it("donne la nouvelle version de l'agent publié, l'état restant publié", async () => {
+        const { list, declare } = factory({
+            workspaces: { 'support-rh': 'v2' },
+            published: ['support-rh'],
+            publishedDigests: { 'support-rh': digestOf('v1') }
+        });
+        assert.deepEqual(
+            (await list.execute()).map(({ state, newVersion }) => ({ state, newVersion })),
+            [{ state: 'published', newVersion: 'draft' }]
+        );
+        await declare.execute('support-rh');
+        assert.deepEqual(
+            (await list.execute()).map(({ state, newVersion }) => ({ state, newVersion })),
+            [{ state: 'published', newVersion: 'ready' }]
+        );
+    });
+
+    it("ne marque pas de nouvelle version sur le brouillon homonyme d'un agent que la factory n'a pas publié", async () => {
+        const { list } = factory({ workspaces: { conges: 'v1' }, published: ['conges'], publishedByOthers: ['conges'] });
+        assert.deepEqual(
+            (await list.execute()).map(({ state, newVersion }) => ({ state, newVersion })),
+            [{ state: 'published', newVersion: undefined }]
+        );
     });
 });

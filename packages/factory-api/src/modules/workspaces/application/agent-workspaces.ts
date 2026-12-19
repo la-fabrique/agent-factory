@@ -2,7 +2,8 @@ import { definitionPath, deletedAgentReason, isValidAgentName } from '../domain/
 import type { WorkspaceStorage } from './ports.ts';
 import { unstartedAgentReason } from './unstarted-agent.ts';
 
-// What the other modules keep in the workspaces: the agents, their checked definition and the ready marks.
+// What the other modules keep in the workspaces: the agents, their checked definition, the ready marks and the
+// published versions.
 export class AgentWorkspaces {
     private readonly storage: WorkspaceStorage;
 
@@ -41,6 +42,15 @@ export class AgentWorkspaces {
 
     async eraseReady(name: string): Promise<void> {
         if (isValidAgentName(name)) await this.storage.eraseReady(name);
+    }
+
+    /** Keeps the workspace as a published version and gives the digest of its files; refuses a workspace whose
+     * definition is no longer the one declared ready. */
+    async freezeVersion(name: string, readyDigest: string): Promise<string> {
+        if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
+        const version = await this.storage.freezeVersion(name, { path: definitionPath(name), digest: readyDigest });
+        if (version === undefined) throw new Error("sa définition a changé depuis qu'elle a été déclarée prête");
+        return version;
     }
 
     lastEvaluation(name: string): Promise<string | undefined> {

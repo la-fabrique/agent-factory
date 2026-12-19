@@ -13,6 +13,7 @@ export type EvaluationMark = { passed: number; total: number; outOfDate: boolean
  * chatLink: the chat page that opens a new conversation with the agent, for a published agent.
  * waitsFor: the requested tools it waits for; blockedBy: those among them that were refused.
  * evaluation: absent until the agent is evaluated.
+ * newVersion: the definition a published agent will run once published again; absent when it runs its last one.
  */
 export type Agent = {
     name: string;
@@ -22,6 +23,7 @@ export type Agent = {
     waitsFor: string[];
     blockedBy: string[];
     evaluation?: EvaluationMark;
+    newVersion?: 'draft' | 'ready';
 };
 
 /** One of Paul's examples, with its result once evaluated. */

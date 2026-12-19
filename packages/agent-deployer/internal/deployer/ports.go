@@ -20,7 +20,7 @@ type Workload struct {
 	Name     string
 	Revision string
 	Image    string
-	// The agent's workspace, by reference.
+	// The folder of the published version of the agent's workspace, relative to the definitions volume.
 	Workspace string
 	Env       map[string]string
 	// Digest of the versions of the company tools' access in Env.

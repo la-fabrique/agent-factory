@@ -22,7 +22,7 @@ They also let an agent run any command where it runs. Docker Agent's `serve` doe
 
 Native tools are allowed by default. Every agent, the assistant included, runs in its own container: image user
 (non-root), read-only root filesystem, writable tmpfs only, no capability, `no-new-privileges`, no host mount. A
-produced agent mounts only its definition folder, read-only, and joins only the runtime's agent network.
+produced agent mounts only its published version, read-only, and joins only the runtime's agent network.
 
 ## Consequences
 

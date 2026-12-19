@@ -9,7 +9,7 @@ superseded-by: null
 
 ## Context
 
-[ADR 6](0006-published-agents-run-through-an-agent-deployer.md) has one agent deployer per runtime. The first one runs Docker containers; Docker Sandboxes micro-VMs and Kubernetes come later. Every
+[ADR 6](0006-published-agents-run-a-frozen-version-through-an-agent-deployer-one-per-runtime.md) has one agent deployer per runtime. The first one runs Docker containers; Docker Sandboxes micro-VMs and Kubernetes come later. Every
 deployer does the same runtime-neutral work: serve the contract, draw the agent's token and write it to the vault,
 declare the LLM key's hash, declare the agent in the registry. Only starting and stopping the agent differs.
 

@@ -3,8 +3,10 @@ package deployer
 import (
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // Deployment is what the factory asks for one agent: names and references only, never a secret's value.
@@ -72,6 +74,9 @@ var (
 
 var namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
+// The digest names the folder of the published version: it must not lead elsewhere either.
+var digestPattern = regexp.MustCompile(`^(sha256:)?[0-9a-f]{64}$`)
+
 // The variables of each LLM provider that Docker Agent reads natively: the agent's key and the LLM's address.
 var providerVariables = map[string]struct{ key, baseURL string }{
 	"anthropic": {key: "ANTHROPIC_API_KEY", baseURL: "ANTHROPIC_BASE_URL"},
@@ -83,8 +88,8 @@ func (d Deployment) validate() error {
 		return fmt.Errorf("%w: agent name %q", ErrInvalid, d.Name)
 	case d.Revision == "" || d.Image == "":
 		return fmt.Errorf("%w: revision and engine image are required", ErrInvalid)
-	// The Docker deployer reads the workspace from a folder named after the reference: it must not leave it.
-	case !namePattern.MatchString(d.Package.Reference) || d.Package.Digest == "":
+	// The Docker deployer reads the version from a folder named after the reference and the digest: neither may leave it.
+	case !namePattern.MatchString(d.Package.Reference) || !digestPattern.MatchString(d.Package.Digest):
 		return fmt.Errorf("%w: package reference %q and its digest", ErrInvalid, d.Package.Reference)
 	case d.Entry.Protocol != "ag-ui" || d.Entry.Port <= 0:
 		return fmt.Errorf("%w: only an ag-ui entry with a port is served", ErrInvalid)
@@ -112,4 +117,10 @@ func (g Guarantees) missing(required []string) []string {
 		}
 	}
 	return missing
+}
+
+// The factory freezes each published version of a workspace there, outside every agent's own folder: a new draft
+// never reaches the running agent.
+func versionFolderOf(p Package) string {
+	return path.Join(".versions", p.Reference, strings.TrimPrefix(p.Digest, "sha256:"))
 }

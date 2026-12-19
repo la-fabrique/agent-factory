@@ -1,4 +1,4 @@
-@ADR-5 @ADR-6
+@ADR-5 @ADR-19
 Feature: Publish the agent
   Paul asks the assistant to publish the agent he has declared ready. The agent then runs
   on the platform and is offered in the chat.

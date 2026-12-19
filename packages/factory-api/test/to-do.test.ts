@@ -33,6 +33,12 @@ describe('à faire', () => {
         ]);
     });
 
+    it("demande de vérifier la nouvelle version en brouillon d'un agent publié", () => {
+        assert.deepEqual(toDoOf([agent('support-rh', 'published', { newVersion: 'draft' }), agent('conges', 'published', { newVersion: 'ready' })]), [
+            { agent: 'support-rh', action: 'check' }
+        ]);
+    });
+
     it('ne demande rien pour un agent en cours, prêt ou publié', () => {
         assert.deepEqual(toDoOf([agent('a', 'in-progress'), agent('b', 'ready'), agent('c', 'published')]), []);
     });

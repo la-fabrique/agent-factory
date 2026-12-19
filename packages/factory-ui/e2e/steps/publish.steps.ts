@@ -21,6 +21,9 @@ models:
     model: claude-haiku-5-5
 `;
 
+// What the assistant writes when Paul changes the HR support agent: it must cite the article of the regulation.
+export const REVISED_SUPPORT_RH_YAML = SUPPORT_RH_YAML.replace("règlement de l'entreprise.", "règlement de l'entreprise, en citant l'article.");
+
 Given('the HR support agent is ready', async ({ stack }) => {
     await stack.submitAgentDefinition('support-rh', SUPPORT_RH_YAML);
     await stack.declareAgentReady('support-rh');

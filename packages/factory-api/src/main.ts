@@ -18,13 +18,14 @@ import { AgentEvaluations, GiveAgentToEvaluate, TakeEvaluationResult } from './m
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
-import { VolumePublicationRecords } from './modules/publication/adapters/volume-publication-records.ts';
 import { DeactivateAgents, llmAccessOf, PublishAgent, TrackPublishedAgents, UsableCompanyTools } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
+import { VolumePublicationRecords } from './modules/workspaces/adapters/volume-publication-records.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
-import { AgentWorkspaces, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
+import { AgentWorkspaces, ChangeAgent, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
 import { AgentLocks } from './shared/agent-locks.ts';
+import { digestOf } from './shared/digest.ts';
 import { keycloakAccessTokens } from './shared/keycloak-access-token.ts';
 import { clientCredentialsToken } from './shared/keycloak-client-credentials.ts';
 
@@ -120,7 +121,11 @@ const listAgents = new ListAgents({
     published: publishedAgents,
     requestedTools,
     evaluations,
-    deactivations: { reasonOf: name => publicationRecords.deactivationOf(name) }
+    deactivations: { reasonOf: name => publicationRecords.deactivationOf(name) },
+    publishedVersions: {
+        isOurs: async name => (await publicationRecords.toolsOf(name)) !== undefined,
+        digestOf: name => publicationRecords.publishedDigestOf(name)
+    }
 });
 
 const server = createHttpServer(
@@ -137,14 +142,16 @@ const server = createHttpServer(
                 declareAgentReady,
                 publishAgent: new PublishAgent({
                     readiness,
-                    // Only a ready agent is published, and its draft is then the definition declared ready.
+                    // Only the draft that is still the definition declared ready is published: one submitted since is not.
                     definitions: {
                         of: async name => {
                             const [yaml, digest] = await Promise.all([workspaces.draftOf(name), workspaces.readyDigestOf(name)]);
-                            const parsed = yaml === undefined ? undefined : parser.parse(yaml);
-                            return parsed?.ok && digest !== undefined ? { definition: parsed.value, digest } : undefined;
+                            if (yaml === undefined || digest !== digestOf(yaml)) return undefined;
+                            const parsed = parser.parse(yaml);
+                            return parsed.ok ? { definition: parsed.value, digest } : undefined;
                         }
                     },
+                    versions: { freeze: (name, digest) => workspaces.freezeVersion(name, digest) },
                     owners: publishedAgents,
                     deployer: agentDeployer,
                     catalog,
@@ -158,6 +165,7 @@ const server = createHttpServer(
                         .filter(group => group !== '')
                 }),
                 startAgent: new StartAgent(storage),
+                changeAgent: new ChangeAgent(storage),
                 writeWorkspaceFile: new WriteWorkspaceFile(storage),
                 requestTool: new RequestTool({
                     registry: toolRegistry,

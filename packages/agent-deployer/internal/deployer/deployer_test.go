@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -207,7 +208,7 @@ func newFixture() fixture {
 func supportRh(revision string) Deployment {
 	return Deployment{
 		Name: "support-rh", Revision: revision, Image: "produced-agent:dev",
-		Package: Package{Reference: "support-rh", Digest: "sha256:1"},
+		Package: Package{Reference: "support-rh", Digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 		Entry:   Entry{Protocol: "ag-ui", Port: 8084, Path: "/ag-ui"},
 		Groups:  []string{"human-resources"},
 		LLM:     LLM{Provider: "anthropic", Models: []string{"claude-haiku-5-5"}},
@@ -320,6 +321,26 @@ func TestRefusesAWorkspaceReferenceOutsideItsFolder(t *testing.T) {
 	f := newFixture()
 	deployment := supportRh("r1")
 	deployment.Package.Reference = "../conges-paie"
+
+	if _, err := f.deployer.Deploy(context.Background(), deployment); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestTheAgentRunsTheVersionOfItsWorkspaceFrozenAtPublication(t *testing.T) {
+	f := newFixture()
+	f.deployAndWait(t, supportRh("r1"))
+
+	want := ".versions/support-rh/" + strings.Repeat("a", 64)
+	if len(f.runtime.started) != 1 || f.runtime.started[0].Workspace != want {
+		t.Errorf("started = %+v, want the workspace %s", f.runtime.started, want)
+	}
+}
+
+func TestRefusesADigestThatLeavesTheVersionFolder(t *testing.T) {
+	f := newFixture()
+	deployment := supportRh("r1")
+	deployment.Package.Digest = "../../conges-paie"
 
 	if _, err := f.deployer.Deploy(context.Background(), deployment); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("err = %v, want ErrInvalid", err)

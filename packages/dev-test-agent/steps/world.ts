@@ -36,6 +36,8 @@ export class ScenarioWorld extends World {
     workspace: { agent: string; files: string[]; file?: string } | undefined;
     /** The name the assistant proposed for the agent, before Paul agrees to it. */
     proposedName: string | undefined;
+    /** The agent Paul asked the assistant to change: the conversation goes on from its need, not from a new agent. */
+    changedAgent: string | undefined;
     /** Whether a factory without an evaluator took the result it was given. */
     resultTaken: boolean | undefined;
     /** What the factory gave an evaluator that asked for an agent to evaluate. */

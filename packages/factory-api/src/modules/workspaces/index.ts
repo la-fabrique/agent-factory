@@ -1,4 +1,5 @@
 export { AgentWorkspaces } from './application/agent-workspaces.ts';
+export { type AgentChange, ChangeAgent, NEED_PATH } from './application/change-agent.ts';
 export type { WorkspaceStorage } from './application/ports.ts';
 export { ReadWorkspace } from './application/read-workspace.ts';
 export { type AgentStart, StartAgent } from './application/start-agent.ts';

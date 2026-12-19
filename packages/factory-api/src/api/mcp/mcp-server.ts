@@ -7,7 +7,15 @@ import type { ListCompanyTools } from '../../modules/catalog/index.ts';
 import type { SubmissionResult, SubmitAgentDefinition } from '../../modules/definitions/index.ts';
 import type { PublicationResult, PublishAgent } from '../../modules/publication/index.ts';
 import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
-import type { AgentStart, FileWrite, StartAgent, WriteWorkspaceFile } from '../../modules/workspaces/index.ts';
+import {
+    type AgentChange,
+    type AgentStart,
+    type ChangeAgent,
+    type FileWrite,
+    NEED_PATH,
+    type StartAgent,
+    type WriteWorkspaceFile
+} from '../../modules/workspaces/index.ts';
 import { groupsOf } from '../../shared/keycloak-access-token.ts';
 import { pathOf, type RequestHandler } from '../http/index.ts';
 
@@ -17,6 +25,7 @@ export type AssistantToolsUseCases = {
     declareAgentReady: DeclareAgentReady;
     publishAgent: PublishAgent;
     startAgent: StartAgent;
+    changeAgent: ChangeAgent;
     writeWorkspaceFile: WriteWorkspaceFile;
     requestTool: RequestTool;
     followToolRequests: FollowToolRequests;
@@ -114,7 +123,21 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     return server;
 }
 
-function registerWorkspaceTools(server: McpServer, { startAgent, writeWorkspaceFile }: AssistantToolsUseCases, settings: AssistantToolsSettings): void {
+function registerWorkspaceTools(
+    server: McpServer,
+    { startAgent, changeAgent, writeWorkspaceFile }: AssistantToolsUseCases,
+    settings: AssistantToolsSettings
+): void {
+    server.registerTool(
+        'change_agent',
+        {
+            description:
+                "Reprend, pour le modifier, un agent que la factory connaît déjà, sous son propre nom : rend son besoin et sa définition actuels. L'agent garde son nom et son workspace : ne pas proposer de nom ni appeler start_agent. Repartir de ce besoin, le compléter avec l'utilisateur et le lui faire vérifier. Un agent inconnu est refusé.",
+            inputSchema: { name: z.string().describe("Nom de l'agent à modifier (exemple : support-rh)") },
+            annotations: { readOnlyHint: true }
+        },
+        async ({ name }): Promise<CallToolResult> => toChangeResult(await changeAgent.execute(name), settings)
+    );
     server.registerTool(
         'start_agent',
         {
@@ -178,6 +201,20 @@ function toRequestResult(result: RequestOutcome): CallToolResult {
         return { content: [{ type: 'text', text }], structuredContent: result };
     }
     return { content: [{ type: 'text', text: `Outil non demandé : ${result.reason}` }], structuredContent: result, isError: true };
+}
+
+function toChangeResult(result: AgentChange, { factoryUiUrl }: AssistantToolsSettings): CallToolResult {
+    if (result.status === 'refused') {
+        return { content: [{ type: 'text', text: `Agent non repris : ${result.reason}` }], structuredContent: result, isError: true };
+    }
+    const link = result.need === undefined || factoryUiUrl === undefined ? undefined : fileLinkOf(factoryUiUrl, result.name, NEED_PATH);
+    const need =
+        result.need === undefined
+            ? `Aucun besoin écrit : écrivez-le dans ${NEED_PATH} à partir de la définition, puis faites-le vérifier.`
+            : `Besoin actuel${link === undefined ? '' : ` (${link})`} :\n${result.need}`;
+    const definition = result.definition === undefined ? 'Aucune définition acceptée.' : `Définition actuelle :\n${result.definition}`;
+    const text = [`Agent « ${result.name} » repris sous son nom.`, need, definition].join('\n\n');
+    return { content: [{ type: 'text', text }], structuredContent: link === undefined ? result : { ...result, link } };
 }
 
 function toStartResult(result: AgentStart): CallToolResult {

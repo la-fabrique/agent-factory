@@ -2,7 +2,7 @@
 
 type ContentBlock = { type?: unknown };
 type Message = { role?: unknown; content?: unknown };
-export type MessagesRequest = { model?: unknown; messages?: unknown; tools?: unknown };
+export type MessagesRequest = { model?: unknown; system?: unknown; messages?: unknown; tools?: unknown };
 
 export type Position = { turn: number; step: number };
 
@@ -41,4 +41,9 @@ function textOf(content: unknown): string {
     if (typeof content === 'string') return content;
     const parts: { text?: unknown }[] = Array.isArray(content) ? content : [];
     return parts.flatMap(part => (typeof part.text === 'string' ? [part.text] : [])).join('\n');
+}
+
+// The system prompt Docker Agent sends: the agent's instruction, among what it adds.
+export function systemOf(request: MessagesRequest): string {
+    return textOf(request.system);
 }

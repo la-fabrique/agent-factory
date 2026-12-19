@@ -9,6 +9,8 @@ import type { Json } from '../src/shared/json.ts';
 const HAIKU: Json = { agents: { root: { model: 'haiku' } }, models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } } };
 const RH_DOCUMENTS = 'http://rh-documents.internal/mcp';
 const HR = ['human-resources'];
+const D1 = 'd1'.repeat(32);
+const V1 = 'f1'.repeat(32);
 const WITH_RH_DOCUMENTS: Json = {
     agents: {
         root: { model: 'haiku', toolsets: [{ type: 'mcp', remote: { url: RH_DOCUMENTS } }] },
@@ -44,14 +46,23 @@ function platform(
         tools?: CompanyTool[];
         entered?: Record<string, string[]>;
         volumeFull?: boolean;
+        versionsFull?: boolean;
     } = {}
 ) {
     const deployed = new Map<string, AgentDeployment>();
     const recorded = new Map<string, PublishedTool[]>();
+    const frozen: string[] = [];
+    const versions = {
+        freeze: async (name: string, readyDigest: string) => {
+            if (options.versionsFull) throw new Error('ENOSPC: no space left on device');
+            frozen.push(`${name}/${readyDigest}`);
+            return V1;
+        }
+    };
     const readiness: AgentReadiness = {
         of: async name => ((options.ready ?? ['support-rh']).includes(name) ? 'ready' : (options.drafts ?? []).includes(name) ? 'draft' : 'none')
     };
-    const definitions: AgentDefinitions = { of: async () => ({ definition: options.definition ?? HAIKU, digest: 'sha256:d1' }) };
+    const definitions: AgentDefinitions = { of: async () => ({ definition: options.definition ?? HAIKU, digest: D1 }) };
     const owners: AgentOwners = {
         ownerOf: async name => {
             if (options.registryDown) throw new Error("registre d'agents injoignable");
@@ -84,9 +95,11 @@ function platform(
     return {
         deployed,
         recorded,
+        frozen,
         publish: new PublishAgent({
             readiness,
             definitions,
+            versions,
             owners,
             deployer,
             catalog,
@@ -99,10 +112,25 @@ function platform(
 }
 
 describe('publier un agent', () => {
+    it('garde la version déclarée prête avant de la faire tourner', async () => {
+        const { publish, frozen, deployed } = platform();
+        await publish.execute({ name: 'support-rh', creatorTeams: HR });
+        assert.deepEqual(frozen, [`support-rh/${D1}`]);
+        assert.equal(deployed.get('support-rh')?.version, V1);
+    });
+
+    it('ne fait rien tourner quand la version ne peut pas être gardée', async () => {
+        const { publish, deployed } = platform({ versionsFull: true });
+        const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
+        assert.equal(result.status, 'refused');
+        assert.match(result.status === 'refused' ? result.reason : '', /version publiée/);
+        assert.equal(deployed.size, 0);
+    });
+
     it('déploie l’agent prêt avec sa définition déclarée prête', async () => {
         const { publish, deployed } = platform();
         assert.deepEqual(await publish.execute({ name: 'support-rh', creatorTeams: HR }), { status: 'published', name: 'support-rh' });
-        assert.equal(deployed.get('support-rh')?.digest, 'sha256:d1');
+        assert.equal(deployed.get('support-rh')?.version, V1);
     });
 
     it('publie l’agent pour tout le monde quand aucun groupe n’est choisi', async () => {

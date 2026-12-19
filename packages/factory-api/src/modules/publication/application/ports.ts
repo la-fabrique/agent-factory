@@ -16,8 +16,8 @@ export interface AgentDefinitions {
 /** What the factory asks the deployer to run: names and references only, never a secret. */
 export type AgentDeployment = {
     name: string;
-    /** The definition the agent runs: a new one restarts the agent. */
-    digest: string;
+    /** The published version the agent runs, by the digest of its files: a new one restarts the agent. */
+    version: string;
     /** The agent's own LLM key is limited to these models. */
     llm: { provider: string; models: string[] };
     /** Names of the company tools the agent uses: the deployer gives it their access. */
@@ -25,6 +25,13 @@ export type AgentDeployment = {
     /** The company's groups the chat offers the agent to; none: everyone. */
     groups: string[];
 };
+
+// The published agent runs a copy of its workspace: a new draft never reaches it.
+export interface AgentVersions {
+    /** Copies the workspace as a version and gives the digest of its files; fails when the copy does not hold the
+     * definition declared ready under that digest. */
+    freeze(name: string, readyDigest: string): Promise<string>;
+}
 
 // Errors carry a reason in French, given back to the assistant as is.
 export interface AgentOwners {
@@ -48,8 +55,9 @@ export interface CompanyToolAccess {
 
 // Kept by the factory beside the workspaces: the registry tells which agents run, not with which company tools.
 export interface PublicationRecords {
-    /** Replaces what was kept of the agent, a deactivation included. */
-    recordPublished(name: string, tools: PublishedTool[]): Promise<void>;
+    /** Replaces what was kept of the agent, a deactivation included. The digest is unknown for an agent tracked after
+     * its publication. */
+    recordPublished(name: string, tools: PublishedTool[], digest?: string): Promise<void>;
     /** Every agent recorded as published, with the company tools it was published with. */
     published(): Promise<Map<string, PublishedTool[]>>;
     /** The company tools the agent was published with, undefined when it is not recorded as published. */
@@ -79,7 +87,8 @@ export interface PublishedAgents {
     listPublished(): Promise<{ name: string }[]>;
 }
 
-// The factory keeps no copy of what it published: the last accepted definition is the closest to what the agent runs.
+// An agent published before the factory recorded what it published: its last accepted definition is the closest to
+// what it runs.
 /** The agent's last accepted definition, parsed; undefined when none is readable. */
 export interface LastDefinitions {
     of(name: string): Promise<Json | undefined>;

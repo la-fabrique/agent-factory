@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { VolumeWorkspaces } from '../src/modules/workspaces/adapters/volume-workspaces.ts';
 import { freeNameFor, normalizeAgentName } from '../src/modules/workspaces/domain/agent-name.ts';
 import { fileTheAssistantMayWrite, workspacePathOf } from '../src/modules/workspaces/domain/workspace-path.ts';
-import { AgentWorkspaces, ReadWorkspace, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
+import { AgentWorkspaces, ChangeAgent, ReadWorkspace, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
+import { digestOf } from '../src/shared/digest.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
 describe('agent name', () => {
@@ -196,4 +197,104 @@ describe('agent uid on the volume', () => {
         }));
 
     it('gives no uid to an agent without a workspace', () => volume(async storage => assert.equal(await storage.uidOf('support-rh'), undefined)));
+});
+
+describe('published versions on the volume', () => {
+    const volume = async (use: (workspaces: AgentWorkspaces, storage: VolumeWorkspaces, dir: string) => Promise<void>): Promise<void> => {
+        const dir = await mkdtemp(join(tmpdir(), 'versions-'));
+        try {
+            const storage = new VolumeWorkspaces(dir);
+            await use(new AgentWorkspaces(storage), storage, dir);
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    };
+    const versionFile = (dir: string, version: string, path: string) => readFile(join(dir, '.versions', 'support-rh', version, path), 'utf8');
+
+    it('keeps the published version when a new draft is saved', () =>
+        volume(async (workspaces, _storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            const version = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            await workspaces.saveDefinition('support-rh', 'v2');
+            assert.equal(await versionFile(dir, version, 'support-rh.yaml'), 'v1');
+        }));
+
+    it('gives the same version to the same files', () =>
+        volume(async (workspaces, _storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            const version = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            assert.equal(await workspaces.freezeVersion('support-rh', digestOf('v1')), version);
+            assert.deepEqual(await readdir(join(dir, '.versions', 'support-rh')), [version]);
+        }));
+
+    it('keeps a new version when a file other than the definition changed', () =>
+        volume(async (workspaces, storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            await storage.write('support-rh', 'scripts/leave.sh', 'echo 1');
+            const first = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            await storage.write('support-rh', 'scripts/leave.sh', 'echo 2');
+            const second = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            assert.notEqual(second, first);
+            assert.equal(await versionFile(dir, first, 'scripts/leave.sh'), 'echo 1');
+            assert.equal(await versionFile(dir, second, 'scripts/leave.sh'), 'echo 2');
+        }));
+
+    it('never names a version after the digest of its definition', () =>
+        volume(async workspaces => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            assert.notEqual(await workspaces.freezeVersion('support-rh', digestOf('v1')), digestOf('v1'));
+        }));
+
+    it('keeps nothing of a workspace whose definition is no longer the one declared ready', () =>
+        volume(async (workspaces, _storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            await workspaces.saveDefinition('support-rh', 'v2');
+            await assert.rejects(workspaces.freezeVersion('support-rh', digestOf('v1')), /définition a changé/);
+            assert.deepEqual(await readdir(join(dir, '.versions', 'support-rh')), []);
+        }));
+
+    it('deletes the versions with the agent', () =>
+        volume(async (workspaces, _storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            await workspaces.delete('support-rh');
+            assert.deepEqual(await readdir(join(dir, '.versions')), []);
+        }));
+
+    it('is not listed among the agents', () =>
+        volume(async (workspaces, storage) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            assert.deepEqual(await storage.names(), ['support-rh']);
+        }));
+});
+
+describe('change an agent', () => {
+    it('takes up the agent under its own name, from its need and its definition', async () => {
+        const storage = inMemoryStorage();
+        await storage.write('support-rh', 'need.md', '# Besoin');
+        await storage.write('support-rh', 'support-rh.yaml', 'agents: {}');
+        assert.deepEqual(await new ChangeAgent(storage).execute('support-rh'), {
+            status: 'opened',
+            name: 'support-rh',
+            need: '# Besoin',
+            definition: 'agents: {}'
+        });
+        assert.deepEqual(await storage.names(), ['support-rh']);
+    });
+
+    it('refuses an agent the factory does not know, without starting it', async () => {
+        const storage = inMemoryStorage();
+        const result = await new ChangeAgent(storage).execute('conges-rh');
+        assert.ok(result.status === 'refused' && result.reason.includes("la factory n'a pas d'agent « conges-rh »"), JSON.stringify(result));
+        assert.deepEqual(await storage.names(), []);
+    });
+
+    it('tells that a deleted agent was deleted', async () => {
+        const storage = inMemoryStorage();
+        await storage.write('support-rh', 'support-rh.yaml', 'agents: {}');
+        await storage.delete('support-rh');
+        const result = await new ChangeAgent(storage).execute('support-rh');
+        assert.ok(result.status === 'refused' && result.reason.includes('a été supprimé'), JSON.stringify(result));
+    });
 });

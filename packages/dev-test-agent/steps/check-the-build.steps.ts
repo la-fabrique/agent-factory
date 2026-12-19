@@ -7,7 +7,7 @@ import type { ScenarioWorld } from './world.ts';
 const PROPOSED_NAMES = /[«"“`']\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*[»"”`']/g;
 const FILE_LINK = /https?:\/\/\S+\/agents\/[^\s?]+\?file=[^\s)>»"]+/;
 
-function namesIn(reply: string): string[] {
+export function namesIn(reply: string): string[] {
     return [...reply.matchAll(PROPOSED_NAMES)].map(match => match[1] ?? '');
 }
 

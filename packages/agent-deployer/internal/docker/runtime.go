@@ -32,7 +32,7 @@ type Config struct {
 	Network string
 	// Prefixes the container names and labels them, so that two stacks on one Docker host stay apart.
 	Project string
-	// Holds every agent's workspace, one folder per agent: an agent mounts only its own.
+	// Holds every agent's workspace and published versions: an agent mounts only the version it serves.
 	DefinitionsVolume string
 	StartTimeout      time.Duration
 }
@@ -120,8 +120,8 @@ func (r *Runtime) Running(ctx context.Context) (map[string]deployer.Instance, er
 	return running, nil
 }
 
-// specOf hardens every agent the same way: non-root (image user), read-only root, no capability, and only its own
-// workspace, read-only.
+// specOf hardens every agent the same way: non-root (image user), read-only root, no capability, and only the
+// published version of its workspace, read-only.
 func (r *Runtime) specOf(w deployer.Workload) map[string]any {
 	port := fmt.Sprintf("%d/tcp", w.Port)
 	return map[string]any{

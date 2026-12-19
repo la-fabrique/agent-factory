@@ -8,6 +8,7 @@ import type {
     AgentLock,
     AgentOwners,
     AgentReadiness,
+    AgentVersions,
     CompanyToolAccess,
     PublicationRecords,
     PublishedTool
@@ -22,6 +23,7 @@ export type PublicationResult = { status: 'published'; name: string } | { status
 type Dependencies = {
     readiness: AgentReadiness;
     definitions: AgentDefinitions;
+    versions: AgentVersions;
     owners: AgentOwners;
     deployer: AgentDeployer;
     catalog: CompanyToolCatalog;
@@ -55,20 +57,32 @@ export class PublishAgent {
     private async publish({ name, groups = [], creatorTeams }: Publication): Promise<PublicationResult> {
         const refusal = this.groupsRefusal(groups) ?? (await this.readinessRefusal(name)) ?? (await this.registryRefusal(name));
         if (refusal !== undefined) return { status: 'refused', reason: refusal };
-        const deployment = await this.deploymentOf(name, creatorTeams);
-        if (typeof deployment === 'string') return { status: 'refused', reason: deployment };
+        const ready = await this.readyAgentOf(name, creatorTeams);
+        if (typeof ready === 'string') return { status: 'refused', reason: ready };
+        const frozen = await this.freezeVersion(name, ready.digest);
+        if ('refusal' in frozen) return { status: 'refused', reason: frozen.refusal };
+        const { llm, tools } = ready;
         try {
-            await this.deps.deployer.deploy({ ...deployment, tools: deployment.tools.map(tool => tool.name), groups: [...new Set(groups)] });
+            await this.deps.deployer.deploy({ name, version: frozen.version, llm, tools: tools.map(tool => tool.name), groups: [...new Set(groups)] });
         } catch (error) {
             return { status: 'refused', reason: `l'agent n'a pas démarré : ${reasonOf(error)}` };
         }
-        return this.recordPublished(name, deployment.tools);
+        return this.recordPublished(name, tools, ready.digest);
+    }
+
+    // Before the deployer is called: it mounts that version, never the workspace the assistant keeps changing.
+    private async freezeVersion(name: string, readyDigest: string): Promise<{ version: string } | { refusal: string }> {
+        try {
+            return { version: await this.deps.versions.freeze(name, readyDigest) };
+        } catch (error) {
+            return { refusal: `la version publiée de l'agent n'a pas pu être gardée : ${reasonOf(error)}` };
+        }
     }
 
     // An agent whose company tools are not kept would keep running once the IT withdraws one of them.
-    private async recordPublished(name: string, tools: PublishedTool[]): Promise<PublicationResult> {
+    private async recordPublished(name: string, tools: PublishedTool[], digest: string): Promise<PublicationResult> {
         try {
-            await this.deps.records.recordPublished(name, tools);
+            await this.deps.records.recordPublished(name, tools, digest);
             return { status: 'published', name };
         } catch (error) {
             const lost = `la factory n'a pas pu garder ses outils (${reasonOf(error)})`;
@@ -109,7 +123,7 @@ export class PublishAgent {
         }
     }
 
-    private async deploymentOf(name: string, creatorTeams: string[]): Promise<ToolsDeployment | string> {
+    private async readyAgentOf(name: string, creatorTeams: string[]): Promise<ReadyAgent | string> {
         const ready = await this.deps.definitions.of(name);
         if (ready === undefined) return `définition de l'agent « ${name} » illisible`;
         const outcome = llmAccessOf(ready.definition);
@@ -117,14 +131,15 @@ export class PublishAgent {
         try {
             const tools = await this.usableTools.of(ready.definition, creatorTeams);
             if (typeof tools === 'string') return tools;
-            return { name, digest: ready.digest, llm: outcome.access, tools: tools.map(({ name, title }) => ({ name, title })) };
+            return { digest: ready.digest, llm: outcome.access, tools: tools.map(({ name, title }) => ({ name, title })) };
         } catch (error) {
             return reasonOf(error);
         }
     }
 }
 
-/** A deployment whose company tools keep their title, for the factory to name them once the IT withdraws one. */
-type ToolsDeployment = Omit<AgentDeployment, 'groups' | 'tools'> & { tools: PublishedTool[] };
+/** What the definition declared ready asks for; its company tools keep their title, for the factory to name them once
+ * the IT withdraws one. */
+type ReadyAgent = { digest: string; llm: AgentDeployment['llm']; tools: PublishedTool[] };
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));

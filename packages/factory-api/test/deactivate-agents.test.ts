@@ -3,8 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { VolumePublicationRecords } from '../src/modules/publication/adapters/volume-publication-records.ts';
 import { DeactivateAgents, type PublishedTool } from '../src/modules/publication/index.ts';
+import { VolumePublicationRecords } from '../src/modules/workspaces/adapters/volume-publication-records.ts';
 import { AgentLocks } from '../src/shared/agent-locks.ts';
 
 const LEAVE: PublishedTool = { name: 'leave-balances', title: 'Leave balances' };

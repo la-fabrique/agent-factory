@@ -1,11 +1,11 @@
 ---
-status: accepted
-date: 2026-12-10
-elements: [agentDeployer, deployerApi, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry]
+status: superseded
+date: 2026-12-19
+elements: [agentDeployer, deployerApi, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, workspaceVolume]
 supersedes: null
-superseded-by: null
+superseded-by: "0019"
 ---
-# 0006. Published agents run through an agent deployer, one per runtime
+# 0006. Published agents run a frozen version through an agent deployer, one per runtime
 
 ## Context
 
@@ -14,6 +14,11 @@ offers. Whoever starts containers holds the Docker API, which is as good as root
 platform on several runtimes: Docker containers, Docker Sandboxes micro-VMs, Kubernetes. A company chooses one
 runtime for its installation and runs only on it. Running an agent mixes runtime-neutral work (agent token, LLM key,
 revisions) with what belongs to one runtime (volume, subpath, tmpfs, environment).
+
+Paul changes an agent he published: the assistant writes a new need and a new definition in the same workspace,
+while his colleagues keep talking with the published version until he publishes the new one. A new draft must never
+reach the running agent, not even when it starts again (crash, host restart). Each published version is kept, so
+that going back to a previous one becomes possible.
 
 ## Options considered
 
@@ -26,6 +31,13 @@ revisions) with what belongs to one runtime (volume, subpath, tmpfs, environment
   deployer, and the factory knows only the contract.
 - **Kubernetes as the only runtime**: standard tools, but neither micro-VMs through Docker Sandboxes nor plain
   containers, and a cluster for a few dozen agents ([H1](../README.md#hypotheses-to-confirm)).
+
+What the published agent reads:
+
+- **The live workspace**: nothing to copy, but a new draft reaches the running agent on its next start.
+- **The draft moved out of the served file**: the published file is written only at publication, but the draft, the
+  evaluation and the workspace screen change, and nothing keeps the previous versions.
+- **A version frozen at publication**: one copy per publication, every version kept, the draft untouched.
 
 ## Decision
 
@@ -45,18 +57,26 @@ The deployer:
 As run-side work kept out of the factory, the deployer draws the agent's token and LLM key, writes the token to the
 vault and declares the key's hash ([ADR 8](0008-llm-configured-in-docker-agent-one-key-per-agent.md)).
 
+On publication, before it calls the deployer, the factory copies the agent's workspace into
+`.versions/<name>/<digest>/` on the workspaces volume, `<digest>` being the fingerprint of the definition declared
+ready; a version already copied is not written again. The folder sits outside every workspace (no agent name starts
+with a dot), so a draft never reaches it. The package's reference and digest in the request name that version.
+
 The Docker deployer, through a proxy that opens only the Docker API's container and image endpoints:
 
 1. pulls the produced agent's image when it is missing, from the image registry, at the pinned tag;
-2. starts one hardened container per agent ([ADR 7](0007-native-tools-in-hardened-container.md)), with the agent's
-   workspace read-only and nothing else from the volume;
+2. starts one hardened container per agent ([ADR 7](0007-native-tools-in-hardened-container.md)), with the
+   published version of the agent's workspace, `.versions/<reference>/<digest>`, read-only, and nothing else from the
+   volume;
 3. on republication, replaces the container.
 
 ```
-factory-api ──PUT /agents/support-rh (contract)──▶ agent deployer ──▶ runtime: support-rh
+factory-api ──copies support-rh/──▶ .versions/support-rh/<digest>/
+factory-api ──PUT /agents/support-rh { package: support-rh, <digest> }──▶ agent deployer ──▶ runtime: support-rh
 agent deployer ──token──▶ vault        agent deployer ──key hash──▶ LLM key registry
 agent deployer ──"support-rh answers at <address>"──▶ agent registry ◀──reads── chat
 Docker deployer ──containers, images──▶ docker-proxy ──▶ Docker ──pull──▶ image registry
+Docker deployer ──mounts .versions/support-rh/<digest>/ read-only──▶ support-rh
 ```
 
 ## Consequences
@@ -66,10 +86,17 @@ Docker deployer ──containers, images──▶ docker-proxy ──▶ Docker 
 - The registry is a catalog: it runs nothing. An agent declared there is published, whoever declared it.
 - The deployer writes the registry with a Keycloak token of its own client; the factory keeps a registry token to
   read it and to request company tools.
-- The agent's workspace travels as one package by reference; until that package exists, the Docker deployer reads it
-  from the workspaces volume ([H3](../README.md#hypotheses-to-confirm)).
+- What runs is always the version declared ready and published, even after a restart.
+- The agent's workspace travels as one package by reference and digest; until that package exists, the Docker
+  deployer reads the published version from the workspaces volume ([H3](../README.md#hypotheses-to-confirm)).
+- Previous versions stay on the volume; going back to one is not built yet. Deleting an agent deletes its versions
+  with its workspace. The volume grows with each new version published; nothing prunes old ones.
+- A version is named after the definition only: republishing after a change of `AGENTS.md` or a skill, the definition
+  unchanged, copies nothing and the agent keeps the previous files, as the ready mark does
+  ([P13](../README.md#open-points)).
 - The registry's catalog is the list of published agents: when the company replaces its deployer, the factory reads
   the agents it published there and sends each one again to the new deployer. No other record to keep.
 - Deployers are written in Go ([ADR 13](0013-agent-deployers-are-written-in-go.md)).
 - A private image registry needs credentials on the deployer's side ([P10](../README.md#open-points)).
-- The model shows the Agent Deployer system and the publication calling it.
+- The model shows the Agent Deployer system and the publication calling it, the publication writing the versions in
+  the volume, and the published agent reading its version.

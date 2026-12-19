@@ -51,7 +51,7 @@ async function serve(request: IncomingMessage): Promise<[number, unknown?]> {
 
 const SUPPORT_RH = {
     name: 'support-rh',
-    digest: 'sha256:d1',
+    version: 'sha256:d1',
     llm: { provider: 'anthropic', models: ['claude-haiku-5-5'] },
     tools: ['rh-documents'],
     groups: [] as string[]
@@ -97,13 +97,13 @@ describe('faire tourner un agent par le deployer d’agents', () => {
         const first = deployer.requests.get('support-rh')?.revision;
         await agents.deploy({ ...SUPPORT_RH, groups: ['human-resources'] });
         assert.equal(deployer.requests.get('support-rh')?.revision, first);
-        await agents.deploy({ ...SUPPORT_RH, digest: 'sha256:d2' });
+        await agents.deploy({ ...SUPPORT_RH, version: 'sha256:d2' });
         assert.notEqual(deployer.requests.get('support-rh')?.revision, first);
     });
 
     it('attend que la nouvelle révision réponde, malgré l’agent précédent qui tourne encore', async () => {
         await agents.deploy(SUPPORT_RH);
-        await agents.deploy({ ...SUPPORT_RH, digest: 'sha256:d2' });
+        await agents.deploy({ ...SUPPORT_RH, version: 'sha256:d2' });
         assert.equal(deployer.served.get('support-rh'), deployer.requests.get('support-rh')?.revision);
     });
 

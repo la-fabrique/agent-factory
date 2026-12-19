@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { Before, chatUrl, Given, Then, When } from './fixtures.ts';
+import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
 
 Before(async ({ stack }) => {
     await stack.reset();
@@ -59,4 +60,13 @@ Then("Paul arrives in the company's chat", async ({ paul }) => {
 
 When('Paul chooses to describe a new agent from the factory', async ({ paul }) => {
     await paul.page.getByRole('link', { name: 'Describe a new agent' }).click();
+});
+
+Given('the published agent "{word}" has a new version that is a draft', async ({ stack }, agent: string) => {
+    await stack.submitAgentDefinition(agent, REVISED_SUPPORT_RH_YAML);
+});
+
+Then('the factory shows that the agent "{word}" has a new version "{word}"', async ({ paul }, agent: string, state: string) => {
+    await expect(paul.agent(agent).locator('[data-role="new-version"]')).toContainText('New version');
+    await expect(paul.agent(agent).locator('[data-role="new-version-state"]')).toHaveText(state);
 });
