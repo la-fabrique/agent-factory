@@ -1,9 +1,10 @@
 import { AppShell, type ShellCrumb, type ShellNavItem } from 'core-ui/AppShell';
-import { Bot, Library, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
+import { Bot, ClipboardCheck, Library, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { workspaceLinkOf } from '../features/agents/index.ts';
 import { logout } from '../shared/model/auth.ts';
+import { useDeploymentConfig } from '../shared/model/deployment.ts';
 import { useMe } from '../shared/model/session.tsx';
 import { assistantLinkOf, useSettings } from '../shared/model/settings.ts';
 import { PAGES, type Page } from './pages.ts';
@@ -20,6 +21,7 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
     const { t } = useTranslation();
     const me = useMe();
     const { chatUrl } = useSettings(menu);
+    const { evaluatorUrl } = useDeploymentConfig();
     // The home page is reached by the logo, not by the menu.
     const pages: ShellNavItem[] = (menu ? PAGES : [])
         .filter(item => item.path !== '/')
@@ -33,14 +35,18 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
     const describe: ShellNavItem[] = chatUrl
         ? [{ label: t('describeNewAgent'), icon: <MessageSquarePlus />, link: <NavLink href={assistantLinkOf(chatUrl)} /> }]
         : [];
-    const otherApps = chatUrl ? [{ label: t('openChat'), icon: <MessagesSquare />, link: <NavLink href={chatUrl} /> }] : undefined;
+    const otherApps: ShellNavItem[] = [
+        ...(chatUrl ? [{ label: t('openChat'), icon: <MessagesSquare />, link: <NavLink href={chatUrl} /> }] : []),
+        // Only when the company installed an evaluator: the factory works without one.
+        ...(evaluatorUrl && menu ? [{ label: t('openEvaluator'), icon: <ClipboardCheck />, link: <NavLink href={evaluatorUrl} /> }] : [])
+    ];
     return (
         <AppShell
             title={t('appTitle')}
             logo={<Bot />}
             home={<a href="/" aria-label={t('appTitle')} />}
             nav={[...describe, ...pages]}
-            otherApps={otherApps}
+            otherApps={otherApps.length > 0 ? otherApps : undefined}
             crumbs={crumbsOf(page, t)}
             user={{ name: me.name ?? me.username, detail: me.username }}
             onLogout={() => void logout()}

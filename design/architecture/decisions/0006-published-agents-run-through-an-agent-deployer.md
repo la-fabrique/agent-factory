@@ -72,7 +72,7 @@ Docker deployer ──containers, images──▶ docker-proxy ──▶ Docker 
 - The registry's catalog is the list of published agents: when the company replaces its deployer, the factory reads
   the agents it published there and sends each one again to the new deployer. No other record to keep.
 - Evaluations start their containers from the factory
-  ([ADR 14](0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md)): moving them to the
+  (ADR 14): moving them to the
   contract's `POST /runs`, provisional, is a later decision; until then the installation works on Docker only.
 - Deployers are written in Go ([ADR 18](0018-agent-deployers-are-written-in-go.md)).
 - A private image registry needs credentials on the deployer's side ([P10](../README.md#open-points)).

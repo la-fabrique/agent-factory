@@ -620,34 +620,6 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0014-evaluations-run-with-docker-agent-eval-through-a-container-runtime-wrapper.md",
-      "elements": [
-        "dockerAgentCli"
-      ],
-      "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0015-examples-and-reports-kept-beside-the-workspace.md",
-      "elements": [
-        "agentWorkspaces",
-        "mcpToolsServer"
-      ],
-      "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0016-one-fixed-llm-key-for-evaluations.md",
-      "elements": [
-        "dockerAgentCli"
-      ],
-      "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
       "adr": "design/architecture/decisions/0017-the-factory-api-requires-the-creators-keycloak-token.md",
       "elements": [
         "restApi"
@@ -705,16 +677,6 @@
         "mcpToolsServer",
         "toolRequests",
         "validatedMcpCatalog"
-      ],
-      "model": null,
-      "summary": "consistent with the model"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0024-an-agent-evaluator-evaluates-an-agent-behind-its-own-contract.md",
-      "elements": [
-        "agentEvaluations",
-        "dockerAgentCli"
       ],
       "model": null,
       "summary": "consistent with the model"

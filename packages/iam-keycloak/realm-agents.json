@@ -214,6 +214,14 @@
       ]
     },
     {
+      "username": "service-account-evaluator-api",
+      "enabled": true,
+      "serviceAccountClientId": "evaluator-api",
+      "realmRoles": [
+        "agent-publisher"
+      ]
+    },
+    {
       "username": "service-account-agent-deployer",
       "enabled": true,
       "serviceAccountClientId": "agent-deployer",
@@ -347,7 +355,7 @@
     {
       "clientId": "factory-api",
       "name": "factory-api",
-      "description": "Agent factory API: service account with the agent-publisher role. Has the agent deployer run and remove the published agents, the agent evaluator evaluate the others, reads them and keeps the tool requests in the agent registry.",
+      "description": "Agent factory API: service account with the agent-publisher role. Has the agent deployer run and remove the published agents, reads them and keeps the tool requests in the agent registry.",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
@@ -362,8 +370,84 @@
       ],
       "optionalClientScopes": [
         "agent-registry",
-        "agent-deployer",
-        "agent-evaluator"
+        "agent-deployer"
+      ]
+    },
+    {
+      "clientId": "evaluator-ui",
+      "name": "evaluator-ui",
+      "description": "Evaluator web app: public client, PKCE. The person's token targets the evaluator API, which relays it to the factory API to learn the agents of the person's teams: it names both audiences and carries the person's groups and realm roles.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8087/*",
+        "http://evaluator-ui:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8087",
+        "http://evaluator-ui:8080"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8087/*##http://evaluator-ui:8080/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience evaluator-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "evaluator-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "audience factory-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "factory-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "evaluator-api",
+      "name": "evaluator-api",
+      "description": "Evaluator API: service account with the agent-publisher role, for the evaluator runner only. Has the runner evaluate an agent that is not published.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "evaluator-api-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "evaluator-runner"
       ]
     },
     {
@@ -939,7 +1023,7 @@
     },
     {
       "name": "factory-api",
-      "description": "Audience of the factory API, with the person's groups and realm roles: the token the chat sends the factory's assistant",
+      "description": "Audiences of the factory API and of the evaluator API, with the person's groups and realm roles: the token the chat sends the factory's assistant, which it relays to both",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "true",
@@ -952,6 +1036,16 @@
           "protocolMapper": "oidc-audience-mapper",
           "config": {
             "included.custom.audience": "factory-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "audience evaluator-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "evaluator-api",
             "access.token.claim": "true",
             "id.token.claim": "false"
           }
@@ -1005,8 +1099,8 @@
       ]
     },
     {
-      "name": "agent-evaluator",
-      "description": "Audience of the agent evaluator",
+      "name": "evaluator-runner",
+      "description": "Audience of the evaluator runner",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "true",
@@ -1014,11 +1108,11 @@
       },
       "protocolMappers": [
         {
-          "name": "audience agent-evaluator",
+          "name": "audience evaluator-runner",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
           "config": {
-            "included.custom.audience": "agent-evaluator",
+            "included.custom.audience": "evaluator-runner",
             "access.token.claim": "true",
             "id.token.claim": "false"
           }

@@ -31,7 +31,7 @@
               {
                 "id": "restApi",
                 "name": "Factory REST API",
-                "description": "Exposes the agents' states, readiness and deletion, their evaluations, the company tools, the tool requests and the factory settings to the factory UI",
+                "description": "Exposes agents, company tools, tool requests and settings to the UI, and agents to evaluate to an evaluator",
                 "technology": "HTTP/JSON",
                 "properties": [
                   {
@@ -43,7 +43,7 @@
               {
                 "id": "mcpToolsServer",
                 "name": "Assistant MCP tools",
-                "description": "Exposes to the assistant the tools that start, write, check, evaluate and publish an agent",
+                "description": "Exposes to the assistant the tools that start, write, check and publish an agent",
                 "technology": "MCP, HTTP streamable",
                 "properties": [
                   {
@@ -127,7 +127,7 @@
               {
                 "id": "agentEvaluations",
                 "name": "Agent evaluations",
-                "description": "Keeps each agent's examples, has the agent evaluated on them and tells which pass and whether the result is out of date",
+                "description": "Gives an evaluator the agent to evaluate, keeps the last result it gives, tells whether it is out of date",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -139,7 +139,7 @@
               {
                 "id": "agentWorkspaces",
                 "name": "Agent workspaces",
-                "description": "Starts each agent's workspace and stores its files behind a storage port",
+                "description": "Starts each agent's workspace, gives it a uid never reused and stores its files behind a storage port",
                 "technology": "TypeScript",
                 "properties": [
                   {
@@ -163,7 +163,7 @@
           {
             "id": "workspaceVolume",
             "name": "Agent workspaces volume",
-            "description": "Holds one workspace per agent, with its files and validated definition, the ready marks, and each agent's examples and evaluation reports, never published",
+            "description": "Holds one workspace per agent, with its files, validated definition, ready mark and evaluation mark",
             "technology": "Docker volume",
             "tags": [
               "Database"
@@ -232,19 +232,14 @@
         "description": "Saves the validated definition with"
       },
       {
-        "from": "mcpToolsServer",
-        "to": "agentEvaluations",
-        "description": "Records the examples and has the agent evaluated with"
-      },
-      {
         "from": "agentEvaluations",
         "to": "agentWorkspaces",
-        "description": "Reads the definition, stores the examples and reports with"
+        "description": "Reads the definition digest, stores the results with"
       },
       {
         "from": "restApi",
         "to": "agentEvaluations",
-        "description": "Reads the examples and the evaluation results from"
+        "description": "Gives agents to evaluate, records and reads results with"
       },
       {
         "from": "agentStates",
@@ -398,9 +393,13 @@
       },
       {
         "from": "agentEvaluations",
-        "to": "evaluatorApi",
-        "description": "Has the agent evaluated on its examples by",
-        "technology": "HTTP/JSON, evaluator contract"
+        "to": "agentPublication",
+        "description": "Checks the company tools as a publication does with"
+      },
+      {
+        "from": "agentEvaluations",
+        "to": "definitionCheck",
+        "description": "Reads the LLM of the definition with"
       }
     ]
   },
@@ -770,80 +769,6 @@
           "from": "agentPublication",
           "to": "registryApi",
           "description": "Reads the published agent"
-        }
-      ]
-    },
-    {
-      "type": "dynamic",
-      "key": "evaluateAnAgent",
-      "scope": "agentFactory",
-      "title": "5. Paul has his agent evaluated on his examples",
-      "description": "The evaluator runs each example in a hardened container with the agent's tool access; nothing is published.",
-      "steps": [
-        {
-          "from": "assistant",
-          "to": "factoryApi",
-          "description": "Records Paul's examples and asks for an evaluation"
-        },
-        {
-          "from": "factoryApi",
-          "to": "workspaceVolume",
-          "description": "Stores the examples beside the workspace"
-        },
-        {
-          "from": "factoryApi",
-          "to": "evaluatorApi",
-          "description": "Asks to evaluate the agent on the examples"
-        },
-        {
-          "from": "evaluatorApi",
-          "to": "vault",
-          "description": "Reads the access of the agent's company tools"
-        },
-        {
-          "from": "evaluatorApi",
-          "to": "factoryDockerProxy",
-          "description": "Builds the image and runs one container per example"
-        },
-        {
-          "from": "factoryDockerProxy",
-          "to": "dockerEngine",
-          "description": "Relays the calls"
-        },
-        {
-          "from": "dockerEngine",
-          "to": "evaluatedAgent",
-          "description": "Runs the agent on one example, with its tools' access"
-        },
-        {
-          "from": "evaluatedAgent",
-          "to": "workspaceVolume",
-          "description": "Reads its workspace, read-only"
-        },
-        {
-          "from": "evaluatedAgent",
-          "to": "llm",
-          "description": "Answers the example"
-        },
-        {
-          "from": "evaluatedAgent",
-          "to": "validatedMcpServers",
-          "description": "Calls its real tools"
-        },
-        {
-          "from": "evaluatorApi",
-          "to": "llm",
-          "description": "Has the answer judged"
-        },
-        {
-          "from": "factoryApi",
-          "to": "evaluatorApi",
-          "description": "Reads the report: which examples pass"
-        },
-        {
-          "from": "factoryApi",
-          "to": "workspaceVolume",
-          "description": "Stores the report"
         }
       ]
     }

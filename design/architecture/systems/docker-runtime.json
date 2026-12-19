@@ -14,15 +14,9 @@
             "technology": "docker-socket-proxy"
           },
           {
-            "id": "factoryDockerProxy",
-            "name": "Evaluator Docker proxy",
-            "description": "Opens the Docker API's build, image and container endpoints to the agent evaluator",
-            "technology": "docker-socket-proxy"
-          },
-          {
             "id": "dockerEngine",
             "name": "Docker Engine",
-            "description": "Runs the produced agents' containers and the evaluation containers",
+            "description": "Runs the produced agents' containers",
             "technology": "Docker"
           },
           {
@@ -36,48 +30,11 @@
                 "value": "packages/produced-agent"
               }
             ]
-          },
-          {
-            "id": "evaluatedAgent",
-            "name": "Evaluated agent",
-            "description": "The creator's agent answering one example, one hardened container per case, never published",
-            "technology": "Docker Agent run --exec"
           }
         ]
       }
     ],
-    "relationships": [
-      {
-        "from": "factoryDockerProxy",
-        "to": "dockerEngine",
-        "description": "Relays build, image and container calls to",
-        "technology": "Socket Docker"
-      },
-      {
-        "from": "dockerEngine",
-        "to": "evaluatedAgent",
-        "description": "Runs",
-        "technology": "Container"
-      },
-      {
-        "from": "evaluatedAgent",
-        "to": "llm",
-        "description": "Calls",
-        "technology": "API Anthropic/OpenAI"
-      },
-      {
-        "from": "evaluatedAgent",
-        "to": "validatedMcpServers",
-        "description": "Calls, through its company tools,",
-        "technology": "MCP or HTTP"
-      },
-      {
-        "from": "evaluatedAgent",
-        "to": "workspaceVolume",
-        "description": "Reads its workspace, its only mounted folder, from",
-        "technology": "Files, read-only"
-      }
-    ]
+    "relationships": []
   },
   "views": [
     {

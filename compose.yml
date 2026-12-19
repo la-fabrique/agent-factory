@@ -34,78 +34,15 @@ services:
       - CHAT_URL
       # Base address of the factory UI: the assistant gives Paul <FACTORY_UI_URL>/agents/<name>?file=<path> to read a file.
       - FACTORY_UI_URL
-      # Evaluation: the agent evaluator runs the agent on Paul's examples; the factory calls it with its own Keycloak
-      # client, for the agent-evaluator scope (AGENT_EVALUATOR_SCOPE), and waits for it a little over EVALUATION_TIMEOUT_MS.
-      - AGENT_EVALUATOR_URL
-      - AGENT_EVALUATOR_SCOPE
-      - EVALUATION_TIMEOUT_MS
+      # "true" when an evaluator is attached to the factory: only then may it read the agents to evaluate and give their
+      # results, and does a failing example keep an agent from being ready. Unset, nothing is evaluated.
+      - EVALUATION_REQUIRED
     volumes:
       - definitions:/definitions
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
       interval: 2s
       retries: 15
-
-  # Evaluates an agent that is not published on Paul's examples, with Docker Agent's eval: each example runs in a
-  # container built from the base image and the produced-agent image, as hardened as a published agent, on the published
-  # agents' network, with the access of the agent's company tools read in the vault and the one evaluation key; the judge
-  # model grades the answers. Only a client token with the agent-publisher role, for the agent-evaluator audience
-  # (EVALUATOR_AUDIENCE), may call it.
-  agent-evaluator:
-    build: packages/agent-evaluator
-    image: ai-build-agent-evaluator:dev
-    environment:
-      - KEYCLOAK_ISSUER
-      - EVALUATOR_AUDIENCE
-      # The vault where the IT enters the access of each company tool, at <OPENBAO_COMPANY_TOOLS_MOUNT>/<tool>.
-      - OPENBAO_URL
-      - OPENBAO_TOKEN
-      - OPENBAO_COMPANY_TOOLS_MOUNT
-      - LLM_BASE_URL
-      - EVALUATION_BASE_IMAGE
-      - EVALUATION_JUDGE_MODEL
-      - EVALUATION_LLM_KEY
-      - EVALUATION_TIMEOUT_MS
-      - DOCKER_HOST=tcp://evaluator-docker-proxy:2375
-      - EVALUATION_NETWORK=${COMPOSE_PROJECT_NAME}-runtime_agents
-      # Each evaluated agent mounts only its own folder of this volume.
-      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
-    volumes:
-      - definitions:/definitions:ro
-    read_only: true
-    tmpfs:
-      - /tmp:uid=1000,gid=1000
-      - /home/node:uid=1000,gid=1000
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    networks: [default, evaluator-docker]
-    depends_on:
-      evaluator-docker-proxy:
-        condition: service_started
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
-      interval: 2s
-      retries: 15
-
-  # Docker Engine API for the evaluations: containers, images and builds. Only agent-evaluator reaches it, on its own
-  # network: the evaluated agents run on the agents network, from where they must not start any container on the host.
-  evaluator-docker-proxy:
-    image: tecnativa/docker-socket-proxy:v0.4.1
-    environment:
-      BUILD: 1
-      CONTAINERS: 1
-      IMAGES: 1
-      POST: 1
-      DELETE: 1
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    read_only: true
-    tmpfs:
-      - /run
-      - /tmp
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    networks: [evaluator-docker]
 
   # The company's catalog of agents, where the chat finds them: it runs none of them.
   agent-registry:
@@ -197,6 +134,9 @@ services:
   factory-ui:
     build: packages/factory-ui
     image: ai-build-factory-ui:dev
+    environment:
+      # The evaluator's screens, when the company installed one; empty, no link.
+      EVALUATOR_UI_URL: ${EVALUATOR_UI_URL:-}
     read_only: true
     tmpfs:
       - /tmp
@@ -215,10 +155,7 @@ networks:
   control:
     external: true
     name: ${COMPOSE_PROJECT_NAME}-runtime_control
-  # agent-evaluator and its Docker proxy only.
-  evaluator-docker:
-    internal: true
 
 volumes:
-  # Only factory-api writes here, so every definition in it has passed the checks; agent-evaluator reads it.
+  # Only factory-api writes here, so every definition in it has passed the checks.
   definitions:

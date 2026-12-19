@@ -43,22 +43,13 @@ export class AgentWorkspaces {
         if (isValidAgentName(name)) await this.storage.eraseReady(name);
     }
 
-    async examples(name: string): Promise<Map<string, string>> {
-        return isValidAgentName(name) ? this.storage.examples(name) : new Map();
-    }
-
-    async writeExample(name: string, id: string, content: string): Promise<void> {
-        if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
-        await this.storage.writeExample(name, id, content);
-    }
-
     lastEvaluation(name: string): Promise<string | undefined> {
         return isValidAgentName(name) ? this.storage.lastEvaluation(name) : Promise.resolve(undefined);
     }
 
-    async writeEvaluation(name: string, summary: string, report: string): Promise<void> {
+    async writeEvaluation(name: string, result: string): Promise<void> {
         if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
-        await this.storage.writeEvaluation(name, summary, report);
+        await this.storage.writeEvaluation(name, result);
     }
 
     /** Why the agent has no workspace to work on; undefined when it has one. */

@@ -15,7 +15,7 @@ a container. Scope: `design/vision.md`.
 
 | Package | Role |
 |---|---|
-| `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, examples and evaluation, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run |
+| `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives |
 | `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant`, and its opening message makes it speak first in each new chat conversation |
 | `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent deployer, one container per agent; not built by Compose (`npm run produced-agent:build`) |
 | `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
@@ -24,9 +24,10 @@ a container. Scope: `design/vision.md`.
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
 | `agent-registry` | the company's agent registry: agentregistry (Go), a catalog with an External runtime only: it runs no agent, it gives the chat the address each agent answers at |
 | `agent-deployer` | the Docker agent deployer (Go): serves the deployer contract (`design/architecture/contracts/agent-deployer.openapi.yaml`), runs each published agent in a container, draws its token and its LLM key, gives it the access of its company tools, and declares it in the agent registry |
-| `agent-evaluator` | the Docker Agent evaluator (TypeScript): serves the evaluator contract (`design/architecture/contracts/agent-evaluator.openapi.yaml`), evaluates an agent that is not published on the creator's examples with Docker Agent's eval, one hardened container per example, with the access of its company tools; never declares it in the agent registry |
 | `dev-payroll-mcp` | simulated payroll software (MCP, Streamable HTTP), reached by the scenarios' company tools at `http://payroll.dev.internal/mcp`; tells which `Authorization` each tool call carried (`GET /calls`); scenarios only (`compose.test.yml`) |
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the definitions volume |
+
+The optional evaluator lives in the agent-evaluator repository: the stack of this one runs none.
 
 The chat where people talk with the agents is [Agent Chat](https://github.com/la-fabrique/agent-chat), outside this
 repository: it reads the agents and their AG-UI address from the agent registry. `compose.dev.yml` runs its published
@@ -82,9 +83,7 @@ person's token for it; factory-api gets one by client credentials with its clien
 with its client `agent-deployer`, and `scripts/agent-runtime.sh` with `agent-publisher` to declare the assistant: all
 hold the realm role `agent-publisher`, which applies, deletes and sees every agent. The script prepares the company
 tools as `jean`, with his `resource-admin` role. The agent deployer requires a token with that role for
-the audience `agent-deployer` (optional scope of `factory-api` and `agent-publisher`). The agent evaluator requires a
-token with that role and no person behind it, for the audience `agent-evaluator` (optional scope of `factory-api`
-only). `dev-test-agent` reads the
+the audience `agent-deployer` (optional scope of `factory-api` and `agent-publisher`). `dev-test-agent` reads the
 registry as a person (`paul` by default) or as `agent-publisher`, prepares the company tools as `jean`, and calls the
 deployer as `agent-publisher`.
 
@@ -103,11 +102,11 @@ Paul's token.
 | `npm run stack:up` | stack with the real LLM (`ANTHROPIC_API_KEY` in `.env`, not versioned) |
 | `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
 | `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; the assistant, the published agents and factory-api take their binary from it |
-| `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up`, `stack:verify` and `factory-ui:e2e` before Compose |
+| `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up`, `stack:verify` and `<web app>:e2e` before Compose |
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
 | `npm run landing:serve` | preview the public website on http://localhost:8090 |
-| `npm run factory-ui:e2e` | `@e2e` scenarios in a browser, fresh stack with the LLM mock; an epic's features must be listed in `features` of `packages/factory-ui/playwright.config.ts` (and in `paths` of `packages/dev-test-agent/cucumber.mjs` for `stack:verify`); each run replaces the browser evidence `playwright-report/epics.ndjson`, so `--grep` leaves the other scenarios without evidence |
+| `npm run factory-ui:e2e` | `@e2e` scenarios of the factory UI in a browser (`scripts/web-app-e2e.sh`), fresh stack with the LLM mock; an epic's features must be listed in `features` of the web app's `playwright.config.ts` (and in `paths` of `packages/dev-test-agent/cucumber.mjs` for `stack:verify`); each run replaces the browser evidence `playwright-report/epics.ndjson`, so `--grep` leaves the other scenarios without evidence |
 | `npm run ci:check` | dependencies and `npm run check`, without the stack (CI `check` job) |
 | `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job) |
 | `npm run spec:status` | progress of the epics (`design/status.md`) |
@@ -142,7 +141,6 @@ of type `mcp`.
 | the assistant (`list_validated_mcp_servers`) | the tools of the creator's teams with their toolset to copy, from the token it relays (`groups` claim of the `factory-api` scope) |
 | factory-api, in OpenBao (token `dev-factory-api-vault-token`, `company-tools/subkeys/*`) | the names of the values entered, never a value |
 | the agent deployer, in OpenBao (token `dev-agent-deployer-vault-token`, `company-tools/data/*`) | the values of the tools a published agent uses, at each start |
-| the agent evaluator, in OpenBao (token `dev-agent-evaluator-vault-token`, `company-tools/data/*`) | the values of the tools of an agent under evaluation, at each evaluation |
 
 A definition's toolset that carries access (type `mcp`, `api`, `openapi`, `a2a`, or an address, a command, headers,
 an environment) must copy a company tool exactly, except `tools` and `instruction`; otherwise it is refused, as a key
@@ -227,49 +225,39 @@ give it to Paul; when empty, it gets no link. A published agent mounts its works
 
 ## Evaluating an agent
 
-Paul gives the assistant examples: a question and what the answer must say. Two MCP tools of factory-api:
+Evaluation is optional: the factory works without an evaluator, and an agent is then declared ready and published
+without an evaluation. `EVALUATION_REQUIRED=true` on factory-api attaches an evaluator: only then does factory-api open
+its routes for evaluators, show the result, and refuse `declare_agent_ready` on a failing example. Otherwise
+(`false` or empty; `false` in the development stack; any other value stops factory-api at start) those routes answer `404` without `unknown`, and no result kept from before counts.
+The factory never calls the evaluator: the evaluator reads the agent from the factory and gives it the result. The
+scenarios (`compose.test.yml`) attach one and play it themselves, through those routes.
 
-- `add_example {agent, question, expected}`: writes the example as a Docker Agent eval case in
-  `.evaluations/<agent>/cases/<id>.json` of the definitions volume, beside the workspaces, never in one: a published
-  agent cannot read the expected answers. The id comes from the question, so the same question replaces its example.
-- `evaluate_agent {agent}`: has the agent evaluator evaluate the agent on its examples, and keeps the result in
-  `.evaluations/<agent>/results/` (timestamped report, and `last.summary` with the results and the fingerprints of the
-  definition and examples evaluated). An example without a result fails. Its reply lists each example: passes, or
-  fails with what the answer must say and why.
+Each web app leads to the other through its menu, from the address its container gets at start: `EVALUATOR_UI_URL`
+for factory-ui, `FACTORY_UI_URL` for evaluator-ui, written into `/config.json` (an nginx template, the file system
+staying read-only; the Vite server serves the same file in development). Empty, the link is left out: a factory
+without an evaluator shows none. factory-api never gets the evaluator's address.
 
-factory-api sends the agent evaluator (`AGENT_EVALUATOR_URL`, contract
-`design/architecture/contracts/agent-evaluator.openapi.yaml`) the agent by names and references, as a publication does:
-the produced-agent image (`PUBLISHED_AGENT_IMAGE`), its workspace and the digest of its last accepted definition, its
-LLM models, the names of its company tools, and the examples (`POST /evaluations`); it then reads the state until the
-evaluation is `done` or `failed` (`GET /evaluations/{id}`), one minute longer than `EVALUATION_TIMEOUT_MS`, the
-evaluator's own limit, so that a run the evaluator stops still gives its reason. Before that, factory-api checks the
-agent's company tools as a publication does (still prepared, still for the creator's teams, access entered).
-factory-api never reaches Docker nor reads a tool's access.
+`GET /api/settings` of factory-api says `evaluation: true` only when an evaluator is attached. Otherwise factory-ui
+shows nothing of the evaluation: no tab, its page leads back to the workspace, the home page asks no check on
+examples, and factory-api answers `404` on `/api/agents/<name>/evaluation`. With one, the page of the last result
+leads to the evaluator's screens.
 
-agent-evaluator refuses a workspace whose definition does not have that digest, reads the access of each company tool
-in OpenBao, then runs `docker-agent eval`: one image per run from `EVALUATION_BASE_IMAGE` and the Docker Agent of the
-produced-agent image, then each example in a container. Its `--container-runtime` is
-`bin/evaluation-container-runtime.sh`: the `docker` CLI, except that each case runs like a published agent (agent's
-folder of `DEFINITIONS_VOLUME` read-only, network `EVALUATION_NETWORK`, no capability, read-only root, no
-`--privileged`). Each container gets the variables of the agent's tools (passed by name, never on a command line); a
-tool variable the evaluation sets itself (`ANTHROPIC_API_KEY`…), or that the evaluator or the `docker` CLI reads
-(`EVALUATION_NETWORK`, `HTTPS_PROXY`…), fails the evaluation. Neither a value of a tool's access nor the evaluation's
-LLM key shows in a reason given back: it is masked, even in the judge's words. agent-evaluator reaches Docker through
-`evaluator-docker-proxy` (containers, images and builds), on the `evaluator-docker` network it alone joins. Each case
-and the judge (`EVALUATION_JUDGE_MODEL`) call the LLM at `LLM_BASE_URL` with the one key `EVALUATION_LLM_KEY`.
-Evaluations are kept in memory: a restart loses those in progress.
+factory-api, for evaluators, with the person's token (audience `factory-api`, role `agent-editor`), as written in
+`design/architecture/contracts/factory-for-evaluators.openapi.yaml`:
 
-Paul reads the evaluation at `/agents/<name>/evaluation` (`GET /api/agents/<name>/evaluation`); the agent list shows
-`1 of 2 examples pass` next to an evaluated agent's state. A new definition or a changed example makes the evaluation
-out of date. A last evaluation with a failing example, even out of date, refuses `declare_agent_ready`; an agent never
-evaluated can be declared ready. Deleting an agent deletes its evaluations.
+- `GET /api/agents/<name>/to-evaluate`: the agent's uid, the digest of its last accepted definition, its LLM models and
+  the names of its company tools, once checked as a publication does (still prepared, still for the creator's teams,
+  access entered); `409` with the uid and the reason when it may not be evaluated, `404` when the factory does not know
+  it.
+- `PUT /api/agents/<name>/evaluation`: the result `{uid, definitionDigest, outOfDate, examples: [{question, expected,
+  passed, reason}]}`, kept in `.evaluations/<agent>/result.json` of the definitions volume; `404` when the uid is no
+  longer the agent's.
 
-With the LLM mock, every call with the evaluation key (`EVALUATION_API_KEY` of `dev-llm-proxy`) is an evaluation: a
-judge request (with `output_config`) passes when the response holds the text quoted in the criterion, and the
-evaluated agent answers the `evaluatedAnswer` of the active script (`answer-without-rtt`, `answer-every-example`), or
-follows its `evaluatedReplies` (`evaluate-the-leave-balance`: calls `read_leave_balance` on the payroll software,
-then concludes).
-Both scripts also have the assistant evaluate the agent when Paul asks it first thing.
+Paul reads the last result at `/agents/<name>/evaluation` (`GET /api/agents/<name>/evaluation`); the agent list shows
+`1 of 2 examples pass` next to an evaluated agent's state. A new definition, or a changed example the evaluator
+reports, makes the result out of date. A last result with a failing example, even out of date, refuses
+`declare_agent_ready`; an agent never evaluated can be declared ready. Deleting an agent deletes its result in the
+factory.
 
 ## Building an agent step by step
 
@@ -278,15 +266,7 @@ only once Paul agrees to it), the need, then the tools and the definition. The m
 skill in `packages/builder-assistant/skills/<step>/SKILL.md`, which the image installs in
 `/home/docker-agent/.agents/skills/` (`skills: true` in `builder-assistant.yaml`). The first one, `need`, writes
 `need.md` (who uses the agent, what it answers, what it must not do, its sources) with `write_workspace_file`, gives
-Paul the link and asks him to check it. The last one, `examples`, starts once the factory accepts the definition: the
-assistant offers examples (one the agent must not answer included), records with `add_example` only those Paul accepts
-or gives with what the answer must say, has the agent evaluated, and fixes the agent, never the example, until all pass.
-
-With the LLM mock, `finish-with-rh-documents` follows the accepted definition with the examples offer, and each of
-Paul's answers selects its script: `accept-the-offered-example`, `decline-the-offered-example`,
-`record-the-rtt-example`, `ask-what-the-answer-must-say`, `fix-the-agent-for-rtt` (new definition, evaluated again,
-every example passing), `keep-the-rtt-example` (refuses to change what the example expects) and
-`correct-the-rtt-example`.
+Paul the link and asks him to check it.
 
 With the LLM mock, `build-support-rh` (the default script) plays this conversation turn by turn: name proposed, agent
 started, need written, tools offered, definition submitted. A message that changes the course selects its own
@@ -327,7 +307,7 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   in OpenBao at `agent-tokens/<name>` where the chat reads it, and the agent's own LLM key, declared by its SHA-256 in
   the LLM key registry with the definition's models only. The agent reaches the LLM at the deployer's `LLM_BASE_URL`
   in the native variables of its provider (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`; only Anthropic is supported).
-  `dev-llm-proxy` accepts only these keys, plus the assistant's and the evaluations' fixed keys.
+  `dev-llm-proxy` accepts only these keys, plus the assistant's fixed key.
 - For each start, the deployer also reads in OpenBao (`company-tools/<tool>`) the values the IT entered for the
   company tools the factory named, and gives them to the agent as environment variables, the names Docker Agent reads
   in `${env.NAME}`: nothing of the other tools. A tool without values in OpenBao, or whose latest version the IT
@@ -358,7 +338,7 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
 - The deployer's state is the runtime's: a restarted deployer reads the running agents, their revision and address
   from their container labels.
 - `scripts/remove-published-agents.sh` removes the agents' containers (`stack:down`, `stack:verify`,
-  `factory-ui:e2e`): Compose does not know them.
+  `<web app>:e2e`): Compose does not know them.
 - In development the image is `ai-build-produced-agent:dev`, built locally by `npm run produced-agent:build`, and
   pulled by the deployer only when missing. Outside development, the CI pushes it to the company's image registry
   and the deployment pins its tag.
@@ -369,13 +349,13 @@ Three Compose files, loaded on top of each other, so that nothing simulated or t
 | --- | --- | --- |
 | `compose.yml` | The product's services only; the company's systems are reached at addresses from the environment | everything |
 | `compose.dev.yml` | Stand-ins for the company's systems (`dev-*`, Keycloak, PostgreSQL), their wiring, ports on localhost | `stack:up`, tests |
-| `compose.test.yml` | Scenario runners (`test-agent`, `factory-ui-e2e`), `factory-api-without-chat`, `factory-api-without-registry`, `factory-api-without-deployer` and `factory-api-with-unstartable-agent` | `stack:verify`, `factory-ui:e2e` |
+| `compose.test.yml` | Scenario runners (`test-agent`, `factory-ui-e2e`), `factory-api-without-chat`, `factory-api-without-registry`, `factory-api-without-deployer`, `factory-api-without-evaluator` and `factory-api-with-unstartable-agent` | `stack:verify`, `<web app>:e2e` |
 
 The agents the agent deployer runs live beside the platform, in its own Compose project `<project>-runtime`
 (`compose.runtime.yml`, driven by `scripts/agent-runtime.sh`). Start order: runtime (`up`, creates the networks), then
 platform, then `apply` (declares the External runtime, the company tools and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
 networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the agent deployer and the Docker proxy only:
-an agent never reaches the proxy). The platform adds `evaluator-docker` (agent-evaluator and `evaluator-docker-proxy` only). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
+an agent never reaches the proxy). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
 
 A second stack starts beside a running one when its host ports are moved, in the shell or in `.env`: `KEYCLOAK_PORT`,
 `FACTORY_UI_PORT`, `DEV_LLM_PROXY_PORT`, `AGENT_REGISTRY_PORT`, `OPENBAO_PORT`. They move the host port only: the scenarios, which run

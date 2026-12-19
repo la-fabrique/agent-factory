@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-03
 elements: [assistant, mcpToolsServer, factoryApi, agentWorkspaces]
 supersedes: null
-superseded-by: null
+superseded-by: "0027"
 ---
 # 0002. The assistant acts only through the factory's MCP tools
 

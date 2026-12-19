@@ -11,7 +11,9 @@ Given('the assistant has written the file "{word}" of the agent "{word}"', async
     await stack.writeWorkspaceFile(agent, path, contentOf(path));
 });
 
+// Through the menu, from the page Paul is on, or from the home page once signed in.
 When('Paul opens the workspace of the agent "{word}" in the factory', async ({ paul }, agent: string) => {
+    if (!paul.isSignedIn) await paul.signsIn('/');
     await paul.page.getByRole('link', { name: 'Agent registry' }).first().click();
     await paul
         .agent(agent)

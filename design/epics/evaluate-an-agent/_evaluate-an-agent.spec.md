@@ -3,7 +3,7 @@ name: Evaluate an agent
 status: done
 milestone: F7
 priority: 11
-adr: [2, 5, 10, 14]
+adr: [5, 10, 27]
 packages: [factory-api, factory-ui]
 ---
 
@@ -11,14 +11,14 @@ packages: [factory-api, factory-ui]
 
 ## Goal
 
-Paul, agent creator, wants to know that the HR support agent answers well before his colleagues use it. The factory
-keeps his examples with the agent, runs each one on its last definition and shows him, example by example, whether the
-answer says what he expects, and why not. Evaluating is optional, but an agent is never declared ready while one of
-its examples fails on its last definition.
+Paul, agent creator, wants to know that the HR support agent answers well before his colleagues use it. The
+evaluator runs each of his examples on the agent's last definition and gives the factory the result; the factory shows
+him, example by example, whether the answer says what he expects, and why not. Evaluating is optional, but with an
+evaluator attached, an agent is never declared ready while one of its examples fails.
 
 ## Out of scope
 
-- Writing the examples with Paul and fixing the agent when one fails: epic "Check an agent on examples".
+- Writing the examples with Paul and fixing the agent when one fails: epic "Check an agent on examples" of the agent-evaluator repository.
 - Comparing a new version of a published agent with the previous one: a later epic ("evolve" in the vision).
 - Evaluating what a published agent answers to the people who use it: control of published agents (vision).
 - Paul writing or changing an example in the factory: only the assistant writes, as for the workspace.
@@ -27,7 +27,6 @@ its examples fails on its last definition.
 
 ## Business rules
 
-- The factory runs every example on the agent's last definition
 - Each example passes or fails, with why it fails
 - A new definition or a changed example makes the evaluation out of date
 - An agent whose examples fail on its last definition cannot be declared ready
@@ -35,7 +34,8 @@ its examples fails on its last definition.
 ## Decisions
 
 - Evaluating is optional: an agent with no example can be declared ready.
-- Only the assistant runs an evaluation; Paul asks it in the chat. The factory shows the results.
+- The evaluator keeps the examples and runs them, the factory shows the last result it gives (epic "Take the result
+  of an evaluator", and epic "Evaluate an agent on its examples" of the agent-evaluator repository).
 - During an evaluation the agent uses its real tools, including those that change data.
 - The evaluation is a mark next to the agent's state, like waiting for a tool, not a state of its own: evaluating
   is optional.

@@ -1,5 +1,5 @@
 // The proxy accepts a call only with a key the LLM key registry declares for the requested model, or with the fixed
-// keys the deployment gives to the agents that are not published (the assistant, the agents under evaluation). The registry keeps only the
+// key the deployment gives to the agent that is not published (the assistant). The registry keeps only the
 // SHA-256 of each key, never the key itself.
 import { createHash } from 'node:crypto';
 

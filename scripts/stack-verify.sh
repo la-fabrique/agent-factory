@@ -8,7 +8,7 @@
 #   scripts/stack-verify.sh --check               dependencies and npm run check only, without the stack
 #   scripts/stack-verify.sh --ci                  continuous integration: full run, @slow run and browser proofs on
 #                                                 one stack, without npm run check (its own --check job)
-# Browser proofs (@e2e) run only with --ci or npm run factory-ui:e2e: the local runs stay on the API.
+# Browser proofs (@e2e) run only with --ci or npm run <web app>:e2e: the local runs stay on the API.
 # Targeted and real-LLM runs write separate reports: spec:status only counts the full and @slow runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
