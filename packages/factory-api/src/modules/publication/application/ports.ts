@@ -16,8 +16,8 @@ export interface AgentDefinitions {
 /** What the factory asks the deployer to run: names and references only, never a secret. */
 export type AgentDeployment = {
     name: string;
-    /** The definition the agent runs: a new one restarts the agent. */
-    digest: string;
+    /** The published version the agent runs, by the digest of its files: a new one restarts the agent. */
+    version: string;
     /** The agent's own LLM key is limited to these models. */
     llm: { provider: string; models: string[] };
     /** Names of the company tools the agent uses: the deployer gives it their access. */
@@ -28,8 +28,9 @@ export type AgentDeployment = {
 
 // The published agent runs a copy of its workspace: a new draft never reaches it.
 export interface AgentVersions {
-    /** Copies the workspace as the version of that digest; nothing to do when it exists. */
-    freeze(name: string, digest: string): Promise<void>;
+    /** Copies the workspace as a version and gives the digest of its files; fails when the copy does not hold the
+     * definition declared ready under that digest. */
+    freeze(name: string, readyDigest: string): Promise<string>;
 }
 
 // Errors carry a reason in French, given back to the assistant as is.

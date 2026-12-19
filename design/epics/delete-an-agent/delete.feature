@@ -19,7 +19,7 @@ Feature: Delete an agent
       When Paul deletes the agent "notes-de-frais" in the factory
       Then the factory does not show the agent "notes-de-frais"
 
-  @ADR-6
+  @ADR-19
   Rule: Deleting a published agent removes it from the platform and the chat
 
     @e2e

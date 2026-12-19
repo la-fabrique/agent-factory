@@ -10,6 +10,7 @@ const HAIKU: Json = { agents: { root: { model: 'haiku' } }, models: { haiku: { p
 const RH_DOCUMENTS = 'http://rh-documents.internal/mcp';
 const HR = ['human-resources'];
 const D1 = 'd1'.repeat(32);
+const V1 = 'f1'.repeat(32);
 const WITH_RH_DOCUMENTS: Json = {
     agents: {
         root: { model: 'haiku', toolsets: [{ type: 'mcp', remote: { url: RH_DOCUMENTS } }] },
@@ -52,9 +53,10 @@ function platform(
     const recorded = new Map<string, PublishedTool[]>();
     const frozen: string[] = [];
     const versions = {
-        freeze: async (name: string, digest: string) => {
+        freeze: async (name: string, readyDigest: string) => {
             if (options.versionsFull) throw new Error('ENOSPC: no space left on device');
-            frozen.push(`${name}/${digest}`);
+            frozen.push(`${name}/${readyDigest}`);
+            return V1;
         }
     };
     const readiness: AgentReadiness = {
@@ -114,7 +116,7 @@ describe('publier un agent', () => {
         const { publish, frozen, deployed } = platform();
         await publish.execute({ name: 'support-rh', creatorTeams: HR });
         assert.deepEqual(frozen, [`support-rh/${D1}`]);
-        assert.equal(deployed.get('support-rh')?.digest, D1);
+        assert.equal(deployed.get('support-rh')?.version, V1);
     });
 
     it('ne fait rien tourner quand la version ne peut pas être gardée', async () => {
@@ -128,7 +130,7 @@ describe('publier un agent', () => {
     it('déploie l’agent prêt avec sa définition déclarée prête', async () => {
         const { publish, deployed } = platform();
         assert.deepEqual(await publish.execute({ name: 'support-rh', creatorTeams: HR }), { status: 'published', name: 'support-rh' });
-        assert.equal(deployed.get('support-rh')?.digest, D1);
+        assert.equal(deployed.get('support-rh')?.version, V1);
     });
 
     it('publie l’agent pour tout le monde quand aucun groupe n’est choisi', async () => {

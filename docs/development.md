@@ -231,9 +231,9 @@ Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and ne
 answers 405 to any method other than GET on `/api/agents/<name>/files`. `FACTORY_UI_URL` (factory-api,
 `http://localhost:8081` by default) is the factory's address: the assistant gets the link of each file it writes, to
 give it to Paul; when empty, it gets no link. A published agent never mounts its live workspace: on each publication,
-factory-api copies the workspace into `.versions/<name>/<digest>/` (`<digest>`: SHA-256 of the definition declared
-ready), and the agent mounts that version, read-only. A new draft never reaches it; the versions stay until the agent
-is deleted.
+factory-api copies the workspace into `.versions/<name>/<digest>/` (`<digest>`: SHA-256 of all the files of the
+copy), and the agent mounts that version, read-only. The copy is refused when its definition is no longer the one
+declared ready. A new draft never reaches the agent; the versions stay until the agent is deleted.
 
 ## Evaluating an agent
 

@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-19
 elements: [agentDeployer, deployerApi, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, workspaceVolume]
 supersedes: null
-superseded-by: null
+superseded-by: "0019"
 ---
 # 0006. Published agents run a frozen version through an agent deployer, one per runtime
 

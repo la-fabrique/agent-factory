@@ -26,6 +26,8 @@ export interface PublishedAgents {
 
 // The definition the factory published an agent with.
 export interface PublishedVersions {
+    /** Whether the factory published the agent: the registry also offers agents of other teams. */
+    isOurs(name: string): Promise<boolean>;
     /** The digest of the definition the agent was published with, undefined when unknown. */
     digestOf(name: string): Promise<string | undefined>;
 }

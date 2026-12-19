@@ -19,6 +19,7 @@ function factory(
         failing?: Record<string, string[]>;
         deactivated?: Record<string, string>;
         publishedDigests?: Record<string, string>;
+        publishedByOthers?: string[];
         uidOf?: Workspaces['uidOf'];
     } = {}
 ) {
@@ -52,7 +53,10 @@ function factory(
             requestedTools,
             evaluations,
             deactivations: { reasonOf: async name => options.deactivated?.[name] },
-            publishedVersions: { digestOf: async name => options.publishedDigests?.[name] }
+            publishedVersions: {
+                isOurs: async name => !(options.publishedByOthers ?? []).includes(name),
+                digestOf: async name => options.publishedDigests?.[name]
+            }
         })
     };
 }
@@ -296,6 +300,14 @@ describe("nouvelle version d'un agent publié", () => {
         assert.deepEqual(
             (await list.execute()).map(({ state, newVersion }) => ({ state, newVersion })),
             [{ state: 'published', newVersion: 'ready' }]
+        );
+    });
+
+    it("ne marque pas de nouvelle version sur le brouillon homonyme d'un agent que la factory n'a pas publié", async () => {
+        const { list } = factory({ workspaces: { conges: 'v1' }, published: ['conges'], publishedByOthers: ['conges'] });
+        assert.deepEqual(
+            (await list.execute()).map(({ state, newVersion }) => ({ state, newVersion })),
+            [{ state: 'published', newVersion: undefined }]
         );
     });
 });

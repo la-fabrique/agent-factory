@@ -1,3 +1,6 @@
+/** The definition an agent was declared ready with: where the workspace keeps it and its fingerprint. */
+export type DeclaredDefinition = { path: string; digest: string };
+
 // The storage knows folders and files only; every rule on names and paths is checked before it is called.
 export interface WorkspaceStorage {
     /** Names of the existing workspaces. */
@@ -16,8 +19,9 @@ export interface WorkspaceStorage {
     markReady(name: string, digest: string): Promise<void>;
     /** Nothing to do when the agent was not ready. */
     eraseReady(name: string): Promise<void>;
-    /** Copies the workspace as the version published under that digest; nothing to do when that version exists. */
-    freezeVersion(name: string, digest: string): Promise<void>;
+    /** Copies the workspace as a version named after the digest of all its files, and gives that digest. Undefined,
+     * and nothing kept, when the copy does not hold the declared definition. */
+    freezeVersion(name: string, declared: DeclaredDefinition): Promise<string | undefined>;
     /** Removes the workspace, its versions, its uid and its ready mark, and remembers that the agent was deleted; nothing to do without one. */
     delete(name: string): Promise<void>;
     /** Whether the agent was deleted since its name was last given. */

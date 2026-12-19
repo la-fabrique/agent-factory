@@ -7,6 +7,7 @@ import { VolumeWorkspaces } from '../src/modules/workspaces/adapters/volume-work
 import { freeNameFor, normalizeAgentName } from '../src/modules/workspaces/domain/agent-name.ts';
 import { fileTheAssistantMayWrite, workspacePathOf } from '../src/modules/workspaces/domain/workspace-path.ts';
 import { AgentWorkspaces, ChangeAgent, ReadWorkspace, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
+import { digestOf } from '../src/shared/digest.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
 describe('agent name', () => {
@@ -199,7 +200,6 @@ describe('agent uid on the volume', () => {
 });
 
 describe('published versions on the volume', () => {
-    const DIGEST = 'a1'.repeat(32);
     const volume = async (use: (workspaces: AgentWorkspaces, storage: VolumeWorkspaces, dir: string) => Promise<void>): Promise<void> => {
         const dir = await mkdtemp(join(tmpdir(), 'versions-'));
         try {
@@ -209,34 +209,54 @@ describe('published versions on the volume', () => {
             await rm(dir, { recursive: true, force: true });
         }
     };
+    const versionFile = (dir: string, version: string, path: string) => readFile(join(dir, '.versions', 'support-rh', version, path), 'utf8');
 
     it('keeps the published version when a new draft is saved', () =>
         volume(async (workspaces, _storage, dir) => {
             await workspaces.saveDefinition('support-rh', 'v1');
-            await workspaces.freezeVersion('support-rh', DIGEST);
+            const version = await workspaces.freezeVersion('support-rh', digestOf('v1'));
             await workspaces.saveDefinition('support-rh', 'v2');
-            assert.equal(await readFile(join(dir, '.versions', 'support-rh', DIGEST, 'support-rh.yaml'), 'utf8'), 'v1');
+            assert.equal(await versionFile(dir, version, 'support-rh.yaml'), 'v1');
         }));
 
-    it('does not copy a version again', () =>
+    it('gives the same version to the same files', () =>
         volume(async (workspaces, _storage, dir) => {
             await workspaces.saveDefinition('support-rh', 'v1');
-            await workspaces.freezeVersion('support-rh', DIGEST);
-            await workspaces.saveDefinition('support-rh', 'v2');
-            await workspaces.freezeVersion('support-rh', DIGEST);
-            assert.equal(await readFile(join(dir, '.versions', 'support-rh', DIGEST, 'support-rh.yaml'), 'utf8'), 'v1');
+            const version = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            assert.equal(await workspaces.freezeVersion('support-rh', digestOf('v1')), version);
+            assert.deepEqual(await readdir(join(dir, '.versions', 'support-rh')), [version]);
         }));
 
-    it('refuses a digest that would leave the versions of the agent', () =>
+    it('keeps a new version when a file other than the definition changed', () =>
+        volume(async (workspaces, storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            await storage.write('support-rh', 'scripts/leave.sh', 'echo 1');
+            const first = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            await storage.write('support-rh', 'scripts/leave.sh', 'echo 2');
+            const second = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            assert.notEqual(second, first);
+            assert.equal(await versionFile(dir, first, 'scripts/leave.sh'), 'echo 1');
+            assert.equal(await versionFile(dir, second, 'scripts/leave.sh'), 'echo 2');
+        }));
+
+    it('never names a version after the digest of its definition', () =>
         volume(async workspaces => {
             await workspaces.saveDefinition('support-rh', 'v1');
-            await assert.rejects(workspaces.freezeVersion('support-rh', '../conges-paie'), /empreinte invalide/);
+            assert.notEqual(await workspaces.freezeVersion('support-rh', digestOf('v1')), digestOf('v1'));
+        }));
+
+    it('keeps nothing of a workspace whose definition is no longer the one declared ready', () =>
+        volume(async (workspaces, _storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            await workspaces.saveDefinition('support-rh', 'v2');
+            await assert.rejects(workspaces.freezeVersion('support-rh', digestOf('v1')), /définition a changé/);
+            assert.deepEqual(await readdir(join(dir, '.versions', 'support-rh')), []);
         }));
 
     it('deletes the versions with the agent', () =>
         volume(async (workspaces, _storage, dir) => {
             await workspaces.saveDefinition('support-rh', 'v1');
-            await workspaces.freezeVersion('support-rh', DIGEST);
+            await workspaces.freezeVersion('support-rh', digestOf('v1'));
             await workspaces.delete('support-rh');
             assert.deepEqual(await readdir(join(dir, '.versions')), []);
         }));
@@ -244,7 +264,7 @@ describe('published versions on the volume', () => {
     it('is not listed among the agents', () =>
         volume(async (workspaces, storage) => {
             await workspaces.saveDefinition('support-rh', 'v1');
-            await workspaces.freezeVersion('support-rh', DIGEST);
+            await workspaces.freezeVersion('support-rh', digestOf('v1'));
             assert.deepEqual(await storage.names(), ['support-rh']);
         }));
 });

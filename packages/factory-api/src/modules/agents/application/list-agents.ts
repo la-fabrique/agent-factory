@@ -56,7 +56,9 @@ export class ListAgents {
         return filter.state === undefined ? agents : agents.filter(agent => agent.state === filter.state);
     }
 
+    // A workspace named after an agent the factory did not publish is not a new version of it: it will never replace it.
     private async newVersionOf(name: string) {
+        if (!(await this.deps.publishedVersions.isOurs(name))) return undefined;
         const [draft, ready, published] = await Promise.all([
             this.deps.workspaces.draftOf(name),
             this.deps.workspaces.readyDigestOf(name),

@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { cp, link, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
-import type { WorkspaceStorage } from '../application/ports.ts';
+import { digestOf } from '../../../shared/digest.ts';
+import type { DeclaredDefinition, WorkspaceStorage } from '../application/ports.ts';
 import { EVALUATIONS_DIR, workspaceDir } from '../domain/agent-name.ts';
 
 // Outside every agent's own folder, the only part of the volume a published agent mounts: an agent never sees the
@@ -73,8 +74,7 @@ export class VolumeWorkspaces implements WorkspaceStorage {
     async files(name: string): Promise<string[] | undefined> {
         const root = this.workspace(name);
         if (!(await stat(root).catch(() => undefined))?.isDirectory()) return undefined;
-        const entries = await readdir(root, { recursive: true, withFileTypes: true });
-        return entries.filter(entry => entry.isFile()).map(entry => relative(root, join(entry.parentPath, entry.name)));
+        return filesIn(root);
     }
 
     read(name: string, path: string): Promise<string | undefined> {
@@ -100,19 +100,25 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         await rm(join(this.dir, READY_DIR, name), { force: true });
     }
 
-    // Copied whole in a temporary folder then renamed into place: the deployer never mounts a half-copied version.
-    async freezeVersion(name: string, digest: string): Promise<void> {
-        const version = join(this.dir, VERSIONS_DIR, name, digest);
-        if (await stat(version).catch(() => undefined)) return;
-        const tmp = join(this.dir, VERSIONS_DIR, name, `.${digest}.${randomUUID()}`);
+    // Everything is read from a private copy, never from the workspace the assistant keeps writing: what is checked
+    // and named is what the agent will mount. The copy is renamed into place whole, so the deployer never mounts a
+    // half-copied version.
+    async freezeVersion(name: string, declared: DeclaredDefinition): Promise<string | undefined> {
+        const versions = join(this.dir, VERSIONS_DIR, name);
+        const copy = join(versions, `.${randomUUID()}`);
         try {
-            await cp(this.workspace(name), tmp, { recursive: true });
-            await rename(tmp, version).catch(async (error: NodeJS.ErrnoException) => {
-                // Another publication of the same version renamed its copy first: it is the same content.
+            await cp(this.workspace(name), copy, { recursive: true });
+            const definition = await readIfAny(join(copy, declared.path));
+            if (definition === undefined || digestOf(definition) !== declared.digest) return undefined;
+            const digest = await contentDigestOf(copy);
+            const version = join(versions, digest);
+            await rename(copy, version).catch(async (error: NodeJS.ErrnoException) => {
+                // A folder of that name holds the same content: an earlier publication of the same files.
                 if (!(await stat(version).catch(() => undefined))) throw error;
             });
+            return digest;
         } finally {
-            await rm(tmp, { recursive: true, force: true });
+            await rm(copy, { recursive: true, force: true });
         }
     }
 
@@ -161,3 +167,18 @@ export class VolumeWorkspaces implements WorkspaceStorage {
 
 // A folder at the file's path reads as no file, like a missing one.
 const readIfAny = (path: string): Promise<string | undefined> => readFile(path, 'utf8').catch(() => undefined);
+
+// Each file counts by its path, its size and its bytes: two folders share a digest only with the same files.
+async function contentDigestOf(root: string): Promise<string> {
+    const hash = createHash('sha256');
+    for (const path of (await filesIn(root)).sort()) {
+        const content = await readFile(join(root, path));
+        hash.update(`${path}\0${content.length}\0`).update(content);
+    }
+    return hash.digest('hex');
+}
+
+async function filesIn(root: string): Promise<string[]> {
+    const entries = await readdir(root, { recursive: true, withFileTypes: true });
+    return entries.filter(entry => entry.isFile()).map(entry => relative(root, join(entry.parentPath, entry.name)));
+}

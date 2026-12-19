@@ -39,9 +39,9 @@ export class DeployerAgents implements AgentDeployer {
         await this.call('DELETE', name, undefined, [204]);
     }
 
-    // The workspace travels by reference: the agent's own folder, with the digest of its definition declared ready.
-    private requestOf({ name, digest, llm, tools, groups }: AgentDeployment) {
-        const run = { engine: { image: this.config.image }, package: { reference: name, digest }, entry: ENTRY, llm, tools };
+    // The workspace travels by reference: the agent's name and the digest of the files of its published version.
+    private requestOf({ name, version, llm, tools, groups }: AgentDeployment) {
+        const run = { engine: { image: this.config.image }, package: { reference: name, digest: version }, entry: ENTRY, llm, tools };
         return { revision: revisionOf(run), ...run, auth: { mode: 'static' }, groups };
     }
 
