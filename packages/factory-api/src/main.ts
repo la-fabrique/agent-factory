@@ -18,12 +18,12 @@ import { AgentEvaluations, GiveAgentToEvaluate, TakeEvaluationResult } from './m
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
 import { RegistryPublishedAgents } from './modules/publication/adapters/registry-published-agents.ts';
-import { VolumePublicationRecords } from './modules/publication/adapters/volume-publication-records.ts';
 import { DeactivateAgents, llmAccessOf, PublishAgent, TrackPublishedAgents, UsableCompanyTools } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
+import { VolumePublicationRecords } from './modules/workspaces/adapters/volume-publication-records.ts';
 import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
-import { AgentWorkspaces, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
+import { AgentWorkspaces, ChangeAgent, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
 import { AgentLocks } from './shared/agent-locks.ts';
 import { keycloakAccessTokens } from './shared/keycloak-access-token.ts';
 import { clientCredentialsToken } from './shared/keycloak-client-credentials.ts';
@@ -120,7 +120,8 @@ const listAgents = new ListAgents({
     published: publishedAgents,
     requestedTools,
     evaluations,
-    deactivations: { reasonOf: name => publicationRecords.deactivationOf(name) }
+    deactivations: { reasonOf: name => publicationRecords.deactivationOf(name) },
+    publishedVersions: { digestOf: name => publicationRecords.publishedDigestOf(name) }
 });
 
 const server = createHttpServer(
@@ -145,6 +146,7 @@ const server = createHttpServer(
                             return parsed?.ok && digest !== undefined ? { definition: parsed.value, digest } : undefined;
                         }
                     },
+                    versions: { freeze: (name, digest) => workspaces.freezeVersion(name, digest) },
                     owners: publishedAgents,
                     deployer: agentDeployer,
                     catalog,
@@ -158,6 +160,7 @@ const server = createHttpServer(
                         .filter(group => group !== '')
                 }),
                 startAgent: new StartAgent(storage),
+                changeAgent: new ChangeAgent(storage),
                 writeWorkspaceFile: new WriteWorkspaceFile(storage),
                 requestTool: new RequestTool({
                     registry: toolRegistry,

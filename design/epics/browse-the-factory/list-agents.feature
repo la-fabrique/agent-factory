@@ -22,6 +22,28 @@ Feature: List the agents
       When Paul browses the agents in the factory
       Then the factory shows the agent "builder-assistant" in the state "Published"
 
+  Rule: A published agent shows its new version, draft or ready
+
+    @e2e
+    Scenario: Paul sees the new version of the HR support agent
+      Given the HR support agent is published
+      And the published agent "support-rh" has a new version that is a draft
+      When Paul browses the agents in the factory
+      Then the factory shows the agent "support-rh" in the state "Published"
+      And the factory shows that the agent "support-rh" has a new version "Draft"
+
+    Scenario: Paul declares the new version ready
+      Given the HR support agent is published
+      And the published agent "support-rh" has a new version that is a draft
+      When Paul declares the agent "support-rh" ready in the factory
+      Then the factory shows the agent "support-rh" in the state "Published"
+      And the factory shows that the agent "support-rh" has a new version "Ready"
+
+    Scenario: A published agent without a new version shows no mark
+      Given the HR support agent is published
+      When Paul browses the agents in the factory
+      Then the factory shows that the agent "support-rh" has no new version
+
   Rule: A published agent opens in the chat
 
     @e2e

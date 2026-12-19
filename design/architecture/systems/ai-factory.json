@@ -163,7 +163,7 @@
           {
             "id": "workspaceVolume",
             "name": "Agent workspaces volume",
-            "description": "Holds one workspace per agent, with its files, validated definition, ready mark and evaluation mark",
+            "description": "Holds one workspace per agent, its published versions, ready mark and evaluation mark",
             "technology": "Docker volume",
             "tags": [
               "Database"
@@ -296,7 +296,7 @@
       {
         "from": "mcpToolsServer",
         "to": "agentWorkspaces",
-        "description": "Has the agent started and its files written by"
+        "description": "Has the agent started or taken up, its files written by"
       },
       {
         "from": "restApi",
@@ -366,18 +366,7 @@
       {
         "from": "agentPublication",
         "to": "agentWorkspaces",
-        "description": "Reads the ready definition, records the published tools in"
-      },
-      {
-        "from": "dockerAgentCli",
-        "to": "agentWorkspaces",
-        "description": "Gets the layout of a workspace from"
-      },
-      {
-        "from": "dockerAgentCli",
-        "to": "workspaceVolume",
-        "description": "Reads the definition to check in",
-        "technology": "Files"
+        "description": "Reads the ready definition, keeps versions and records in"
       },
       {
         "from": "agentPublication",
@@ -757,8 +746,13 @@
         },
         {
           "from": "agentPublication",
+          "to": "agentWorkspaces",
+          "description": "Freezes the workspace as the published version"
+        },
+        {
+          "from": "agentPublication",
           "to": "deployerApi",
-          "description": "Has the agent run"
+          "description": "Has that version run"
         },
         {
           "from": "agentPublication",

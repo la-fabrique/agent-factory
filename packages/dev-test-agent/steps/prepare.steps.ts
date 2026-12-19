@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { declareAgentReadyInFactory, findAgentState, readWorkspaceFile, submitAgentDefinition } from './clients/factory.ts';
+import { declareAgentReadyInFactory, findAgentState, listAgents, readWorkspaceFile, submitAgentDefinition } from './clients/factory.ts';
 import { expectReplies } from './clients/llm.ts';
 import { prepareReadyAgent, SUPPORT_RH_YAML } from './publish.steps.ts';
 import type { ScenarioWorld } from './world.ts';
@@ -37,18 +37,25 @@ When('Paul declares the agent {quoted} ready in the factory', async function (th
     this.readyRefusal = await declareAgentReadyInFactory(this.factory, agent);
 });
 
+/** In a conversation of his own, Paul has the assistant submit a new definition of the HR support agent. */
+export async function finishNewDefinition(world: ScenarioWorld): Promise<void> {
+    await expectReplies('revise-support-rh');
+    world.openConversation();
+    await world.paulWrites("Modifie l'agent support-rh : il doit citer l'article du règlement.");
+}
+
 When('the assistant finishes a new definition of the HR support agent', async function (this: ScenarioWorld) {
     if (this.stepRole === 'outcome') {
         assert.notEqual(await readWorkspaceFile('support-rh', 'support-rh.yaml'), SUPPORT_RH_YAML);
         return;
     }
-    await expectReplies('revise-support-rh');
-    this.openConversation();
-    await this.paulWrites("Modifie l'agent support-rh : il doit citer l'article du règlement.");
+    await finishNewDefinition(this);
 });
 
+// A published agent stays published: what is not ready is its new version.
 Then('the agent {quoted} is not ready', async (agent: string) => {
-    assert.notEqual(await findAgentState(agent), 'ready');
+    const listed = (await listAgents()).find(candidate => candidate.name === agent);
+    assert.ok(listed?.state !== 'ready' && listed?.newVersion !== 'ready', `agent: ${JSON.stringify(listed)}`);
 });
 
 // In the factory, the refusal is the reason it gives; in the chat, the assistant relays it.

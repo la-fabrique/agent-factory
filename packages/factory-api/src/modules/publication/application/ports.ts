@@ -26,6 +26,12 @@ export type AgentDeployment = {
     groups: string[];
 };
 
+// The published agent runs a copy of its workspace: a new draft never reaches it.
+export interface AgentVersions {
+    /** Copies the workspace as the version of that digest; nothing to do when it exists. */
+    freeze(name: string, digest: string): Promise<void>;
+}
+
 // Errors carry a reason in French, given back to the assistant as is.
 export interface AgentOwners {
     /** Who declared the agent of that name in the agent registry, undefined when no one did. */
@@ -48,8 +54,9 @@ export interface CompanyToolAccess {
 
 // Kept by the factory beside the workspaces: the registry tells which agents run, not with which company tools.
 export interface PublicationRecords {
-    /** Replaces what was kept of the agent, a deactivation included. */
-    recordPublished(name: string, tools: PublishedTool[]): Promise<void>;
+    /** Replaces what was kept of the agent, a deactivation included. The digest is unknown for an agent tracked after
+     * its publication. */
+    recordPublished(name: string, tools: PublishedTool[], digest?: string): Promise<void>;
     /** Every agent recorded as published, with the company tools it was published with. */
     published(): Promise<Map<string, PublishedTool[]>>;
     /** The company tools the agent was published with, undefined when it is not recorded as published. */
@@ -79,7 +86,8 @@ export interface PublishedAgents {
     listPublished(): Promise<{ name: string }[]>;
 }
 
-// The factory keeps no copy of what it published: the last accepted definition is the closest to what the agent runs.
+// An agent published before the factory recorded what it published: its last accepted definition is the closest to
+// what it runs.
 /** The agent's last accepted definition, parsed; undefined when none is readable. */
 export interface LastDefinitions {
     of(name: string): Promise<Json | undefined>;

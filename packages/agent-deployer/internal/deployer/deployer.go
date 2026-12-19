@@ -163,7 +163,7 @@ func (d *Deployer) workloadOf(deployment Deployment, access ToolAccess) (Workloa
 		Name:      deployment.Name,
 		Revision:  deployment.Revision,
 		Image:     deployment.Image,
-		Workspace: deployment.Package.Reference,
+		Workspace: versionFolderOf(deployment.Package),
 		Port:      deployment.Entry.Port,
 		Path:      deployment.Entry.Path,
 		Env:       env,

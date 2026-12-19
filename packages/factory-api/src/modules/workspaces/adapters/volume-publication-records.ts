@@ -1,23 +1,28 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { PublicationRecords, PublishedTool } from '../application/ports.ts';
+import type { PublicationRecordStorage, PublishedTool } from '../application/ports.ts';
 
-// Beside the workspaces, outside every agent's own folder: a published agent mounts only its folder and never sees
-// it. No agent name starts with a dot.
+// Beside the workspaces, outside every agent's folder and version: a published agent never sees it. No agent name
+// starts with a dot.
 const PUBLISHED_DIR = '.published';
 
-type PublicationRecord = { tools: PublishedTool[] } | { deactivation: string };
+type PublicationRecord = { tools: PublishedTool[]; digest?: string } | { deactivation: string };
 
 // Names are checked before they get here: they cannot leave the volume.
-export class VolumePublicationRecords implements PublicationRecords {
+export class VolumePublicationRecords implements PublicationRecordStorage {
     private readonly dir: string;
 
     constructor(definitionsDir: string) {
         this.dir = join(definitionsDir, PUBLISHED_DIR);
     }
 
-    recordPublished(name: string, tools: PublishedTool[]): Promise<void> {
-        return this.write(name, { tools });
+    recordPublished(name: string, tools: PublishedTool[], digest?: string): Promise<void> {
+        return this.write(name, digest === undefined ? { tools } : { tools, digest });
+    }
+
+    async publishedDigestOf(name: string): Promise<string | undefined> {
+        const record = await this.read(name);
+        return record !== undefined && 'digest' in record ? record.digest : undefined;
     }
 
     async published(): Promise<Map<string, PublishedTool[]>> {

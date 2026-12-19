@@ -24,6 +24,12 @@ export interface PublishedAgents {
     listPublished(): Promise<{ name: string }[]>;
 }
 
+// The definition the factory published an agent with.
+export interface PublishedVersions {
+    /** The digest of the definition the agent was published with, undefined when unknown. */
+    digestOf(name: string): Promise<string | undefined>;
+}
+
 // Why the factory withdrew a published agent, when the IT withdrew one of its tools.
 export interface Deactivations {
     reasonOf(name: string): Promise<string | undefined>;

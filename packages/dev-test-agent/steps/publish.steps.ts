@@ -27,6 +27,9 @@ models:
     model: claude-haiku-5-5
 `;
 
+// What the assistant writes when Paul changes the HR support agent: it must cite the article of the regulation.
+export const REVISED_SUPPORT_RH_YAML = SUPPORT_RH_YAML.replace("règlement de l'entreprise.", "règlement de l'entreprise, en citant l'article.");
+
 /** Without groups, Paul publishes the agent for everyone. */
 export async function askToPublish(world: ScenarioWorld, agent: string, groups: string[] = []): Promise<void> {
     // The assistant only reaches the platform's factory: the test factories get the tool call directly.

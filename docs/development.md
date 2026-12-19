@@ -124,6 +124,10 @@ Paul's token.
 | Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; `.ready/<name>` keeps the fingerprint of the declared draft: a new draft puts it back to draft |
 | Published | the agent registry offers a Ready deployment of it, whether the factory published it or not |
 
+A published agent stays Published while Paul changes it: `GET /api/agents` gives its `newVersion`, `draft` or
+`ready`, when its last definition differs from the one it was published with (digest kept in `.published/<name>`).
+The factory shows it as a "New version" mark next to the state, and brings back "Declare ready" for a draft one.
+
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
@@ -152,7 +156,8 @@ definitions. The scenarios stand in for the IT as `jean`: his Keycloak token sig
 never reads).
 
 The IT withdraws a tool by deleting its `CompanyTool`. On each publication, factory-api records the agent's company
-tools in `.published/<agent>` of the definitions volume, outside every workspace. Every
+tools and the digest of the published definition in `.published/<agent>` of the definitions volume, outside every
+workspace. Every
 `PUBLISHED_TOOLS_CHECK_INTERVAL_MS` (60 s by default, 2 s in the dev and test stacks), it compares them with the
 `CompanyTool` names the registry still holds, whatever their state. An agent that lost one is withdrawn through the
 deployer, loses its ready mark (it is a draft again) and keeps the reason, shown in `GET /api/agents` (`deactivation`)
@@ -212,10 +217,12 @@ platform that the factory never prepared has none.
 ## Agent workspace
 
 Each agent has one folder, its workspace, in the `definitions` volume: the files the assistant writes for it
-(need, scripts…) and its definition. The assistant acts on it through two MCP tools of factory-api:
+(need, scripts…) and its definition. The assistant acts on it through three MCP tools of factory-api:
 
 - `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
   taken is refused with a free one offered (`conges-rh-2`).
+- `change_agent {name}`: takes up an agent the factory keeps, under its own name, to change it: gives its `need.md`
+  and its definition, and starts nothing. An unknown agent is refused, a deleted one too, with the reason.
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
   workspace is refused, and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
   checks it.
@@ -223,7 +230,10 @@ Each agent has one folder, its workspace, in the `definitions` volume: the files
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
 answers 405 to any method other than GET on `/api/agents/<name>/files`. `FACTORY_UI_URL` (factory-api,
 `http://localhost:8081` by default) is the factory's address: the assistant gets the link of each file it writes, to
-give it to Paul; when empty, it gets no link. A published agent mounts its workspace, read-only.
+give it to Paul; when empty, it gets no link. A published agent never mounts its live workspace: on each publication,
+factory-api copies the workspace into `.versions/<name>/<digest>/` (`<digest>`: SHA-256 of the definition declared
+ready), and the agent mounts that version, read-only. A new draft never reaches it; the versions stay until the agent
+is deleted.
 
 ## Evaluating an agent
 
@@ -277,6 +287,12 @@ script before Paul sends it (`rename-conges-rh`, `add-rtt-to-the-need`, `propose
 requests nothing, and `join-donnees-paie`, chosen when the factory already lists `donnees-paie`, adds the agent to
 that request.
 
+When Paul asks to change "support-rh", `change-support-rh` takes it up (`change_agent`), writes its need again and,
+on his next message, adds RTT to it; `change-conges-rh` relays the refusal for an agent the factory does not know.
+`revise-support-rh` submits the new definition, which only cites the article in addition. A published agent asked
+for its instructions recites the system prompt it runs with (`recite-instruction`), and `read-definition-support-rh`
+has it read `/definitions/support-rh.yaml`, the file it would start again from: both tell which version runs.
+
 The leave agent `conges` reaches the payroll software at `http://payroll.dev.internal/mcp`: `recap-conges` answers
 Paul's description, and `finish-conges-with-leave-balances`, `finish-conges-with-payroll-data`,
 `finish-conges-without-a-tool` and `finish-conges-with-its-own-key` submit its definition through each tool, through
@@ -303,8 +319,9 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   replaces the groups.
 
 - The deployer starts the container `<project>-agent-<name>` (hardened, read-only root) on the agents network, with
-  only the agent's own folder of the definitions volume (`DEFINITIONS_VOLUME`), read-only: until the workspace
-  travels as an OCI artifact, the package reference is that folder.
+  only the published version of the agent's workspace, `.versions/<reference>/<digest>` of the definitions volume
+  (`DEFINITIONS_VOLUME`), read-only: until the workspace travels as an OCI artifact, the package reference and digest
+  name that folder.
 - For each start, the deployer draws two secrets that factory-api never sees: the AG-UI token (`AGUI_TOKEN`), written
   in OpenBao at `agent-tokens/<name>` where the chat reads it, and the agent's own LLM key, declared by its SHA-256 in
   the LLM key registry with the definition's models only. The agent reaches the LLM at the deployer's `LLM_BASE_URL`

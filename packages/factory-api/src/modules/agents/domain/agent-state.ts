@@ -23,7 +23,22 @@ export type Agent = {
     evaluation?: { passed: number; total: number; outOfDate: boolean };
     /** Why the factory withdrew the agent from the chat; absent when it did not, or once it is published again. */
     deactivation?: string;
+    /** The definition a published agent will run once published again; absent when it runs its last definition. */
+    newVersion?: NewVersion;
 };
+
+export type NewVersion = 'draft' | 'ready';
+
+/** Digests of the agent's definitions: its last draft, the one declared ready and the one it was published with. */
+export type Digests = { draft?: string; ready?: string; published?: string };
+
+// Without the published digest (an agent published before the factory recorded it), only a draft tells that the agent
+// changed since: a ready definition may be the one running.
+export function newVersionOf({ draft, ready, published }: Digests): NewVersion | undefined {
+    if (draft === undefined || draft === published) return undefined;
+    if (draft !== ready) return 'draft';
+    return published === undefined ? undefined : 'ready';
+}
 
 // The ready mark keeps the digest of the draft Paul declared ready: a new draft no longer matches it, so the agent
 // is a draft again without anything to erase.

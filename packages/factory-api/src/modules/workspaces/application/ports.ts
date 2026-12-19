@@ -16,7 +16,9 @@ export interface WorkspaceStorage {
     markReady(name: string, digest: string): Promise<void>;
     /** Nothing to do when the agent was not ready. */
     eraseReady(name: string): Promise<void>;
-    /** Removes the workspace, its uid and its ready mark, and remembers that the agent was deleted; nothing to do without one. */
+    /** Copies the workspace as the version published under that digest; nothing to do when that version exists. */
+    freezeVersion(name: string, digest: string): Promise<void>;
+    /** Removes the workspace, its versions, its uid and its ready mark, and remembers that the agent was deleted; nothing to do without one. */
     delete(name: string): Promise<void>;
     /** Whether the agent was deleted since its name was last given. */
     isDeleted(name: string): Promise<boolean>;
@@ -24,4 +26,27 @@ export interface WorkspaceStorage {
     lastEvaluation(name: string): Promise<string | undefined>;
     /** Replaces the last result. */
     writeEvaluation(name: string, result: string): Promise<void>;
+}
+
+/** A company tool a published agent uses, by name and by the title Paul knows it by. */
+export type PublishedTool = { name: string; title: string };
+
+// Kept beside the workspaces: the registry tells which agents run, not with which company tools.
+export interface PublicationRecordStorage {
+    /** Replaces what was kept of the agent, a deactivation included. The digest is unknown for an agent tracked after
+     * its publication. */
+    recordPublished(name: string, tools: PublishedTool[], digest?: string): Promise<void>;
+    /** The digest of the definition the agent was published with, undefined when unknown. */
+    publishedDigestOf(name: string): Promise<string | undefined>;
+    /** Every agent recorded as published, with the company tools it was published with. */
+    published(): Promise<Map<string, PublishedTool[]>>;
+    /** The company tools the agent was published with, undefined when it is not recorded as published. */
+    toolsOf(name: string): Promise<PublishedTool[] | undefined>;
+    /** Replaces the agent's company tools with why the factory withdrew it. */
+    recordDeactivated(name: string, reason: string): Promise<void>;
+    /** Why the factory withdrew the agent, undefined when it did not. */
+    deactivationOf(name: string): Promise<string | undefined>;
+    /** Whether anything is kept of the agent, its company tools or a deactivation. */
+    isKept(name: string): Promise<boolean>;
+    forget(name: string): Promise<void>;
 }

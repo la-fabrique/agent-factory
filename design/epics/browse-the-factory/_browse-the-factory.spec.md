@@ -30,6 +30,7 @@ this journey to him: first what he has to do, then his agents along their states
 - The factory leads to the assistant to describe a new agent
 - The factory lists the validated MCP servers
 - The factory lists all the agents, with their state
+- A published agent shows its new version, draft or ready
 - A published agent opens in the chat
 - The home page shows first what Paul has to do
 - The home page chains the agent states, each leading to its agents
@@ -42,6 +43,9 @@ this journey to him: first what he has to do, then his agents along their states
   A blocked agent is not also listed as waiting.
 - Each agent state on the home page says in one line what happens there: the journey is always explained, since
   the platform always has at least one agent (the assistant).
+- The new version of a published agent is a discreet mark next to its state, like "Waits for": "new version"
+  then a small "Draft" or "Ready" badge. The state stays "Published", so the state filter does not change; the
+  evaluation mark follows, since it judges the new version, and a draft new version brings back "Declare ready".
 - Requested tools are those requested or being built: a refused tool will never come, a validated one is counted
   with the validated MCP servers.
 

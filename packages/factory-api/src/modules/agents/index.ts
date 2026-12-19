@@ -8,6 +8,7 @@ export type {
     Evaluations,
     PlatformAgents,
     PublishedAgents,
+    PublishedVersions,
     RequestedToolNeeds,
     RequestedTools,
     WorkspaceRemoval,

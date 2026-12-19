@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { checkApiKey } from './api-key.ts';
-import { hasTools, lastToolResultOf, type MessagesRequest, positionOf } from './messages-request.ts';
+import { hasTools, lastToolResultOf, type MessagesRequest, positionOf, systemOf } from './messages-request.ts';
 import { DEFAULT_SCENARIO, type Reply, SCENARIOS, type StreamedReply, TITLE_REPLY, UNSCRIPTED_REPLY } from './scenarios.ts';
 import { streamOf } from './sse.ts';
 import { relay, type Upstream } from './upstream.ts';
@@ -78,6 +78,7 @@ function replyTo(request: MessagesRequest): StreamedReply {
 
 function streamedOf(reply: Reply, request: MessagesRequest): StreamedReply {
     if ('offer' in reply) return { text: [...listedToolsOf(request), reply.offer].join('\n\n') };
+    if ('recital' in reply) return { text: `${reply.recital}\n\n${systemOf(request)}` };
     if (!('conclusion' in reply)) return reply;
     return { text: `${reply.conclusion}\n\n${lastToolResultOf(request)}` };
 }

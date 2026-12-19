@@ -1,8 +1,12 @@
 import type { WorkspaceStorage } from '../src/modules/workspaces/index.ts';
 
 // In-memory storage: one map of files per workspace.
-export function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, Map<string, string>> } {
+export function inMemoryStorage(): WorkspaceStorage & {
+    workspaces: Map<string, Map<string, string>>;
+    versions: Map<string, Map<string, string>>;
+} {
     const workspaces = new Map<string, Map<string, string>>();
+    const versions = new Map<string, Map<string, string>>();
     const marks = new Map<string, string>();
     const deleted = new Set<string>();
     const evaluations = new Map<string, string>();
@@ -11,6 +15,7 @@ export function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, 
     const workspace = (name: string) => workspaces.get(name) ?? workspaces.set(name, new Map()).get(name) ?? new Map();
     return {
         workspaces,
+        versions,
         names: async () => [...workspaces.keys()],
         create: async name => {
             if (workspaces.has(name)) return false;
@@ -36,7 +41,12 @@ export function inMemoryStorage(): WorkspaceStorage & { workspaces: Map<string, 
         eraseReady: async name => {
             marks.delete(name);
         },
+        freezeVersion: async (name, digest) => {
+            const key = `${name}/${digest}`;
+            if (!versions.has(key)) versions.set(key, new Map(workspace(name)));
+        },
         delete: async name => {
+            for (const key of [...versions.keys()]) if (key.startsWith(`${name}/`)) versions.delete(key);
             deleted.add(name);
             marks.delete(name);
             uids.delete(name);

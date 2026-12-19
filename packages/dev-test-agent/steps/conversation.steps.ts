@@ -33,8 +33,9 @@ Given('Paul opens a conversation with the assistant', function (this: ScenarioWo
     this.openConversation();
 });
 
+// Changing an agent selected its own replies, turn by turn, from Paul's first message.
 When('Paul writes {quoted}', async function (this: ScenarioWorld, text: string) {
-    const replies = await repliesTo(text);
+    const replies = this.changedAgent === undefined ? await repliesTo(text) : undefined;
     if (replies !== undefined) await expectReplies(replies);
     await this.paulWrites(text);
 });

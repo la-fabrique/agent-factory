@@ -50,7 +50,7 @@
       {
         "from": "producedAgent",
         "to": "workspaceVolume",
-        "description": "Reads its workspace, its only mounted folder, from",
+        "description": "Reads its published version, its only mounted folder",
         "technology": "Files, read-only"
       },
       {

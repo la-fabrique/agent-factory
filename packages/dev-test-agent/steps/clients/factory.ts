@@ -23,6 +23,7 @@ export type FactoryAgent = {
     blockedBy: string[];
     evaluation?: { passed: number; total: number; outOfDate: boolean };
     deactivation?: string;
+    newVersion?: 'draft' | 'ready';
 };
 
 /** One of Paul's examples, with its result once evaluated. */

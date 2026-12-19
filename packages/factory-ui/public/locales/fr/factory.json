@@ -67,6 +67,7 @@
         "openChat": "Chat",
         "openInChat": "Ouvrir l'agent « {{name}} » dans le chat",
         "openWorkspaceOf": "Ouvrir le workspace de l'agent « {{name}} »",
+        "newVersion": "Nouvelle version",
         "waitsFor": "Attend",
         "blockedBy": "Bloqué par",
         "delete": "Supprimer",

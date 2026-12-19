@@ -98,6 +98,20 @@ Epics:
 
 - Offer the tools of the team
 
+### B6. Paul changes his published agent
+
+Demo: the leave policy changes; Paul asks the assistant to change "support-rh". The assistant takes it up under the
+same name, from its need; Paul adds "RTT too". While the new definition is a draft, Marie still talks with the
+previous version in the chat; Paul declares it ready and publishes it, and the new version replaces the previous one.
+
+Requires: nothing.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Change an agent
+
 ## Factory
 
 ### F1. The factory keeps Paul's agent until he declares it ready
@@ -242,6 +256,20 @@ Hypotheses to resolve: none.
 Epics:
 
 - Take the result of an evaluator
+
+### F11. Paul goes back to a previous version of his agent
+
+Demo: Paul published a new version of "support-rh" that answers badly about RTT. He sees the versions the factory
+kept, each with its publication date, and puts back the previous one: Marie talks again with the version of last
+month, under the same name, and Paul's new definition waits as a draft.
+
+Requires: B6.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Go back to a previous version
 
 ## Deployer
 

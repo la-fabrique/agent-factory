@@ -8,6 +8,7 @@ import type {
     AgentLock,
     AgentOwners,
     AgentReadiness,
+    AgentVersions,
     CompanyToolAccess,
     PublicationRecords,
     PublishedTool
@@ -22,6 +23,7 @@ export type PublicationResult = { status: 'published'; name: string } | { status
 type Dependencies = {
     readiness: AgentReadiness;
     definitions: AgentDefinitions;
+    versions: AgentVersions;
     owners: AgentOwners;
     deployer: AgentDeployer;
     catalog: CompanyToolCatalog;
@@ -57,18 +59,30 @@ export class PublishAgent {
         if (refusal !== undefined) return { status: 'refused', reason: refusal };
         const deployment = await this.deploymentOf(name, creatorTeams);
         if (typeof deployment === 'string') return { status: 'refused', reason: deployment };
+        const unfrozen = await this.freezeVersion(name, deployment.digest);
+        if (unfrozen !== undefined) return { status: 'refused', reason: unfrozen };
         try {
             await this.deps.deployer.deploy({ ...deployment, tools: deployment.tools.map(tool => tool.name), groups: [...new Set(groups)] });
         } catch (error) {
             return { status: 'refused', reason: `l'agent n'a pas démarré : ${reasonOf(error)}` };
         }
-        return this.recordPublished(name, deployment.tools);
+        return this.recordPublished(name, deployment.tools, deployment.digest);
+    }
+
+    // Before the deployer is called: it mounts that version, never the workspace the assistant keeps changing.
+    private async freezeVersion(name: string, digest: string): Promise<string | undefined> {
+        try {
+            await this.deps.versions.freeze(name, digest);
+            return undefined;
+        } catch (error) {
+            return `la version publiée de l'agent n'a pas pu être gardée : ${reasonOf(error)}`;
+        }
     }
 
     // An agent whose company tools are not kept would keep running once the IT withdraws one of them.
-    private async recordPublished(name: string, tools: PublishedTool[]): Promise<PublicationResult> {
+    private async recordPublished(name: string, tools: PublishedTool[], digest: string): Promise<PublicationResult> {
         try {
-            await this.deps.records.recordPublished(name, tools);
+            await this.deps.records.recordPublished(name, tools, digest);
             return { status: 'published', name };
         } catch (error) {
             const lost = `la factory n'a pas pu garder ses outils (${reasonOf(error)})`;

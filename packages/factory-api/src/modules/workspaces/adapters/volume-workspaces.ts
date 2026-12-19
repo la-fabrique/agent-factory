@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { link, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, link, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import type { WorkspaceStorage } from '../application/ports.ts';
 import { EVALUATIONS_DIR, workspaceDir } from '../domain/agent-name.ts';
@@ -11,6 +11,8 @@ const READY_DIR = '.ready';
 const DELETED_DIR = '.deleted';
 // Outside the workspaces as well: an agent cannot change the uid that the bricks outside the factory know it by.
 const UIDS_DIR = '.uids';
+// Each published version, frozen outside the workspaces: the published agent mounts its version, never the live draft.
+const VERSIONS_DIR = '.versions';
 const LAST_EVALUATION = 'result.json';
 
 // Names and paths are checked before they get here: they cannot leave the volume.
@@ -98,6 +100,22 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         await rm(join(this.dir, READY_DIR, name), { force: true });
     }
 
+    // Copied whole in a temporary folder then renamed into place: the deployer never mounts a half-copied version.
+    async freezeVersion(name: string, digest: string): Promise<void> {
+        const version = join(this.dir, VERSIONS_DIR, name, digest);
+        if (await stat(version).catch(() => undefined)) return;
+        const tmp = join(this.dir, VERSIONS_DIR, name, `.${digest}.${randomUUID()}`);
+        try {
+            await cp(this.workspace(name), tmp, { recursive: true });
+            await rename(tmp, version).catch(async (error: NodeJS.ErrnoException) => {
+                // Another publication of the same version renamed its copy first: it is the same content.
+                if (!(await stat(version).catch(() => undefined))) throw error;
+            });
+        } finally {
+            await rm(tmp, { recursive: true, force: true });
+        }
+    }
+
     // The mark comes first: an assistant writing meanwhile is told the agent was deleted, not that it was never started.
     // The uid goes last: a deletion cut short leaves the agent with its uid, so the bricks outside the factory can still
     // clean up what they keep under it.
@@ -107,6 +125,7 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         await this.eraseReady(name);
         await rm(join(this.dir, EVALUATIONS_DIR, name), { recursive: true, force: true });
         await rm(this.workspace(name), { recursive: true, force: true });
+        await rm(join(this.dir, VERSIONS_DIR, name), { recursive: true, force: true });
         await rm(this.uidFile(name), { force: true });
     }
 

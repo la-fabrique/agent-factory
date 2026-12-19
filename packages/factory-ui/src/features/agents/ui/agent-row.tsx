@@ -31,6 +31,7 @@ export function AgentRow({ agent, onDeclareReady, onDelete }: { agent: Agent } &
                     <ToneBadge tone={TONES[agent.state]} data-role="agent-state">
                         {t(`agents.states.${agent.state}`)}
                     </ToneBadge>
+                    <NewVersionMark agent={agent} />
                     <WaitingMarks agent={agent} />
                     <EvaluationMark agent={agent} />
                 </div>
@@ -49,26 +50,50 @@ export function AgentRow({ agent, onDeclareReady, onDelete }: { agent: Agent } &
     );
 }
 
-// A draft waits to be declared ready; a published agent is used in the chat.
+// A draft waits to be declared ready, a published agent's draft new version too; a published agent is used in the chat,
+// its previous version until the new one is published.
 function PrimaryAction({ agent, onDeclareReady }: { agent: Agent; onDeclareReady: (name: string) => void }) {
     const { t } = useTranslation();
-    if (agent.state === 'draft')
-        return (
-            <Button variant="outline" size="sm" type="button" onClick={() => onDeclareReady(agent.name)}>
-                {t('agents.declareReady')}
-            </Button>
-        );
-    if (!agent.chatLink) return null;
+    const declareReady = (agent.state === 'draft' || agent.newVersion === 'draft') && (
+        <Button variant="outline" size="sm" type="button" onClick={() => onDeclareReady(agent.name)}>
+            {t('agents.declareReady')}
+        </Button>
+    );
+    if (!agent.chatLink) return declareReady || null;
+    return (
+        <span className="flex items-center gap-3">
+            {declareReady}
+            <ChatLink agent={agent} chatLink={agent.chatLink} />
+        </span>
+    );
+}
+
+function ChatLink({ agent, chatLink }: { agent: Agent; chatLink: string }) {
+    const { t } = useTranslation();
     return (
         <TextLink
             className="text-sm"
-            href={agent.chatLink}
+            href={chatLink}
             external
             newTabLabel={t('feedback.newTab')}
             aria-label={`${t('agents.openInChat', { name: agent.name })} ${t('feedback.newTab')}`}
         >
             {t('agents.openChat')}
         </TextLink>
+    );
+}
+
+// The agent stays published, so the state filter does not change: its new version is a mark next to the state.
+function NewVersionMark({ agent }: { agent: Agent }) {
+    const { t } = useTranslation();
+    if (agent.newVersion === undefined) return null;
+    return (
+        <div className="flex items-center gap-1 text-xs" data-role="new-version">
+            <span className="text-muted-foreground">{t('agents.newVersion')}</span>
+            <ToneBadge tone={TONES[agent.newVersion]} data-role="new-version-state">
+                {t(`agents.states.${agent.newVersion}`)}
+            </ToneBadge>
+        </div>
     );
 }
 

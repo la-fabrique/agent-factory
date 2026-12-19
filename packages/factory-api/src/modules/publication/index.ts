@@ -6,6 +6,7 @@ export type {
     AgentLock,
     AgentOwners,
     AgentReadiness,
+    AgentVersions,
     CompanyToolAccess,
     DeclaredCompanyTools,
     LastDefinitions,

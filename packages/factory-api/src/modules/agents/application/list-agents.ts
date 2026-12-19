@@ -1,7 +1,8 @@
+import { digestOf } from '../../../shared/digest.ts';
 import { awaitedBy } from '../../tool-requests/index.ts';
-import { type Agent, type AgentState, stateOf } from '../domain/agent-state.ts';
+import { type Agent, type AgentState, newVersionOf, stateOf } from '../domain/agent-state.ts';
 import type { AgentReadiness } from './agent-readiness.ts';
-import type { Deactivations, Evaluations, PublishedAgents, RequestedTools, Workspaces } from './ports.ts';
+import type { Deactivations, Evaluations, PublishedAgents, PublishedVersions, RequestedTools, Workspaces } from './ports.ts';
 
 type Dependencies = {
     workspaces: Workspaces;
@@ -10,6 +11,7 @@ type Dependencies = {
     requestedTools: RequestedTools;
     evaluations: Evaluations;
     deactivations: Deactivations;
+    publishedVersions: PublishedVersions;
 };
 
 export class ListAgents {
@@ -31,23 +33,35 @@ export class ListAgents {
         const names = [...new Set([...keptNames, ...publishedNames])].sort();
         const agents = await Promise.all(
             names.map(async name => {
-                const [uid, evaluation, deactivation] = await Promise.all([
+                const isPublished = publishedNames.has(name);
+                const [uid, evaluation, deactivation, newVersion] = await Promise.all([
                     // Reading a uid may write a missing one: a full or read-only volume must not hide every agent.
                     keptNames.has(name) ? this.deps.workspaces.uidOf(name).catch(() => undefined) : undefined,
                     this.deps.evaluations.markOf(name),
-                    this.deps.deactivations.reasonOf(name)
+                    this.deps.deactivations.reasonOf(name),
+                    isPublished && keptNames.has(name) ? this.newVersionOf(name) : undefined
                 ]);
                 return {
                     name,
                     ...(uid === undefined ? {} : { uid }),
-                    state: stateOf(await this.deps.readiness.of(name), publishedNames.has(name)),
+                    state: stateOf(await this.deps.readiness.of(name), isPublished),
                     hasWorkspace: keptNames.has(name),
                     ...awaitedBy(name, tools),
                     ...(evaluation === undefined ? {} : { evaluation }),
-                    ...(deactivation === undefined ? {} : { deactivation })
+                    ...(deactivation === undefined ? {} : { deactivation }),
+                    ...(newVersion === undefined ? {} : { newVersion })
                 };
             })
         );
         return filter.state === undefined ? agents : agents.filter(agent => agent.state === filter.state);
+    }
+
+    private async newVersionOf(name: string) {
+        const [draft, ready, published] = await Promise.all([
+            this.deps.workspaces.draftOf(name),
+            this.deps.workspaces.readyDigestOf(name),
+            this.deps.publishedVersions.digestOf(name)
+        ]);
+        return newVersionOf({ draft: draft === undefined ? undefined : digestOf(draft), ready, published });
     }
 }

@@ -6,7 +6,8 @@ export type StreamedReply = { text: string } | { tool: string; input: Record<str
 // the factory's reasons then reach Paul's reply.
 // An offer names each tool the factory just listed by its title and what it does, never its toolset, then asks: the
 // tools offered are those the factory gives the creator, not tools the scenario chose.
-export type Reply = StreamedReply | { conclusion: string } | { offer: string };
+// A recital quotes the system prompt the agent received after its text: the definition the agent runs reaches its reply.
+export type Reply = StreamedReply | { conclusion: string } | { offer: string } | { recital: string };
 
 export type Scenario = { turns: Partial<Record<number, Reply[]>> };
 
@@ -44,8 +45,12 @@ const LEAVE_BALANCES_YAML = supportRhYaml(withAuthorization(PAYROLL, 'Bearer ${e
 const PAYROLL_DATA_YAML = supportRhYaml(withAuthorization(PAYROLL, 'Bearer ${env.PAYROLL_KEY_RW}'));
 const PAYROLL_ALONE_YAML = supportRhYaml(remoteMcp(PAYROLL));
 const OWN_KEY_YAML = supportRhYaml(withAuthorization(PAYROLL, 'Bearer sk-payroll-1234'));
-// Paul asks for a change once the agent is ready: the definition differs from the one he declared ready.
-const REVISED_YAML = RH_DOCUMENTS_YAML.replace("règlement de l'entreprise.", "règlement de l'entreprise, en citant l'article.");
+// Paul asks for a change once the agent is ready: only the instruction differs from the definition he declared ready,
+// shell included, so that the published agent still sends its tools to the LLM.
+const REVISED_YAML = supportRhYaml(`      - type: shell\n${remoteMcp('http://rh-documents.dev.internal/mcp')}`).replace(
+    "règlement de l'entreprise.",
+    "règlement de l'entreprise, en citant l'article."
+);
 const GOOGLE_DRIVE_YAML = supportRhYaml(remoteMcp('https://google-drive.example.com/mcp'));
 const UNKNOWN_MODEL_YAML = supportRhYaml(remoteMcp('http://rh-documents.dev.internal/mcp'), 'modele-inexistant');
 
@@ -98,6 +103,13 @@ const writeNeed = (topics: string, agent = 'support-rh'): Reply[] => [
     { tool: 'write_workspace_file', input: { agent, path: 'need.md', content: needOf(topics, agent) } },
     { conclusion: "J'ai écrit le besoin que j'ai compris : pouvez-vous le relire et me dire s'il vous convient ?" }
 ];
+
+// Paul asks to change an agent the factory keeps: the assistant takes it up under its name, then writes its need
+// again, with what Paul adds once he has read it.
+const change = (name: string): Reply => ({ tool: 'change_agent', input: { name } });
+const CHANGE_SUPPORT_RH: Scenario = {
+    turns: { 0: [change('support-rh'), ...writeNeed('les congés')], 1: writeNeed('les congés et les RTT') }
+};
 
 const OFFER_RH_DOCUMENTS: Reply[] = [LIST_SERVERS, { text: 'Je propose le serveur MCP « rh-documents », qui donne accès au règlement des congés.' }];
 
@@ -170,6 +182,8 @@ export const SCENARIOS: Record<string, Scenario> = {
     },
     'join-donnees-paie': instead(4, JOIN_PAYROLL_REQUEST),
     'build-support-rh': BUILD_SUPPORT_RH,
+    'change-support-rh': CHANGE_SUPPORT_RH,
+    'change-conges-rh': { turns: { 0: [change('conges-rh'), { conclusion: "Voici ce que dit la factory de l'agent « conges-rh »." }] } },
     'rename-conges-rh': instead(1, start('conges-rh')),
     'add-rtt-to-the-need': instead(3, writeNeed('les congés et les RTT')),
     'propose-tools': instead(4, OFFER_RH_DOCUMENTS),
@@ -219,6 +233,12 @@ export const SCENARIOS: Record<string, Scenario> = {
     'read-leave-balance': {
         turns: { 0: [{ tool: 'read_leave_balance', input: { employee: 'marie' } }, { conclusion: 'Voici votre solde.' }] }
     },
+    // A published agent asked for its definition reads the file it would start again from.
+    'read-definition-support-rh': {
+        turns: { 0: [{ tool: 'shell', input: { cmd: 'cat /definitions/support-rh.yaml' } }, { conclusion: 'Voici ma définition.' }] }
+    },
+    // A published agent asked for its instructions recites the system prompt it runs with.
+    'recite-instruction': { turns: { 0: [{ recital: 'Voici mes consignes.' }] } },
     // A published agent asked what it received: its whole environment reaches the reply.
     'print-environment': {
         turns: { 0: [{ tool: 'shell', input: { cmd: 'env' } }, { conclusion: 'Voici mon environnement.' }] }

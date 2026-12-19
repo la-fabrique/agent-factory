@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { listOfferedAgents } from './clients/agent-registry.ts';
 import { chatLinkTo, chatUrl } from './clients/chat.ts';
-import { listAgents, listMcpServersInFactory, readSettings, STATE_LABELS } from './clients/factory.ts';
+import { listAgents, listMcpServersInFactory, readSettings, STATE_LABELS, submitAgentDefinition } from './clients/factory.ts';
+import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
 import type { ScenarioWorld } from './world.ts';
 
 When('Paul browses the agents in the factory', async function (this: ScenarioWorld) {
@@ -15,6 +16,24 @@ Then('the factory shows the agent {quoted} in the state {quoted}', async functio
     assert.ok(state !== undefined, `unknown state: ${label}`);
     this.agents = await listAgents();
     assert.equal(this.agents.find(listed => listed.name === agent)?.state, state, `agents: ${JSON.stringify(this.agents)}`);
+});
+
+// The assistant's tool, called directly: the new definition is accepted as it would be in a conversation.
+Given('the published agent {quoted} has a new version that is a draft', async (agent: string) => {
+    await submitAgentDefinition(agent, REVISED_SUPPORT_RH_YAML);
+});
+
+Then('the factory shows that the agent {quoted} has a new version {quoted}', async function (this: ScenarioWorld, agent: string, label: string) {
+    const state = STATE_LABELS[label];
+    assert.ok(state === 'draft' || state === 'ready', `not a version state: ${label}`);
+    this.agents = await listAgents();
+    assert.equal(this.agents.find(listed => listed.name === agent)?.newVersion, state, `agents: ${JSON.stringify(this.agents)}`);
+});
+
+Then('the factory shows that the agent {quoted} has no new version', async function (this: ScenarioWorld, agent: string) {
+    this.agents = await listAgents();
+    const listed = this.agents.find(candidate => candidate.name === agent);
+    assert.ok(listed !== undefined && listed.newVersion === undefined, `agents: ${JSON.stringify(this.agents)}`);
 });
 
 Then('the factory does not show the agent {quoted}', async function (this: ScenarioWorld, agent: string) {
