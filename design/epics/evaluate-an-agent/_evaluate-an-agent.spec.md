@@ -3,7 +3,7 @@ name: Evaluate an agent
 status: done
 milestone: F7
 priority: 11
-adr: [5, 10, 27]
+adr: [5, 9]
 packages: [factory-api, factory-ui]
 ---
 

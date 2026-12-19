@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-03
-elements: [agentStates, agentWorkspaces, workspaceVolume, registryApi]
+elements: [agentStates, agentWorkspaces, workspaceVolume, agentRegistry]
 supersedes: null
 superseded-by: null
 ---
@@ -43,5 +43,4 @@ publish_agent           ──▶ agent registry deployment Ready      Published
 - What runs is always the definition declared ready.
 - An agent declared by someone else in the registry is never replaced by the factory.
 - An abandoned agent stays in progress until it is deleted.
-- Which writes put a ready agent back to draft, and the states between draft and ready (such as an evaluation),
-  are not settled ([P13](../README.md#open-points)).
+- Which writes put a ready agent back to draft, and the states between draft and ready, are not settled ([P13](../README.md#open-points)).

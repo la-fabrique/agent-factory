@@ -13,33 +13,28 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
 
 - Every agent, assistant included, is a Docker Agent agent served over AG-UI and reached from the company's chat
   ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)).
-- The assistant acts only through MCP tools: the factory API's, and the evaluator API's when an evaluator is installed
-  ([ADR 27](decisions/0027-an-optional-evaluator-keeps-the-examples-and-gives-the-factory-its-result.md)).
-- Whoever installs the factory declares whether an evaluator is attached, never its address; each web app is given
-  the address of the other's screens
-  ([ADR 28](decisions/0028-the-installer-attaches-an-evaluator-and-each-web-app-links-the-other.md)).
+- The assistant acts only through the factory's MCP tools
+  ([ADR 2](decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md)).
 - The company tools are `CompanyTool` resources of the agent registry, each prepared by the IT for some teams
   ([ADR 3](decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)); a definition is checked
   against those of its creator's teams, then by `docker agent run --dry-run`, before it is saved in the agent's workspace, one per agent, behind a
   storage port ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md)).
 - The factory UI shows each agent's workspace read-only; only the assistant writes it
-  ([ADR 10](decisions/0010-factory-ui-without-conversation.md)).
+  ([ADR 9](decisions/0009-factory-ui-without-conversation.md)).
 - In progress, draft, ready, published: only a definition a human declared ready is published
   ([ADR 5](decisions/0005-in-progress-draft-ready-published.md)).
 - The factory hands the agent to the agent deployer of the company's runtime, which runs it (today in a hardened
   container, native tools allowed) and declares it in the agent registry
   ([ADR 6](decisions/0006-published-agents-run-through-an-agent-deployer.md),
   [ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
-- An optional evaluator, Agent Evaluator (its own repository), keeps the creator's examples, reads the agent to
-  evaluate from the factory and gives it the result; the factory never calls it ([ADR 27](decisions/0027-an-optional-evaluator-keeps-the-examples-and-gives-the-factory-its-result.md)).
-- The chat reads the agents in the registry and calls each one with its token, kept in the vault
-  ([ADR 8](decisions/0008-the-agent-registry-requires-a-keycloak-token.md)).
+- The chat reads the agents in the agent registry and calls each one with its token, kept in the vault
+  ([ADR 6](decisions/0006-published-agents-run-through-an-agent-deployer.md)).
 - The LLM is set in Docker Agent's model configuration; each published agent gets its own LLM key
-  ([ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md)).
+  ([ADR 8](decisions/0008-llm-configured-in-docker-agent-one-key-per-agent.md)).
 - The access of a company tool is kept in the vault and given to the published agent when it starts
-  ([ADR 19](decisions/0019-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)).
+  ([ADR 14](decisions/0014-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)).
 - The factory UI shows the agents and the company tools, without conversation
-  ([ADR 10](decisions/0010-factory-ui-without-conversation.md)).
+  ([ADR 9](decisions/0009-factory-ui-without-conversation.md)).
 
 ### Walkthrough: Paul creates and tests the HR support agent
 
@@ -65,8 +60,7 @@ This walkthrough has no dynamic view in the C4 model: it stays here.
 - **H1.** A few dozen published agents after one year: a single Docker host, one volume and one database are enough. Beyond a hundred, production (one running container per agent) and evaluation campaigns (LLM cost and quotas) need to be spread out.
 - **H2.** Docker Sandboxes can host a long-lived AG-UI agent on a Linux server: `serve ag-ui` inside a sandbox ([P2](#open-points)), with no server API found (CLI only) and secrets kept in a user's keychain or config file.
 - **H3.** The agent's whole workspace (definition, `AGENTS.md`, skills) travels as one OCI artifact of our own, which every deployer pulls: `docker agent share push` carries the YAML only, while `serve ag-ui` runs from an OCI reference.
-- **H4.** The agent registry stores and filters a kind of resource our package adds, as it does for its own: the database table of the `CompanyTool` kind and our access filters on it are not checked yet ([ADR 3](decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)).
-- **H5.** The IT enters and replaces the access of a company tool in OpenBao's web interface, signed in through Keycloak: rights were checked through the CLI only ([ADR 19](decisions/0019-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)).
+- **H4.** The IT enters and replaces the access of a company tool in OpenBao's web interface, signed in through Keycloak: rights were checked through the CLI only ([ADR 14](decisions/0014-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)).
 
 ## Out of scope
 
@@ -82,11 +76,11 @@ None for now.
 
 ## Open points
 
-- **P1.** Docker Agent's `--models-gateway`: is it enough to set the path to the LLM for all agents, instead of one `base_url` per model ([ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md))?
+- **P1.** Docker Agent's `--models-gateway`: is it enough to set the path to the LLM for all agents, instead of one `base_url` per model ([ADR 8](decisions/0008-llm-configured-in-docker-agent-one-key-per-agent.md))?
 - **P2.** Move to Docker Sandboxes when `serve` supports them ([ADR 7](decisions/0007-native-tools-in-hardened-container.md)).
 - **P3.** What Paul sees: the prompt, the YAML, or both.
 - **P4.** Workspace storage and versions: volume only, object storage, or database ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md)).
-- **P5.** The management API of the LLM key registry has no authentication, while the agent registry's requires a Keycloak token: how to expose it to the agent registry outside development ([ADR 9](decisions/0009-llm-configured-in-docker-agent-one-key-per-agent.md), [ADR 8](decisions/0008-the-agent-registry-requires-a-keycloak-token.md))?
+- **P5.** The management API of the LLM key registry has no authentication, while the agent registry's requires a Keycloak token: how to expose it to the agent registry outside development ([ADR 8](decisions/0008-llm-configured-in-docker-agent-one-key-per-agent.md), [ADR 8](decisions/0008-the-agent-registry-requires-a-keycloak-token.md))?
 - **P8.** Paul's access to the evaluation assistant: in the builder's conversation (a Docker Agent sub-agent), or in a separate conversation opened on a published agent? To be settled on technical capabilities and UX.
 - **P9.** The chat reaches each agent at the address of its deployment, plain http on the runtime network, while outside development only https is allowed. How does the chat get an https address for the agent ([ADR 8](decisions/0008-the-agent-registry-requires-a-keycloak-token.md))?
 - **P10.** Pulling the produced agent's image from a private image registry: how the agent deployer gets the credentials ([ADR 6](decisions/0006-published-agents-run-through-an-agent-deployer.md))?
@@ -94,8 +88,8 @@ None for now.
 - **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
 - **P16.** With one runtime per installation, an agent that requires a guarantee the installed deployer lacks (secret outside the agent, limited egress) cannot be published there: is that acceptable, or must every deployer keep these guarantees ([exploration](explorations/runtime-abstraction.md))?
-- **P17.** Nothing gives `platform-admin` a right of its own yet: no tool changes the assistant, the factory shows every agent to every agent creator, and it does not refuse an agent named after the assistant, whose publication would replace it. Where does a platform admin change the assistant and withdraw an agent ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
-- **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
+- **P17.** Nothing gives `platform-admin` a right of its own yet: no tool changes the assistant, the factory shows every agent to every agent creator, and it does not refuse an agent named after the assistant, whose publication would replace it. Where does a platform admin change the assistant and withdraw an agent ([ADR 18](decisions/0018-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
+- **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 18](decisions/0018-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
 
 ## Glossary
 

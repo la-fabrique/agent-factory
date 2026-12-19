@@ -5,7 +5,7 @@ elements: [assistant, producedAgent, deployerApi, llm, llmKeyRegistry]
 supersedes: null
 superseded-by: null
 ---
-# 0009. LLM configured in Docker Agent, one LLM key per published agent
+# 0008. LLM configured in Docker Agent, one LLM key per published agent
 
 ## Context
 

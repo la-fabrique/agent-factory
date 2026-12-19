@@ -1,4 +1,4 @@
-@ADR-3 @ADR-10
+@ADR-3 @ADR-9
 Feature: List the MCP servers
   Paul sees the MCP servers validated by the company: those the assistant can offer for his agents.
 

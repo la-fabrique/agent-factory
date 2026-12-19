@@ -1,4 +1,3 @@
-@ADR-27
 Feature: Take the result of an evaluation
   The evaluator gives the factory how many of Paul's examples pass on the definition it evaluated; the factory shows
   it next to the agent, and tells when a new definition makes it out of date.
@@ -27,7 +26,6 @@ Feature: Take the result of an evaluation
       When the assistant finishes a new definition of the HR support agent
       Then the factory shows that the evaluation of the agent "support-rh" is out of date
 
-  @ADR-28
   Rule: Without an evaluator, the factory refuses a result
 
     Scenario: A factory without an evaluator refuses the result of the HR support agent
@@ -36,7 +34,6 @@ Feature: Take the result of an evaluation
       When the evaluator gives the result "5 of 5 examples pass" for the last definition of the agent "support-rh"
       Then the factory refuses the result
 
-  @ADR-28
   Rule: Without an evaluator, the factory shows nothing of the evaluation
 
     @e2e

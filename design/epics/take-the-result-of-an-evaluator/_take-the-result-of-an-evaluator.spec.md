@@ -3,7 +3,7 @@ name: Take the result of an evaluator
 status: todo
 milestone: F10
 priority: 17
-adr: [5, 27, 28]
+adr: [5]
 packages: [factory-api, factory-ui]
 ---
 

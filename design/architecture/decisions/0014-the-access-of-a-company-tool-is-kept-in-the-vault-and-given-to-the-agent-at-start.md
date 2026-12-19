@@ -5,7 +5,7 @@ elements: [vault, deployerApi, agentPublication, producedAgent]
 supersedes: null
 superseded-by: null
 ---
-# 0019. The access of a company tool is kept in the vault and given to the agent at start
+# 0014. The access of a company tool is kept in the vault and given to the agent at start
 
 ## Context
 
@@ -57,7 +57,7 @@ and is denied the values.
 - A replaced value reaches the agent at its next publication.
 - A company tool that signs in with OAuth cannot be prepared this way.
 - OpenBao's web interface is turned on for the IT, who signs in through Keycloak; neither is set up yet
-  ([H5](../README.md#hypotheses-to-confirm)).
+  ([H4](../README.md#hypotheses-to-confirm)).
 - The deployer contract has to carry the names of the agent's company tools.
 - The model has to show the IT entering values in the vault, the factory reading which exist, and the deployer reading
   them.

@@ -5,18 +5,15 @@ elements: [deployerApi]
 supersedes: null
 superseded-by: null
 ---
-# 0018. Agent deployers are written in Go, in one shared codebase
+# 0013. Agent deployers are written in Go, in one shared codebase
 
 ## Context
 
-[ADR 6](0006-published-agents-run-through-an-agent-deployer.md) has one agent deployer per runtime and left its
-language open. The first one runs Docker containers; Docker Sandboxes micro-VMs and Kubernetes come later. Every
+[ADR 6](0006-published-agents-run-through-an-agent-deployer.md) has one agent deployer per runtime. The first one runs Docker containers; Docker Sandboxes micro-VMs and Kubernetes come later. Every
 deployer does the same runtime-neutral work: serve the contract, draw the agent's token and write it to the vault,
 declare the LLM key's hash, declare the agent in the registry. Only starting and stopping the agent differs.
 
-The backend is TypeScript by default; Go is used only where a library imposes it (the registry, built on
-agentregistry). Today's Go Docker code lives in the registry fork, bound to agentregistry's runtime adapter
-interface.
+The backend is TypeScript by default.
 
 ## Options considered
 
@@ -33,16 +30,11 @@ The agent deployers are written in Go, in one codebase: a runtime-neutral core (
 registry declaration) and one runtime adapter per deployer, the Docker one first. Each installation still runs a
 single deployer, built for its runtime.
 
-Today's Docker code in the registry fork is reused where it fits (Docker Engine calls, secrets), not moved as is: it
-implements agentregistry's adapter interface, which the deployer does not.
-
 ## Consequences
 
 - A new runtime is a new adapter in the same codebase, with its reference Go library; the core is not written again.
-- Go becomes a backend language of its own, not only for the registry: the rule "TypeScript unless a Go library
-  imposes Go" gains the deployers as an exception.
+- Go is a second backend language: the deployers are the exception to the TypeScript rule.
 - Nothing is shared with factory-api: Keycloak access, the contract's types and the acceptance steps' clients are
   written again in Go or generated from the contract.
-- The deployer needs an archetype: `go-service` covers an embedded Go library and its extensions, not a standalone
-  service.
+- The deployers follow the `go-service` archetype.
 - The model shows Go as the technology of the Docker deployer.

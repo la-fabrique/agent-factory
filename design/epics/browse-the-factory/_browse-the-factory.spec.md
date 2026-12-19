@@ -3,7 +3,7 @@ name: Browse the factory
 status: done
 milestone: F3
 priority: 3
-adr: [3, 5, 10]
+adr: [3, 5, 9]
 packages: [factory-ui, factory-api]
 ---
 

@@ -1,4 +1,4 @@
-@ADR-5 @ADR-10 @ADR-27
+@ADR-5 @ADR-9
 Feature: Declare ready an evaluated agent
   Evaluating is optional, but an agent whose examples fail on its last definition cannot be declared ready: Paul
   sees why.

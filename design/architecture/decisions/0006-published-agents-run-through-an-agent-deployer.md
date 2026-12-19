@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-10
-elements: [agentDeployer, deployerApi, agentPublication, registryApi, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry]
+elements: [agentDeployer, deployerApi, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry]
 supersedes: null
 superseded-by: null
 ---
@@ -19,9 +19,9 @@ revisions) with what belongs to one runtime (volume, subpath, tmpfs, environment
 
 - **The factory runs the agents, through a runtime port**: one service, but the factory holds the runtime's
   credentials; building and running are not apart.
-- **The registry runs them, one adapter per runtime** (agentregistry deploys an `Agent` through a `Deployment` on a
-  `Runtime`): one place knows what runs, but every runtime is Go in our fork, the factory writes runtime details into
-  each deployment, and the catalog the chat reads also holds the runtime's credentials.
+- **The registry runs them, one adapter per runtime**: one place knows what runs, but every runtime is code in the
+  registry, the factory writes runtime details into each deployment, and the catalog the chat reads also holds the
+  runtime's credentials.
 - **A deployer per runtime, behind a contract**: one more service; the runtime changes by installing another
   deployer, and the factory knows only the contract.
 - **Kubernetes as the only runtime**: standard tools, but neither micro-VMs through Docker Sandboxes nor plain
@@ -43,8 +43,7 @@ The deployer:
    refuses an agent whose required guarantees are missing.
 
 As run-side work kept out of the factory, the deployer draws the agent's token and LLM key, writes the token to the
-vault and declares the key's hash ([ADR 9](0009-llm-configured-in-docker-agent-one-key-per-agent.md),
-[ADR 8](0008-the-agent-registry-requires-a-keycloak-token.md)).
+vault and declares the key's hash ([ADR 8](0008-llm-configured-in-docker-agent-one-key-per-agent.md)).
 
 The Docker deployer, through a proxy that opens only the Docker API's container and image endpoints:
 
@@ -65,15 +64,12 @@ Docker deployer ──containers, images──▶ docker-proxy ──▶ Docker 
 - The factory has no runtime access for publication; only the deployer has
   ([R4](../README.md#accepted-risks)).
 - The registry is a catalog: it runs nothing. An agent declared there is published, whoever declared it.
-- The deployer gets a Keycloak token with the `agent-publisher` role to write the registry; the factory keeps a
-  registry token to read it and to request company tools.
+- The deployer writes the registry with a Keycloak token of its own client; the factory keeps a registry token to
+  read it and to request company tools.
 - The agent's workspace travels as one package by reference; until that package exists, the Docker deployer reads it
   from the workspaces volume ([H3](../README.md#hypotheses-to-confirm)).
 - The registry's catalog is the list of published agents: when the company replaces its deployer, the factory reads
   the agents it published there and sends each one again to the new deployer. No other record to keep.
-- Evaluations start their containers from the factory
-  (ADR 14): moving them to the
-  contract's `POST /runs`, provisional, is a later decision; until then the installation works on Docker only.
-- Deployers are written in Go ([ADR 18](0018-agent-deployers-are-written-in-go.md)).
+- Deployers are written in Go ([ADR 13](0013-agent-deployers-are-written-in-go.md)).
 - A private image registry needs credentials on the deployer's side ([P10](../README.md#open-points)).
 - The model shows the Agent Deployer system and the publication calling it.

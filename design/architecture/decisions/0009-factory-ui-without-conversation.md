@@ -5,7 +5,7 @@ elements: [factoryUi, keycloak, agentStates, agentWorkspaces, validatedMcpCatalo
 supersedes: null
 superseded-by: null
 ---
-# 0010. Factory UI without conversation, signed in through Keycloak
+# 0009. Factory UI without conversation, signed in through Keycloak
 
 ## Context
 

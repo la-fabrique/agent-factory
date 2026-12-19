@@ -3,7 +3,7 @@ name: Describe an agent
 status: done
 milestone: B1
 priority: 1
-adr: [1, 2, 3, 7, 9]
+adr: [1, 2, 3, 7, 8]
 packages: [factory-api, builder-assistant]
 ---
 

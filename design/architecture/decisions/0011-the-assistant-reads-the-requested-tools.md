@@ -5,14 +5,14 @@ elements: [assistant, mcpToolsServer, toolRequests]
 supersedes: null
 superseded-by: null
 ---
-# 0013. The assistant reads the requested tools
+# 0011. The assistant reads the requested tools
 
 ## Context
 
 A tool already requested is not requested twice: when Paul's HR support agent needs payroll data that Marie already
 requested as `donnees-paie` for `conges-paie`, `support-rh` must join that request. The assistant sees only the
 validated MCP servers, which leave out the requested tools
-([ADR 12](0012-a-requested-company-tool-is-a-companytool-without-a-toolset.md)): it cannot know that `donnees-paie` exists, and it
+([ADR 10](0010-a-requested-company-tool-is-a-companytool-without-a-toolset.md)): it cannot know that `donnees-paie` exists, and it
 names the tool itself.
 
 ## Options considered

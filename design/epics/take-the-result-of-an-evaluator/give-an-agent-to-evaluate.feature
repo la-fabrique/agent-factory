@@ -1,4 +1,3 @@
-@ADR-27
 Feature: Give an evaluator the agent to evaluate
   An evaluator asks the factory for the agent to evaluate: it gets the agent as it would be published, or why it may
   not be evaluated. The factory alone checks the company rules.

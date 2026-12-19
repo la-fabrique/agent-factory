@@ -1,4 +1,4 @@
-@ADR-5 @ADR-10
+@ADR-5 @ADR-9
 Feature: Open the home page
   Paul opens the factory and sees, in this order, what he has to do, his agents along the journey from
   "In progress" to "Published", and the tools apart from the agents.

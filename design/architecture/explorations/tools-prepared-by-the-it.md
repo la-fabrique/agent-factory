@@ -135,9 +135,9 @@ Consequences:
   team", D2 "Give their access to the tools of a published agent". Every scenario is still to implement.
 
 - Decisions recorded: [ADR 3](../decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)
-  (company tool), [ADR 12](../decisions/0012-a-requested-company-tool-is-a-companytool-without-a-toolset.md)
+  (company tool), [ADR 10](../decisions/0010-a-requested-company-tool-is-a-companytool-without-a-toolset.md)
   (requested company tool) and
-  [ADR 19](../decisions/0019-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md).
+  [ADR 14](../decisions/0014-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md).
   The notion is named "company tool", kind `CompanyTool`, so it is never mixed with a Docker Agent toolset or a
   built-in tool; creators still read "tool". One catalogue: a validated MCP server and a requested tool are company
   tools too. Glossary, principles, risks and hypotheses of the architecture README follow.
@@ -155,7 +155,7 @@ Consequences:
 ## Left to do
 
 1. Build F9, then D2 (skill `spec-run`): `workspace.drift.md` lists what the code still does on `MCPServer`
-   resources and what is missing. Check H4 and H5 first.
+   resources and what is missing. Check the hypotheses first.
 2. The earlier epics that show the validated MCP servers to every creator ("Browse the factory", "Describe an
    agent", the tool requests): rewritten on tools with teams while F9 is built, file by file, as the code moves from
    `MCPServer` to `CompanyTool`. Not before: their scenarios are implemented and keep the non-regression until then.

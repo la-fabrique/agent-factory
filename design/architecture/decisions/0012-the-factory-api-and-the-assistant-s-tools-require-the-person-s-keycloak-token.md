@@ -1,25 +1,30 @@
 ---
 status: accepted
 date: 2026-12-12
-elements: [agentChat, assistant, mcpToolsServer, restApi, keycloak, validatedMcpCatalog, definitionCheck]
-supersedes: "0017"
+elements: [agentChat, assistant, mcpToolsServer, restApi, factoryUi, keycloak, validatedMcpCatalog, definitionCheck]
+supersedes: null
 superseded-by: null
 ---
-# 0021. The factory API and the assistant's tools require the person's Keycloak token
+# 0012. The factory API and the assistant's tools require the person's Keycloak token
 
 ## Context
 
-[ADR 17](0017-the-factory-api-requires-the-creators-keycloak-token.md) checks the person's token on `/api` but keeps
-the assistant's tools (`/mcp`) outside. factory-api then cannot know who talks to the assistant: Paul, in
-`human-resources`, is offered and may use the tool "Payroll data" of `payroll-managers`. The chat knows the person,
-but sends the assistant a shared static token. The MCP specification (2026-07-28, Authorization) requires the server
+[ADR 9](0009-factory-ui-without-conversation.md) signs Paul in to the factory UI through Keycloak. An open factory
+API would let anyone on its network list every agent, read their workspaces, declare one ready or delete a published
+agent. Behind the assistant's tools (`/mcp`), factory-api must also know who talks to the assistant: Paul, in
+`human-resources`, must not be offered the tool "Payroll data" of `payroll-managers`. The MCP specification (2026-07-28, Authorization) requires the server
 to derive the user from an access token issued for it (its `sub`), never from an identifier the client sends.
 
-The chat now exchanges the person's token for the audience an agent declares, and sends it on each AG-UI run.
+The chat exchanges the person's token for the audience an agent declares, and sends it on each AG-UI run.
 Docker Agent `serve api` relays incoming headers to toolsets (`${headers.NAME}`); `serve ag-ui` does too in
 la-fabrique's fork (docker/docker-agent#5181, not released yet).
 
 ## Options considered
+
+Where the token is checked: **in nginx (auth proxy)**, which any caller on the API's network bypasses, or **in the
+factory API**, one rule wherever the call comes from. The second is kept.
+
+How the person's token reaches `/mcp`:
 
 - **Relay the person's token in a header of the AG-UI run**: the MCP server checks a token issued for it, as the MCP
   specification asks; needs header forwarding in `serve ag-ui`, only in the fork for now.
@@ -58,7 +63,8 @@ anyone ──MCP, no token──▶ factory-api ──▶ 401
 
 ## Consequences
 
-- The assistant only works for a person signed in to the realm; tests call `/mcp` with Paul's token.
+- Only a person signed in to the realm reaches the factory API and the assistant; tests call both with Paul's token.
+- The `factory-ui` client adds the `factory-api` audience to the person's token.
 - Docker Agent is built from la-fabrique's fork until header forwarding is in a release.
 - The model shows the assistant's tools checking tokens against Keycloak, and the chat sending the person's token to
   the assistant.

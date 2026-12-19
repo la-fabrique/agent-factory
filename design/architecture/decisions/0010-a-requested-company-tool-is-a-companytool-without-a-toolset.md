@@ -1,11 +1,11 @@
 ---
 status: accepted
 date: 2026-12-11
-elements: [toolRequests, validatedMcpCatalog, mcpToolsServer, restApi, agentStates, registryApi]
+elements: [toolRequests, validatedMcpCatalog, mcpToolsServer, restApi, agentStates, agentRegistry]
 supersedes: null
 superseded-by: null
 ---
-# 0012. A requested company tool is a `CompanyTool` without a toolset
+# 0010. A requested company tool is a `CompanyTool` without a toolset
 
 ## Context
 
@@ -15,18 +15,17 @@ the platform and prepared by the IT once it can be reached. Until then, the agen
 if it is refused.
 
 Company tools are `CompanyTool` resources of the agent registry
-([ADR 3](0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)), a kind our package adds and
-validates itself. A resource of the registry has no lifecycle field and no publish flag: it exists or is deleted. Its
+([ADR 3](0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)). A resource of the registry has no lifecycle field and no publish flag: it exists or is deleted. Its
 labels are indexed and filter the list (`?labels=k=v`); its annotations are free-form and returned, not filtered.
 
 ## Options considered
 
 1. **The `CompanyTool` itself, without a toolset, with a state label.** + One resource from the request to the
-   prepared company tool, under the same name; our kind checks the state and requires a description. − A resource
+   prepared company tool, under the same name; the kind checks the state and requires a description. − A resource
    that is not usable yet sits among the company tools: the catalogue has to leave it out.
 2. **A kind of its own for the requests.** + The catalogue only holds usable company tools. − Two kinds for one
    company tool: preparing it deletes a resource and creates another, kept in step by hand.
-3. **An `MCPServer` without a URL, with a state label.** + No code in the registry. − Relies on the registry
+3. **An `MCPServer` without a URL, with a state label.** − Relies on the registry
    accepting an empty `spec.source`, which is not a documented rule; the label value is not checked.
 4. **Requests kept by the factory.** − A second store for what is a tool; the IT does not see requests where it
    declares its company tools.

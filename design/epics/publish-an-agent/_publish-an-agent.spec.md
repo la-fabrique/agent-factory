@@ -3,7 +3,7 @@ name: Publish an agent
 status: done
 milestone: F2
 priority: 2
-adr: [3, 5, 6, 7, 8, 9]
+adr: [3, 5, 6, 7, 8]
 packages: [factory-api, builder-assistant, produced-agent, factory-ui, dev-llm-proxy]
 ---
 
