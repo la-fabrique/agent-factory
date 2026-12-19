@@ -1,4 +1,8 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "deny": [
       "Edit(**/architecture-baseline.json)",
@@ -19,9 +23,6 @@
       "Edit(/.claude/skills/**)",
       "Edit(/.claude/agents/**)"
     ]
-  },
-   "attribution": {
-    "pr": "", "commit": ""
   },
   "hooks": {
     "PostToolUse": [
