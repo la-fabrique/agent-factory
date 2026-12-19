@@ -44,22 +44,24 @@ services:
       interval: 2s
       retries: 15
 
-  # The company's catalog of agents, where the chat finds them: it runs none of them.
+  # The company's catalog of agents, where the chat finds them: it runs none of them. Agent Registry, a product of its
+  # own (github.com/la-fabrique/agent-registry), run from its released image.
   agent-registry:
-    build: packages/agent-registry
-    image: ai-build-agent-registry:dev
+    image: ghcr.io/la-fabrique/agent-registry/registry-api:0.3.0-rc.1
     environment:
       - AGENT_REGISTRY_DATABASE_URL
       - AGENT_REGISTRY_SERVER_ADDRESS=:8080
       - AGENT_REGISTRY_ENABLE_REGISTRY_VALIDATION=false
-      # Every call carries a Keycloak token of this realm for the agent-registry audience: a person sees only the
-      # agents meant for their groups; only the agent-publisher role changes the registry.
+      # Every call carries a token of this identity provider for the agent-registry audience: a person sees only the
+      # agents meant for their groups; only the resource-editor role changes the registry.
       - AGENT_REGISTRY_OIDC_ISSUER
+      # Where the tokens carry the caller's roles: the claim roles by default.
+      - AGENT_REGISTRY_OIDC_ROLES_CLAIM
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: ["CMD", "/agent-registry", "healthcheck", "localhost:8080"]
+      test: ["CMD", "/registry-api", "healthcheck", "localhost:8080"]
       start_period: 30s
       start_interval: 2s
       interval: 60s

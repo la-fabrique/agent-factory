@@ -12,7 +12,6 @@ Feature: Run the published agent
       Given the HR support agent is ready
       When Paul asks the assistant to publish the agent
       Then the deployer runs the agent "support-rh"
-      And the agent registry runs no agent
       And the chat offers the agent "support-rh"
 
     Scenario: The deployer does not respond

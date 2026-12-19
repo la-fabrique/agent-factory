@@ -10,6 +10,7 @@ const vaultToken = process.env.VAULT_TOKEN ?? 'dev-chat-vault-token';
 
 const AG_UI = 'AGUI';
 const PUBLISHED_BY = 'la-fabrique.github.io/published-by';
+const GROUPS = 'la-fabrique.github.io/groups';
 const PERSON_AUDIENCE = 'la-fabrique.github.io/person-audience';
 // The published agents serve AG-UI on this port of their own host on the agents network.
 const PUBLISHED_AGENT_PORT = 8084;
@@ -20,7 +21,7 @@ export const SOMEONE = 'paul';
 type Caller = string;
 const PUBLISHER = 'publisher';
 const IT = 'it';
-// Jean holds the resource-admin role, which only lets him change the company tools.
+// Jean holds the resource-admin role, which lets him change the company tools.
 const IT_PERSON = 'jean';
 
 function registryBearerOf(caller: Caller): Promise<string> {
@@ -76,9 +77,11 @@ export async function listFactoryPublishedAgents(): Promise<string[]> {
     );
 }
 
-/** The runtimes the registry knows, by type: an External one runs nothing, it only gives the chat an address. */
-export async function listRegistryRuntimeTypes(): Promise<string[]> {
-    return (await readAll('/v0/runtimes')).map(runtime => (runtime as { spec?: { type?: string } }).spec?.type ?? '');
+/** The groups the agent is declared for in the registry, sorted: none when it is declared for everyone. */
+export async function declaredGroupsOf(agent: string): Promise<string[]> {
+    const declared = (await (await registry('GET', `/v0/agents/${encodeURIComponent(agent)}`)).json()) as Resource;
+    const groups = declared.metadata?.annotations?.[GROUPS];
+    return groups === undefined ? [] : groups.split(',').sort();
 }
 
 // Marks what the scenarios declared in the registry, so that the next scenario finds only the dev seeds again.

@@ -169,6 +169,8 @@ services:
     environment:
       AGENT_REGISTRY_DATABASE_URL: postgres://agentregistry:agentregistry@postgres:5432/agentregistry?sslmode=disable
       AGENT_REGISTRY_OIDC_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      # Keycloak nests the realm roles.
+      AGENT_REGISTRY_OIDC_ROLES_CLAIM: realm_access.roles
     ports:
       - "127.0.0.1:${AGENT_REGISTRY_PORT:-12122}:8080"
     depends_on:
@@ -178,7 +180,7 @@ services:
   agent-deployer:
     environment:
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
-      # Client of the development realm, with the agent-publisher role.
+      # Client of the development realm, with the agent-publisher role, which holds resource-editor.
       DEPLOYER_CLIENT_ID: agent-deployer
       DEPLOYER_CLIENT_SECRET: agent-deployer-dev-secret
       AGENT_REGISTRY_URL: http://agent-registry:8080

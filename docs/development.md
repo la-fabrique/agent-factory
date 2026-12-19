@@ -22,12 +22,14 @@ a container. Scope: `design/vision.md`.
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
-| `agent-registry` | the company's agent registry: agentregistry (Go), a catalog with an External runtime only: it runs no agent, it gives the chat the address each agent answers at |
 | `agent-deployer` | the Docker agent deployer (Go): serves the deployer contract (`design/architecture/contracts/agent-deployer.openapi.yaml`), runs each published agent in a container, draws its token and its LLM key, gives it the access of its company tools, and declares it in the agent registry |
 | `dev-payroll-mcp` | simulated payroll software (MCP, Streamable HTTP), reached by the scenarios' company tools at `http://payroll.dev.internal/mcp`; tells which `Authorization` each tool call carried (`GET /calls`); scenarios only (`compose.test.yml`) |
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the definitions volume |
 
-The optional evaluator lives in the agent-evaluator repository: the stack of this one runs none.
+The agent registry is Agent Registry, a product of its own (https://github.com/la-fabrique/agent-registry): the stack
+runs its released image (`agent-registry` service of `compose.yml`, version pinned there), a catalog that runs no agent
+and gives the chat the address each agent answers at. The optional evaluator lives in the agent-evaluator repository:
+the stack of this one runs none.
 
 The chat where people talk with the agents is [Agent Chat](https://github.com/la-fabrique/agent-chat), outside this
 repository: it reads the agents and their AG-UI address from the agent registry. `compose.dev.yml` runs its published
@@ -49,8 +51,8 @@ the agent creators. A person of the IT (`resource-admin`) gets the tool requests
 | `paul` | `human-resources` | `agent-editor` | the assistant, the agents for everyone or `human-resources` |
 | `julie` | `sales` | `agent-editor` | the assistant, the agents for everyone; no company tool |
 | `marie`, `jeanne` | `human-resources` | none | the agents for `human-resources` or everyone |
-| `jean` | `it` | `resource-admin` | the agents for `it` or everyone |
-| `alice` | `it` | `platform-admin` | the assistant, the agents for `it` or everyone |
+| `jean` | `it` | `resource-admin` | every agent |
+| `alice` | `it` | `platform-admin` | every agent |
 
 ### Roles of the platform
 
@@ -60,17 +62,18 @@ tool, with its access) or the platform; the level is `viewer`, `editor` or `admi
 
 | Role | Held by | Right | Status |
 |---|---|---|---|
-| `agent-publisher` | services | change the agent registry, call the deployer and the evaluator | in place |
+| `agent-publisher` | services | call the deployer and the evaluator; holds `resource-editor` | in place, as a composite of `resource-editor` |
+| `resource-editor` | services, through `agent-publisher` | change every resource of the agent registry, see every agent | in place |
 | `agent-editor` | agent creators | use the assistant and the factory: create, evaluate, publish and delete agents | in place |
-| `resource-admin` | people of the IT | prepare the company tools: declare and withdraw them, choose their teams, enter their access | in place |
+| `resource-admin` | people of the IT | prepare the company tools: declare and withdraw them, choose their teams, enter their access; in the agent registry, the rights of `resource-editor` and the secrets | in place |
 | `platform-admin` | people who maintain the platform | change the assistant, see and withdraw any agent; holds the two roles above | in the realm, as a composite of the two roles above; nothing gives it a right of its own yet |
-| `agent-viewer`, `agent-admin`, `resource-viewer`, `resource-editor` | nobody | none: names kept for a later need | kept for later |
+| `agent-viewer`, `agent-admin`, `resource-viewer` | nobody | none: names kept for a later need | kept for later |
 
 Any change to these roles is reported here. Who reads them:
 
 | Where | Rule |
 |---|---|
-| agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-admin` applies and deletes the `CompanyTool` resources, and nothing else |
+| agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-editor` applies and deletes every resource and sees every agent; a `resource-admin` does the same and reads the secrets. The roles are read in the claim `AGENT_REGISTRY_OIDC_ROLES_CLAIM` names (`realm_access.roles` behind Keycloak) |
 | factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) also answer a token with `resource-admin` |
 | factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests alone with `resource-admin`, a "reserved" page otherwise |
 | OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it |
@@ -81,7 +84,7 @@ against their password, for the agent registry (scope `agent-registry`) or the v
 The agent registry requires a Keycloak token on every call (audience `agent-registry`). The chat exchanges the
 person's token for it; factory-api gets one by client credentials with its client `factory-api`, the agent deployer
 with its client `agent-deployer`, and `scripts/agent-runtime.sh` with `agent-publisher` to declare the assistant: all
-hold the realm role `agent-publisher`, which applies, deletes and sees every agent. The script prepares the company
+hold the realm role `agent-publisher`, and through it `resource-editor`, which applies, deletes and sees every agent. The script prepares the company
 tools as `jean`, with his `resource-admin` role. The agent deployer requires a token with that role for
 the audience `agent-deployer` (optional scope of `factory-api` and `agent-publisher`). `dev-test-agent` reads the
 registry as a person (`paul` by default) or as `agent-publisher`, prepares the company tools as `jean`, and calls the
@@ -127,8 +130,7 @@ the factory does not offer to open the chat (test service `factory-api-without-c
 
 ## Company tools
 
-A person of the IT (realm role `resource-admin`) prepares each company tool outside the factory, as a `CompanyTool` of the agent registry (kind added by
-`packages/agent-registry/internal/companytool`, table `fabrique.company_tools`): `spec.title`, `spec.description`,
+A person of the IT (realm role `resource-admin`) prepares each company tool outside the factory, as a `CompanyTool` of the agent registry (a kind Agent Registry adds to agentregistry): `spec.title`, `spec.description`,
 `spec.toolset` (one Docker Agent toolset, each value it needs written `${env.NAME}`) and the annotation
 `la-fabrique.github.io/groups` (the teams that may build with it). It enters the values in OpenBao, in the kv v2 mount
 `company-tools`, at `company-tools/<tool>`, one key per variable. `scripts/agent-runtime.sh apply` prepares

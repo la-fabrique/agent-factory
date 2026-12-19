@@ -32,8 +32,18 @@
         }
       },
       {
+        "name": "resource-editor",
+        "description": "Changes every resource of the agent registry and sees every agent"
+      },
+      {
         "name": "agent-publisher",
-        "description": "For services only: declares, changes and removes agents in the agent registry, and sees all of them"
+        "description": "For services only: declares, changes and removes agents in the agent registry, and sees all of them; holds the rights of a resource editor",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "resource-editor"
+          ]
+        }
       }
     ]
   },

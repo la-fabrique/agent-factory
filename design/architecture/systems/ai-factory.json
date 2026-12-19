@@ -248,7 +248,7 @@
       },
       {
         "from": "validatedMcpCatalog",
-        "to": "registryApi",
+        "to": "agentRegistry",
         "description": "Reads the CompanyTool resources from",
         "technology": "HTTP/JSON, agentregistry API"
       },
@@ -326,7 +326,7 @@
       },
       {
         "from": "toolRequests",
-        "to": "registryApi",
+        "to": "agentRegistry",
         "description": "Applies and reads the requested CompanyTool resources in",
         "technology": "HTTP/JSON, agentregistry API"
       },
@@ -387,7 +387,7 @@
       },
       {
         "from": "agentPublication",
-        "to": "registryApi",
+        "to": "agentRegistry",
         "description": "Reads the agents it published from",
         "technology": "HTTP/JSON, agentregistry API"
       },
@@ -462,7 +462,7 @@
         },
         {
           "from": "factoryApi",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Reads the CompanyTool resources"
         },
         {
@@ -516,7 +516,7 @@
         },
         {
           "from": "validatedMcpCatalog",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Reads the CompanyTool resources and their teams"
         },
         {
@@ -560,13 +560,8 @@
         },
         {
           "from": "it",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Applies the CompanyTool \"Leave balances\" for the HR team"
-        },
-        {
-          "from": "registryApi",
-          "to": "registryDb",
-          "description": "Stores the company tool"
         },
         {
           "from": "it",
@@ -585,7 +580,7 @@
         },
         {
           "from": "factoryApi",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Reads the CompanyTool resources, keeps those of Paul's teams"
         }
       ]
@@ -614,7 +609,7 @@
         },
         {
           "from": "factoryApi",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Applies a CompanyTool without a toolset, state \"requested\""
         },
         {
@@ -634,12 +629,12 @@
         },
         {
           "from": "factoryApi",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Reads, changes and writes back the request"
         },
         {
           "from": "it",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Applies the same CompanyTool with its toolset and its teams"
         },
         {
@@ -673,7 +668,7 @@
         },
         {
           "from": "factoryApi",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Finds the company tools of the definition, still allowed to Paul's teams"
         },
         {
@@ -713,7 +708,7 @@
         },
         {
           "from": "deployerApi",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Declares the agent, its address and its groups"
         }
       ]
@@ -767,7 +762,7 @@
         },
         {
           "from": "agentPublication",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Reads the published agent"
         }
       ]

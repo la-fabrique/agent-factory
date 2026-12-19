@@ -39,7 +39,7 @@ const ARCHETYPES = {
         lang: 'go',
         layoutFiles: /\.go$/,
         layout: /^(cmd\/[^/]+\/main\.go|internal\/[^/]+\/[^/]+\.go)$/,
-        layoutHint: 'cmd/<package>/main.go ou internal/<extension>/'
+        layoutHint: 'cmd/<package>/main.go ou internal/<dossier>/'
     },
     'test-double': { lang: 'ts', depcruise: 'node-package', dirs: ['src'] },
     'acceptance-tests': {

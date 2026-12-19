@@ -4,7 +4,7 @@ status: done
 milestone: D1
 priority: 15
 adr: [6]
-packages: [agent-deployer, factory-api, agent-registry]
+packages: [agent-deployer, factory-api]
 ---
 
 # Run the published agents

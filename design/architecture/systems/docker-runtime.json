@@ -67,7 +67,7 @@
         },
         {
           "from": "agentChat",
-          "to": "registryApi",
+          "to": "agentRegistry",
           "description": "Reads the agents offered to Marie's groups"
         },
         {

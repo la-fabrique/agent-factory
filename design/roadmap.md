@@ -247,9 +247,9 @@ Epics:
 
 ### D1. The deployer runs Paul's published agent
 
-Demo: Paul publishes the HR support agent; the Docker deployer starts it and offers it in the chat, where it replies;
-the agent registry runs no agent anymore. Paul publishes it again unchanged: the same agent keeps replying. A
-definition that cannot start is not published, and Paul reads why.
+Demo: Paul publishes the HR support agent; the Docker deployer starts it and offers it in the chat, where it replies.
+Paul publishes it again unchanged: the same agent keeps replying. A definition that cannot start is not published,
+and Paul reads why.
 
 Requires: F2.
 
