@@ -2,7 +2,7 @@
   "model": "design/architecture/workspace.json",
   "date": "2026-12-19",
   "scope": {
-    "request": "containers builder-assistant, factory-api, factory-ui",
+    "request": "containers assistant, factoryApi (with its components) and factoryUi",
     "elements": [
       "assistant",
       "factoryApi",
@@ -178,7 +178,7 @@
       "from": "factoryUi",
       "to": "agentChat",
       "external": true,
-      "code": "packages/factory-ui/src/features/agents/ui/agent-row.tsx:65",
+      "code": "packages/factory-ui/src/features/agents/ui/agent-row.tsx:76",
       "model": "/model/relationships/19",
       "summary": "link to the published agent in the chat"
     },
@@ -606,14 +606,23 @@
       "summary": "the model matches the decision"
     },
     {
-      "status": "contradicts",
-      "adr": "design/architecture/decisions/0006-published-agents-run-through-an-agent-deployer.md",
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0006-published-agents-run-a-frozen-version-through-an-agent-deployer-one-per-runtime.md",
       "elements": [
+        "agentDeployer",
+        "deployerApi",
+        "agentPublication",
+        "agentRegistry",
+        "dockerProxy",
+        "dockerEngine",
+        "imageRegistry",
         "producedAgent",
+        "vault",
+        "llmKeyRegistry",
         "workspaceVolume"
       ],
-      "model": "systems/agent-registry.json#/model/relationships/5",
-      "summary": "the ADR mounts the agent workspace read-only, the model shows the published agent reading its published version"
+      "model": null,
+      "summary": "the model matches the decision"
     },
     {
       "status": "consistent",
@@ -757,18 +766,6 @@
         "agentCreator",
         "it",
         "platformAdmin"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0019-published-agents-run-a-frozen-version-through-an-agent-deployer-one-per-runtime.md",
-      "elements": [
-        "agentPublication",
-        "workspaceVolume",
-        "deployerApi",
-        "producedAgent"
       ],
       "model": null,
       "summary": "the model matches the decision"
