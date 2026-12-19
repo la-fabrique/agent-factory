@@ -32,7 +32,9 @@ export class AgentEvaluations {
     private async lastOf(agent: string) {
         if (!this.evaluatorAttached) return { result: undefined, outOfDate: false };
         const [content, definition] = await Promise.all([this.store.lastEvaluation(agent), this.store.draftOf(agent)]);
-        const result = storedResultOf(content);
+        const stored = storedResultOf(content);
+        // A result written while its agent was being deleted outlives it: it must not show on a new agent of that name.
+        const result = stored !== undefined && stored.uid === (await this.store.uidOf(agent).catch(() => undefined)) ? stored : undefined;
         return { result, outOfDate: result !== undefined && isOutOfDate(result, definition) };
     }
 }

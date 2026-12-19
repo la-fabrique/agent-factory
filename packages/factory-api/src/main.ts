@@ -76,7 +76,10 @@ const followToolRequests = new FollowToolRequests(toolRegistry);
 const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
 // An evaluator is optional: only when one is attached do its results show and block an agent from being ready.
-const evaluatorAttached = env.EVALUATION_REQUIRED === 'true';
+// A mistyped value stops the start: read as "no evaluator", it would let an agent be ready on failing examples.
+const evaluationRequired = env.EVALUATION_REQUIRED ?? '';
+if (!['true', 'false', ''].includes(evaluationRequired)) throw new Error(`EVALUATION_REQUIRED must be true, false or empty, not "${evaluationRequired}"`);
+const evaluatorAttached = evaluationRequired === 'true';
 const evaluations = new AgentEvaluations(workspaces, evaluatorAttached);
 const parser = new YamlDefinitionParser();
 const usableCompanyTools = new UsableCompanyTools({ catalog, access: companyToolAccess });

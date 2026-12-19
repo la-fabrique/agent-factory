@@ -2,7 +2,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AgentEvaluations, GiveAgentToEvaluate, TakeEvaluationResult } from '../../modules/evaluations/index.ts';
 import type { Json } from '../../shared/json.ts';
 import { groupsOf } from '../../shared/keycloak-access-token.ts';
-import { pathOf, type RequestHandler, readJson, sendJson } from '../http/index.ts';
+import { pathOf, type RequestHandler, readJsonWithin, sendJson, TOO_LARGE } from '../http/index.ts';
+
+// A result carries each example with the reason it fails: hundreds of them fit.
+const MAX_RESULT_BYTES = 1024 * 1024;
 
 const EVALUATION = /^\/api\/agents\/([^/]+)\/(evaluation|to-evaluate)$/;
 
@@ -43,7 +46,12 @@ async function giveAgentToEvaluate(useCase: GiveAgentToEvaluate, agent: string, 
 }
 
 async function takeResult(useCase: TakeEvaluationResult, agent: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const taken = await useCase.execute(agent, (await readJson(request)) as Json | undefined);
+    const body = await readJsonWithin(request, MAX_RESULT_BYTES);
+    if (body === TOO_LARGE) {
+        sendJson(response, 413, { error: 'le résultat dépasse 1 Mo' });
+        return;
+    }
+    const taken = await useCase.execute(agent, body as Json | undefined);
     if (taken.status === 'taken') response.writeHead(204).end();
     else sendJson(response, taken.status === 'unknown' ? 404 : 400, { error: taken.reason });
 }

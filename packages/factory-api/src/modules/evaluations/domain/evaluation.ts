@@ -45,7 +45,8 @@ export function resultOf(body: Json | undefined): EvaluationResult | string {
     if (typeof uid !== 'string' || uid === '') return "le résultat ne nomme pas l'uid de l'agent évalué";
     if (typeof definitionDigest !== 'string' || definitionDigest === '') return 'le résultat ne nomme pas la définition évaluée';
     if (typeof outOfDate !== 'boolean') return 'outOfDate doit être vrai ou faux';
-    if (!Array.isArray(examples)) return "le résultat ne donne pas d'exemples";
+    // An evaluation runs at least one example: a result without any would show as one where everything passes.
+    if (!Array.isArray(examples) || examples.length === 0) return "le résultat ne donne pas d'exemples";
     const results = examples.map(exampleResultOf);
     if (results.some(result => result === undefined)) return 'chaque exemple a une question, ce que la réponse doit dire et s’il passe';
     return { uid, definitionDigest, outOfDate, examples: results.filter(result => result !== undefined) };

@@ -228,7 +228,7 @@ give it to Paul; when empty, it gets no link. A published agent mounts its works
 Evaluation is optional: the factory works without an evaluator, and an agent is then declared ready and published
 without an evaluation. `EVALUATION_REQUIRED=true` on factory-api attaches an evaluator: only then does factory-api open
 its routes for evaluators, show the result, and refuse `declare_agent_ready` on a failing example. Otherwise
-(`false` in the development stack) those routes answer `404` without `unknown`, and no result kept from before counts.
+(`false` or empty; `false` in the development stack; any other value stops factory-api at start) those routes answer `404` without `unknown`, and no result kept from before counts.
 The factory never calls the evaluator: the evaluator reads the agent from the factory and gives it the result. The
 scenarios (`compose.test.yml`) attach one and play it themselves, through those routes.
 

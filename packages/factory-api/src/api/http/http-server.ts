@@ -27,15 +27,24 @@ export const sendJson = (response: ServerResponse, status: number, body: object)
 // A change to a requested tool is a few lines of text: anything larger is not one.
 const MAX_BODY_BYTES = 64 * 1024;
 
+export const TOO_LARGE = Symbol('too large');
+
 /** The request's JSON body; undefined when it is missing, too large or not JSON. */
 export async function readJson(request: IncomingMessage): Promise<unknown> {
+    const body = await readJsonWithin(request, MAX_BODY_BYTES);
+    return body === TOO_LARGE ? undefined : body;
+}
+
+/** The request's JSON body; undefined when it is missing or not JSON, TOO_LARGE beyond maxBytes. */
+export async function readJsonWithin(request: IncomingMessage, maxBytes: number): Promise<unknown> {
     const chunks: Buffer[] = [];
     let size = 0;
+    // A body too large is read to its end without being kept: closing the request early would cut the answer too.
     for await (const chunk of request) {
         size += (chunk as Buffer).length;
-        if (size > MAX_BODY_BYTES) return undefined;
-        chunks.push(chunk as Buffer);
+        if (size <= maxBytes) chunks.push(chunk as Buffer);
     }
+    if (size > maxBytes) return TOO_LARGE;
     try {
         return JSON.parse(Buffer.concat(chunks).toString('utf8'));
     } catch {

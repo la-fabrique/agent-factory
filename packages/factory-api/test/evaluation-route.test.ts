@@ -22,13 +22,13 @@ async function useCases(evaluatorAttached: boolean): Promise<EvaluationUseCases>
 }
 
 // The route as the factory's web app and an evaluator call it.
-async function call(cases: EvaluationUseCases, method: string, path: string): Promise<{ status: number; body: Record<string, unknown> }> {
+async function call(cases: EvaluationUseCases, method: string, path: string, sent = '{}'): Promise<{ status: number; body: Record<string, unknown> }> {
     const handler = createEvaluationHandler(cases);
     const server = createServer((request, response) => void handler(request, response));
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     try {
         const { port } = server.address() as AddressInfo;
-        const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, ...(method === 'PUT' && { body: '{}' }) });
+        const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, ...(method === 'PUT' && { body: sent }) });
         return { status: response.status, body: (await response.json()) as Record<string, unknown> };
     } finally {
         server.close();
@@ -54,5 +54,19 @@ describe('the evaluation route of a factory with an evaluator', () => {
         const { status, body } = await call(await useCases(true), 'GET', '/api/agents/support-rh/evaluation');
         assert.equal(status, 200);
         assert.equal(body.evaluated, false);
+    });
+
+    it('takes a result of many examples, and says when one is too large', async () => {
+        const result = (reasonLength: number) =>
+            JSON.stringify({
+                uid: 'unknown',
+                definitionDigest: 'd',
+                examples: [{ question: 'q', expected: 'e', passed: false, reason: 'r'.repeat(reasonLength) }]
+            });
+        // Read whole, then refused for its uid alone.
+        assert.equal((await call(await useCases(true), 'PUT', '/api/agents/support-rh/evaluation', result(200 * 1024))).status, 404);
+        const { status, body } = await call(await useCases(true), 'PUT', '/api/agents/support-rh/evaluation', result(2 * 1024 * 1024));
+        assert.equal(status, 413);
+        assert.equal(typeof body.error, 'string');
     });
 });

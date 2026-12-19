@@ -43,11 +43,12 @@ export function EvaluationPage() {
 
 function Examples({ evaluation }: { evaluation: Evaluation }) {
     const { t } = useTranslation();
-    if (evaluation.examples.length === 0) return <EmptyState icon={<ListChecks />} title={t('evaluation.none')} />;
+    // The evaluator keeps the examples: before a first result, the factory cannot tell whether the agent has any.
+    if (!evaluation.evaluated) return <EmptyState icon={<ListChecks />} title={t('evaluation.notEvaluated')} />;
     return (
         <>
             <div className="flex flex-col gap-2" data-role="evaluation-summary">
-                {evaluation.evaluated ? <Score evaluation={evaluation} /> : <p>{t('evaluation.notEvaluated')}</p>}
+                <Score evaluation={evaluation} />
                 {evaluation.outOfDate && (
                     <ToneBadge tone="warn" className="self-start" data-role="out-of-date">
                         {t('evaluation.outOfDate')}
@@ -99,9 +100,7 @@ function ExampleRow({ example }: { example: EvaluatedExample }) {
             <TableCell className="font-medium">{example.question}</TableCell>
             <TableCell>{example.expected}</TableCell>
             <TableCell className="space-y-1">
-                {result === undefined ? (
-                    <span className="text-muted-foreground">{t('evaluation.notEvaluated')}</span>
-                ) : (
+                {result !== undefined && (
                     <ToneBadge tone={result.passed ? 'ok' : 'danger'} data-role="example-result">
                         {t(result.passed ? 'evaluation.passes' : 'evaluation.fails')}
                     </ToneBadge>

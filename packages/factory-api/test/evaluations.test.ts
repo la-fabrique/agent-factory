@@ -88,14 +88,35 @@ describe('the result an evaluator gives', () => {
 
     it('refuses the result of another agent that had the same name', async () => {
         const { take, evaluations } = await factory({ definition: 'v1' });
-        const taken = await take.execute('support-rh', { uid: 'uid-of-a-deleted-agent', definitionDigest: digestOf('v1'), examples: [] });
+        const taken = await take.execute('support-rh', {
+            uid: 'uid-of-a-deleted-agent',
+            definitionDigest: digestOf('v1'),
+            examples: [{ ...LEAVE, passed: false }]
+        });
         assert.equal(taken.status, 'unknown');
         assert.equal(await evaluations.markOf('support-rh'), undefined);
     });
 
     it('refuses a result without the uid of the agent evaluated', async () => {
         const { take } = await factory({ definition: 'v1' });
-        assert.equal((await take.execute('support-rh', { definitionDigest: digestOf('v1'), examples: [] })).status, 'invalid');
+        assert.equal((await take.execute('support-rh', { definitionDigest: digestOf('v1'), examples: [{ ...LEAVE, passed: true }] })).status, 'invalid');
+    });
+
+    it('refuses a result without any example, and keeps the last one', async () => {
+        const { workspaces, take, giveResult, evaluations } = await factory({ definition: 'v1' });
+        await giveResult('v1');
+        const taken = await take.execute('support-rh', { uid: (await workspaces.uidOf('support-rh')) ?? '', definitionDigest: digestOf('v1'), examples: [] });
+        assert.equal(taken.status, 'invalid');
+        assert.deepEqual(await evaluations.failingQuestionsOf('support-rh'), [RTT.question]);
+    });
+
+    it('shows nothing of a result written while the agent of that name was being deleted', async () => {
+        const { workspaces, evaluations } = await factory({ definition: 'v1' });
+        const late = { uid: 'uid-of-a-deleted-agent', definitionDigest: digestOf('v1'), outOfDate: false, examples: [{ ...RTT, passed: false }] };
+        await workspaces.writeEvaluation('support-rh', JSON.stringify(late));
+        assert.equal(await evaluations.markOf('support-rh'), undefined);
+        assert.deepEqual(await evaluations.failingQuestionsOf('support-rh'), []);
+        assert.equal((await evaluations.viewOf('support-rh')).evaluated, false);
     });
 
     it('shows nothing for an agent never evaluated', async () => {
