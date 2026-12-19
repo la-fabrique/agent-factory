@@ -147,7 +147,7 @@
       },
       {
         "from": "it",
-        "to": "registryApi",
+        "to": "agentRegistry",
         "description": "Declares the company tools and their teams in",
         "technology": "CompanyTool file, agentregistry API"
       },
@@ -171,7 +171,7 @@
       },
       {
         "from": "agentChat",
-        "to": "registryApi",
+        "to": "agentRegistry",
         "description": "Reads the agents and their AG-UI address from",
         "technology": "HTTP/JSON, agentregistry API"
       },

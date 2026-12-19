@@ -20,7 +20,6 @@ Feature: Publish the agent
       And Paul sees why the agent is not published
       And the chat does not offer the agent "agent-inconnu"
 
-  @ADR-8
   Rule: The published agent is offered in the chat and replies there
 
     Scenario: The published HR support agent is offered in the chat

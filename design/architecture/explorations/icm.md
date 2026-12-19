@@ -62,7 +62,7 @@ Costs and impacts:
 - The assistant already has the native `shell` and `filesystem` toolsets, but is told not to write files: only
   `submit_agent_definition` saves ([ADR 2](../decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md)).
   It needs a workspace the factory also sees.
-- [ADR 10](../decisions/0010-factory-ui-without-conversation.md): the factory UI must let Paul edit a stage file.
+- [ADR 9](../decisions/0009-factory-ui-without-conversation.md): the factory UI must let Paul edit a stage file.
 
 ### ICM mapped to Docker Agent native capabilities
 

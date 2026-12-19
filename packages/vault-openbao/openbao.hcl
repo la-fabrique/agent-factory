@@ -2,7 +2,7 @@
 # access of each company tool, at company-tools/<tool>. The agent deployer writes the token when it starts the agent;
 # the company's chat reads it to call the agent. A person of the IT, signed in with Keycloak, enters the access of a
 # tool; the factory only sees which
-# values exist; the agent deployer reads them to start the agents that use the tool, the agent evaluator to evaluate
+# values exist; the agent deployer reads them to start the agents that use the tool, the evaluator runner to evaluate
 # them.
 # Docs: https://openbao.org/docs/configuration/ (v2.7.3).
 
@@ -164,22 +164,22 @@ initialize "factory-api" {
   }
 }
 
-# The agent evaluator gives an agent under evaluation the access of its company tools: it reads them, as the agent
+# The evaluator runner gives an agent under evaluation the access of its company tools: it reads them, as the agent
 # deployer does, and nothing else.
-initialize "agent-evaluator" {
+initialize "evaluator-runner" {
   request "read-company-tool-access" {
     operation = "update"
-    path      = "sys/policies/acl/agent-evaluator"
+    path      = "sys/policies/acl/evaluator-runner"
     data = {
       policy = "path \"company-tools/data/*\" { capabilities = [\"read\"] }"
     }
   }
-  request "agent-evaluator-token" {
+  request "evaluator-runner-token" {
     operation = "update"
     path      = "auth/token/create"
     data = {
-      id        = "dev-agent-evaluator-vault-token"
-      policies  = ["agent-evaluator"]
+      id        = "dev-evaluator-runner-vault-token"
+      policies  = ["evaluator-runner"]
       ttl       = "768h"
       no_parent = true
     }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Given, Then } from '@cucumber/cucumber';
 import { deployedAgent } from './clients/agent-deployer.ts';
-import { listRegistryRuntimeTypes, tokenOf } from './clients/agent-registry.ts';
+import { tokenOf } from './clients/agent-registry.ts';
 import { readAllFactoryFiles } from './clients/definitions-volume.ts';
 import { llmKeysOf } from './clients/llm-key-registry.ts';
 import type { ScenarioWorld } from './world.ts';
@@ -19,16 +19,6 @@ Given('the agent {quoted} cannot start', function (this: ScenarioWorld, _agent: 
 Then('the deployer runs the agent {quoted}', async (agent: string) => {
     const deployed = await deployedAgent(agent);
     assert.equal(deployed?.state, 'ready', `deployer: ${JSON.stringify(deployed)}`);
-});
-
-// An External runtime starts nothing: the registry only gives the chat the address the deployer declared.
-Then('the agent registry runs no agent', async () => {
-    const types = await listRegistryRuntimeTypes();
-    assert.deepEqual(
-        types.filter(type => type !== 'External'),
-        [],
-        `runtimes of the registry: ${types}`
-    );
 });
 
 Then('the deployer keeps the agent {quoted} running without restarting it', async function (this: ScenarioWorld, agent: string) {

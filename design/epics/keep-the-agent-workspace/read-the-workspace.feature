@@ -1,4 +1,4 @@
-@ADR-10
+@ADR-9
 Feature: Read the workspace
   Paul opens an agent in the factory and reads the files the assistant wrote for it, to check what
   the assistant understood. He reads them; only the assistant changes them.

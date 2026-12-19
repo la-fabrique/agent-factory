@@ -1,11 +1,22 @@
 # Test override of compose.yml + compose.dev.yml: the scenario runners and what only the scenarios need.
 #   docker compose -f compose.yml -f compose.dev.yml -f compose.test.yml …   (npm run stack:verify, factory-ui:e2e)
 services:
+  # An evaluator is attached: the scenarios play it, through the factory's routes for evaluators.
+  factory-api:
+    environment:
+      EVALUATION_REQUIRED: "true"
+
   # The same factory without a chat to lead to, for the scenarios where none is configured.
   factory-api-without-chat:
     extends: { file: compose.dev.yml, service: factory-api }
     environment:
       CHAT_URL: ""
+
+  # The same factory with no evaluator attached: the company installed none.
+  factory-api-without-evaluator:
+    extends: { file: compose.dev.yml, service: factory-api }
+    environment:
+      EVALUATION_REQUIRED: ""
 
   # The same factory with an agent registry that does not answer: nothing listens on that port.
   factory-api-without-registry:
@@ -60,6 +71,7 @@ services:
       LLM: ${TEST_LLM:-mock}
       FACTORY_API_WITHOUT_CHAT_URL: http://factory-api-without-chat:8080
       FACTORY_API_WITHOUT_REGISTRY_URL: http://factory-api-without-registry:8080
+      FACTORY_API_WITHOUT_EVALUATOR_URL: http://factory-api-without-evaluator:8080
       FACTORY_API_WITHOUT_DEPLOYER_URL: http://factory-api-without-deployer:8080
       FACTORY_API_WITH_UNSTARTABLE_AGENT_URL: http://factory-api-with-unstartable-agent:8080
       # Where the scenarios read what the deployer runs, and withdraw the published agents between scenarios.
@@ -100,10 +112,10 @@ services:
     environment:
       FACTORY_UI_URL: http://factory-ui:8080
       FACTORY_API_URL: http://factory-api:8080
+      # The browser's calls go to it when the scenario has no evaluator installed.
+      FACTORY_API_WITHOUT_EVALUATOR_URL: http://factory-api-without-evaluator:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
-      # The evaluation scenarios choose what the evaluated agent answers.
-      DEV_LLM_PROXY_URL: http://dev-llm-proxy:8080
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
       DEFINITIONS_DIR: /definitions

@@ -16,7 +16,7 @@ Chaque dossier de `packages/` déclare un archétype dans `packages/archetypes.j
 | `test-double` | mock piloté par scénarios | `test-double.md` |
 | `acceptance-tests` | steps fins et clients | `acceptance-tests.md` |
 | `static-site` | site statique sans build | `static-site.md` |
-| `go-service` | bibliothèque Go embarquée et ses extensions | `go-service.md` |
+| `go-service` | agent deployer en Go | `go-service.md` |
 
 ## Vérifier
 

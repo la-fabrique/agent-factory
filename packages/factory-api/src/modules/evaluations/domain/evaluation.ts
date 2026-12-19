@@ -1,77 +1,71 @@
 import { digestOf } from '../../../shared/digest.ts';
 import { isJsonObject, type Json } from '../../../shared/json.ts';
-import type { Example } from './example.ts';
 
-export type ExampleResult = { id: string; passed: boolean; reason?: string };
+/** One of the creator's examples as the evaluator gave it: in their words, with whether it passes and why not. */
+export type ExampleResult = { question: string; expected: string; passed: boolean; reason?: string };
 
-// What an evaluation ran on, as fingerprints: a new definition or a changed example no longer matches them.
-export type EvaluationSummary = { definitionDigest: string; examplesDigest: string; results: ExampleResult[] };
+/**
+ * The last result an evaluator gave for an agent: the agent it was (its uid), the definition it evaluated, each
+ * example's result. outOfDate: an example changed since, which only the evaluator knows.
+ */
+export type EvaluationResult = { uid: string; definitionDigest: string; outOfDate: boolean; examples: ExampleResult[] };
 
-export type ExampleView = Example & { result?: { passed: boolean; reason?: string } };
+export type ExampleView = { question: string; expected: string; result?: { passed: boolean; reason?: string } };
 
 export type EvaluationView = { examples: ExampleView[]; evaluated: boolean; outOfDate: boolean; passed: number; total: number };
 
 /** How the agent fared on its last evaluation, shown next to its state. */
 export type EvaluationMark = { passed: number; total: number; outOfDate: boolean };
 
-export const examplesDigestOf = (examples: Map<string, string>): string => digestOf(JSON.stringify([...examples].sort(([a], [b]) => a.localeCompare(b))));
+export const isOutOfDate = (result: EvaluationResult, definition: string | undefined): boolean =>
+    result.outOfDate || definition === undefined || result.definitionDigest !== digestOf(definition);
 
-export function isOutOfDate(summary: EvaluationSummary, definition: string | undefined, examples: Map<string, string>): boolean {
-    return definition === undefined || summary.definitionDigest !== digestOf(definition) || summary.examplesDigest !== examplesDigestOf(examples);
+export function markOf(result: EvaluationResult, outOfDate: boolean): EvaluationMark {
+    return { passed: result.examples.filter(example => example.passed).length, total: result.examples.length, outOfDate };
 }
 
-// An example the report says nothing of did not pass: a broken run must not look like a passed one.
-export function resultsFor(ids: string[], reported: ExampleResult[]): ExampleResult[] {
-    const byId = new Map(reported.map(result => [result.id, result]));
-    return ids.map(id => byId.get(id) ?? { id, passed: false, reason: "aucun résultat : l'agent n'a pas répondu à cet exemple" });
-}
-
-export function markOf(summary: EvaluationSummary, outOfDate: boolean): EvaluationMark {
-    return { passed: summary.results.filter(result => result.passed).length, total: summary.results.length, outOfDate };
+export function viewOf(result: EvaluationResult | undefined, outOfDate: boolean): EvaluationView {
+    if (result === undefined) return { examples: [], evaluated: false, outOfDate: false, passed: 0, total: 0 };
+    const examples = result.examples.map(({ question, expected, passed, reason }) => ({
+        question,
+        expected,
+        result: reason === undefined ? { passed } : { passed, reason }
+    }));
+    return { examples, evaluated: true, ...markOf(result, outOfDate) };
 }
 
 // A failed evaluation keeps blocking once out of date: a new definition proves nothing until it is evaluated again.
 // A passed one that is out of date does not: evaluating is optional.
-export const failedExamplesOf = (summary: EvaluationSummary): ExampleResult[] => summary.results.filter(result => !result.passed);
+export const failingQuestionsOf = (result: EvaluationResult): string[] => result.examples.filter(example => !example.passed).map(example => example.question);
 
-export function viewOf(examples: Map<string, Example>, summary: EvaluationSummary | undefined, outOfDate: boolean): EvaluationView {
-    const results = new Map((summary?.results ?? []).map(result => [result.id, result]));
-    return {
-        examples: [...examples].map(([id, example]) => {
-            const result = results.get(id);
-            return result === undefined ? example : { ...example, result: withReason(result) };
-        }),
-        evaluated: summary !== undefined,
-        outOfDate,
-        ...(summary === undefined ? { passed: 0, total: 0 } : markOf(summary, outOfDate))
-    };
+/** The result an evaluator gives, or why it is not one. */
+export function resultOf(body: Json | undefined): EvaluationResult | string {
+    if (!isJsonObject(body)) return "le résultat n'est pas un objet JSON";
+    const { uid, definitionDigest, outOfDate = false, examples } = body;
+    if (typeof uid !== 'string' || uid === '') return "le résultat ne nomme pas l'uid de l'agent évalué";
+    if (typeof definitionDigest !== 'string' || definitionDigest === '') return 'le résultat ne nomme pas la définition évaluée';
+    if (typeof outOfDate !== 'boolean') return 'outOfDate doit être vrai ou faux';
+    // An evaluation runs at least one example: a result without any would show as one where everything passes.
+    if (!Array.isArray(examples) || examples.length === 0) return "le résultat ne donne pas d'exemples";
+    const results = examples.map(exampleResultOf);
+    if (results.some(result => result === undefined)) return 'chaque exemple a une question, ce que la réponse doit dire et s’il passe';
+    return { uid, definitionDigest, outOfDate, examples: results.filter(result => result !== undefined) };
 }
 
-/** Each result of an evaluation with its example; a case the factory cannot read is named by its id. */
-export function evaluatedExamplesOf(examples: Map<string, Example>, summary: EvaluationSummary): ExampleView[] {
-    return summary.results.map(result => ({
-        question: examples.get(result.id)?.question ?? result.id,
-        expected: examples.get(result.id)?.expected ?? '',
-        result: withReason(result)
-    }));
+function exampleResultOf(example: Json): ExampleResult | undefined {
+    if (!isJsonObject(example)) return undefined;
+    const { question, expected, passed, reason } = example;
+    if (typeof question !== 'string' || typeof expected !== 'string' || typeof passed !== 'boolean') return undefined;
+    return typeof reason === 'string' ? { question, expected, passed, reason } : { question, expected, passed };
 }
 
-const withReason = ({ passed, reason }: ExampleResult): { passed: boolean; reason?: string } => (reason === undefined ? { passed } : { passed, reason });
-
-export function summaryOf(content: string | undefined): EvaluationSummary | undefined {
+/** The result kept for an agent; undefined for a missing or unreadable one, as for an agent never evaluated. */
+export function storedResultOf(content: string | undefined): EvaluationResult | undefined {
     if (content === undefined) return undefined;
-    let parsed: Json;
     try {
-        parsed = JSON.parse(content) as Json;
+        const result = resultOf(JSON.parse(content) as Json);
+        return typeof result === 'string' ? undefined : result;
     } catch {
         return undefined;
     }
-    if (!isJsonObject(parsed) || typeof parsed.definitionDigest !== 'string' || typeof parsed.examplesDigest !== 'string') return undefined;
-    if (!Array.isArray(parsed.results)) return undefined;
-    const results = parsed.results.flatMap(result =>
-        isJsonObject(result) && typeof result.id === 'string' && typeof result.passed === 'boolean'
-            ? [{ id: result.id, passed: result.passed, ...(typeof result.reason === 'string' ? { reason: result.reason } : {}) }]
-            : []
-    );
-    return { definitionDigest: parsed.definitionDigest, examplesDigest: parsed.examplesDigest, results };
 }

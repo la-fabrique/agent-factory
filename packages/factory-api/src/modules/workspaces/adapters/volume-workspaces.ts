@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { link, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import type { WorkspaceStorage } from '../application/ports.ts';
-import { EVALUATIONS_DIR, examplesDir, workspaceDir } from '../domain/agent-name.ts';
+import { EVALUATIONS_DIR, workspaceDir } from '../domain/agent-name.ts';
 
 // Outside every agent's own folder, the only part of the volume a published agent mounts: an agent never sees the
 // marks. No agent name starts with a dot.
@@ -11,9 +11,7 @@ const READY_DIR = '.ready';
 const DELETED_DIR = '.deleted';
 // Outside the workspaces as well: an agent cannot change the uid that the bricks outside the factory know it by.
 const UIDS_DIR = '.uids';
-// Docker Agent's eval reads every JSON file of the cases folder as one case.
-const CASE_EXTENSION = '.json';
-const LAST_EVALUATION = 'last.summary';
+const LAST_EVALUATION = 'result.json';
 
 // Names and paths are checked before they get here: they cannot leave the volume.
 export class VolumeWorkspaces implements WorkspaceStorage {
@@ -112,37 +110,17 @@ export class VolumeWorkspaces implements WorkspaceStorage {
         await rm(this.uidFile(name), { force: true });
     }
 
-    async examples(name: string): Promise<Map<string, string>> {
-        const dir = join(this.dir, examplesDir(name));
-        const files = (await readdir(dir).catch(() => [])).filter(file => file.endsWith(CASE_EXTENSION)).sort();
-        const examples = new Map<string, string>();
-        for (const file of files) {
-            const content = await readIfAny(join(dir, file));
-            if (content !== undefined) examples.set(file.slice(0, -CASE_EXTENSION.length), content);
-        }
-        return examples;
-    }
-
-    async writeExample(name: string, id: string, content: string): Promise<void> {
-        const dir = join(this.dir, examplesDir(name));
-        await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, `${id}${CASE_EXTENSION}`), content, 'utf8');
-    }
-
     lastEvaluation(name: string): Promise<string | undefined> {
-        return readIfAny(join(this.results(name), LAST_EVALUATION));
+        return readIfAny(join(this.evaluations(name), LAST_EVALUATION));
     }
 
-    // The report is written first: a summary always has its report beside it.
-    async writeEvaluation(name: string, summary: string, report: string): Promise<void> {
-        const dir = this.results(name);
-        await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, `${new Date().toISOString().replaceAll(':', '-')}.json`), report, 'utf8');
-        await writeFile(join(dir, LAST_EVALUATION), summary, 'utf8');
+    async writeEvaluation(name: string, result: string): Promise<void> {
+        await mkdir(this.evaluations(name), { recursive: true });
+        await writeFile(join(this.evaluations(name), LAST_EVALUATION), result, 'utf8');
     }
 
-    private results(name: string): string {
-        return join(this.dir, EVALUATIONS_DIR, name, 'results');
+    private evaluations(name: string): string {
+        return join(this.dir, EVALUATIONS_DIR, name);
     }
 
     async isDeleted(name: string): Promise<boolean> {

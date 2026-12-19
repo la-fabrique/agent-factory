@@ -3,8 +3,8 @@ name: Browse the factory
 status: done
 milestone: F3
 priority: 3
-adr: [3, 5, 10]
-packages: [factory-ui, factory-api, agent-registry]
+adr: [3, 5, 9]
+packages: [factory-ui, factory-api]
 ---
 
 # Browse the factory

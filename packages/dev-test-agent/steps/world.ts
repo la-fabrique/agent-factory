@@ -3,6 +3,7 @@ import { removeDeployedAgent } from './clients/agent-deployer.ts';
 import { listFactoryPublishedAgents, SOMEONE as PAUL, sendToAgent } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
 import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
+import type { AgentToEvaluate } from './clients/factory-evaluation.ts';
 import { removeScenarioTools } from './clients/it.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
 import { selectLlmKeyRegistryScenario } from './clients/llm-key-registry.ts';
@@ -35,6 +36,10 @@ export class ScenarioWorld extends World {
     workspace: { agent: string; files: string[]; file?: string } | undefined;
     /** The name the assistant proposed for the agent, before Paul agrees to it. */
     proposedName: string | undefined;
+    /** Whether a factory without an evaluator took the result it was given. */
+    resultTaken: boolean | undefined;
+    /** What the factory gave an evaluator that asked for an agent to evaluate. */
+    agentToEvaluate: AgentToEvaluate | undefined;
     /** Why the factory refused to declare the agent ready. */
     readyRefusal: string | undefined;
     /** Why the factory did not delete the agent. */
@@ -53,8 +58,6 @@ export class ScenarioWorld extends World {
     readyAgent = 'support-rh';
     /** The company tool of the agent the scenario published, whose withdrawal the factory must notice. */
     publishedTool: string | undefined;
-    /** The draft the scenario evaluates with its company tools: its calls to them happen during the evaluation. */
-    evaluatedAgent: string | undefined;
     /** What the last page of the factory showed of the company tools: a list, one tool, or the tools of an agent. */
     companyTools: { page: 'list' | 'tool' | 'agent'; tools: CompanyToolSummary[]; agents: string[]; raw: string } | undefined;
 

@@ -20,12 +20,8 @@ export interface WorkspaceStorage {
     delete(name: string): Promise<void>;
     /** Whether the agent was deleted since its name was last given. */
     isDeleted(name: string): Promise<boolean>;
-    /** The agent's examples, by id; empty without any. Deleting the agent deletes them. */
-    examples(name: string): Promise<Map<string, string>>;
-    /** Replaces the example of that id. */
-    writeExample(name: string, id: string, content: string): Promise<void>;
-    /** The summary of the agent's last evaluation, undefined without one. */
+    /** The last result an evaluator gave for the agent, undefined without one. Deleting the agent deletes it. */
     lastEvaluation(name: string): Promise<string | undefined>;
-    /** Keeps Docker Agent's report of the run and replaces the summary of the last evaluation. */
-    writeEvaluation(name: string, summary: string, report: string): Promise<void>;
+    /** Replaces the last result. */
+    writeEvaluation(name: string, result: string): Promise<void>;
 }

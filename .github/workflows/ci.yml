@@ -32,7 +32,7 @@ jobs:
           node-version: 24.11
       - uses: actions/setup-go@v5
         with:
-          go-version-file: packages/agent-registry/go.mod
+          go-version-file: packages/agent-deployer/go.mod
           cache: false
       - run: npm run ci:check
 

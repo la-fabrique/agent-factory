@@ -7,6 +7,8 @@ services:
     # Extended rather than only overridden: compose.test.yml derives a second factory from this wired one.
     extends: { file: compose.yml, service: factory-api }
     environment:
+      # The development stack runs no evaluator.
+      EVALUATION_REQUIRED: "false"
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
@@ -24,13 +26,10 @@ services:
       PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       FACTORY_UI_URL: ${FACTORY_UI_URL:-http://localhost:8081}
-      AGENT_EVALUATOR_URL: http://agent-evaluator:8080
     depends_on:
       agent-registry:
         condition: service_healthy
       agent-deployer:
-        condition: service_healthy
-      agent-evaluator:
         condition: service_healthy
       keycloak:
         condition: service_healthy
@@ -64,10 +63,10 @@ services:
   # "chat-ui" client. The chat profile keeps it out of the scenario runs, which stand in for the chat themselves;
   # npm run stack:up names its services, which turns the profile on.
   chat-api:
-    image: ghcr.io/la-fabrique/agent-chat/chat-api:0.1.0-rc.5
+    image: ghcr.io/la-fabrique/agent-chat/chat-api:0.1.0-rc.7
     profiles: [chat]
     environment:
-      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      OIDC_ISSUER: http://keycloak.chat.local:8180/realms/agents
       DATABASE_URL: postgres://chat:chat@postgres:5432/chat
       AGENT_REGISTRY_URL: http://agent-registry:8080
       # Secret of the chat-api client in the development realm.
@@ -98,7 +97,7 @@ services:
       retries: 3
 
   chat-ui:
-    image: ghcr.io/la-fabrique/agent-chat/chat-ui:0.1.0-rc.5
+    image: ghcr.io/la-fabrique/agent-chat/chat-ui:0.1.0-rc.7
     profiles: [chat]
     environment:
       OIDC_AUTHORITY: http://keycloak.chat.local:8180/realms/agents
@@ -170,6 +169,8 @@ services:
     environment:
       AGENT_REGISTRY_DATABASE_URL: postgres://agentregistry:agentregistry@postgres:5432/agentregistry?sslmode=disable
       AGENT_REGISTRY_OIDC_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      # Keycloak nests the realm roles.
+      AGENT_REGISTRY_OIDC_ROLES_CLAIM: realm_access.roles
     ports:
       - "127.0.0.1:${AGENT_REGISTRY_PORT:-12122}:8080"
     depends_on:
@@ -179,7 +180,7 @@ services:
   agent-deployer:
     environment:
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
-      # Client of the development realm, with the agent-publisher role.
+      # Client of the development realm, with the agent-publisher role, which holds resource-editor.
       DEPLOYER_CLIENT_ID: agent-deployer
       DEPLOYER_CLIENT_SECRET: agent-deployer-dev-secret
       AGENT_REGISTRY_URL: http://agent-registry:8080
@@ -199,22 +200,6 @@ services:
       dev-registry-llm-key:
         condition: service_healthy
 
-  agent-evaluator:
-    environment:
-      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
-      OPENBAO_URL: http://openbao:8200
-      # Created by packages/vault-openbao/openbao.hcl, with the agent-evaluator policy.
-      OPENBAO_TOKEN: dev-agent-evaluator-vault-token
-      LLM_BASE_URL: http://dev-llm-proxy:8080
-      EVALUATION_BASE_IMAGE: alpine:3.22
-      EVALUATION_JUDGE_MODEL: anthropic/claude-haiku-5-5
-      EVALUATION_LLM_KEY: dev-llm-proxy-evaluation-key
-    depends_on:
-      keycloak:
-        condition: service_healthy
-      openbao:
-        condition: service_healthy
-
   dev-llm-proxy:
     build: packages/dev-llm-proxy
     image: ai-build-dev-llm-proxy:dev
@@ -222,8 +207,6 @@ services:
       LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
       # The assistant's key: it is not published, so it has no key in the registry.
       FIXED_API_KEY: dev-llm-proxy-key
-      # The evaluator's key: the mock answers as the evaluated agent and as the judge.
-      EVALUATION_API_KEY: dev-llm-proxy-evaluation-key
     depends_on:
       dev-registry-llm-key:
         condition: service_healthy

@@ -31,7 +31,7 @@
       },
       {
         "from": "deployerApi",
-        "to": "registryApi",
+        "to": "agentRegistry",
         "description": "Declares and withdraws the published agents in",
         "technology": "HTTP/JSON, agentregistry API"
       },

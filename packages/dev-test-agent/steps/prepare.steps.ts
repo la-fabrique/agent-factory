@@ -34,7 +34,7 @@ When('Paul tells the assistant that the agent {quoted} is ready', async function
 });
 
 When('Paul declares the agent {quoted} ready in the factory', async function (this: ScenarioWorld, agent: string) {
-    this.readyRefusal = await declareAgentReadyInFactory(agent);
+    this.readyRefusal = await declareAgentReadyInFactory(this.factory, agent);
 });
 
 When('the assistant finishes a new definition of the HR support agent', async function (this: ScenarioWorld) {

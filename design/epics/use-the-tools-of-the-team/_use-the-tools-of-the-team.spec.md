@@ -3,8 +3,8 @@ name: Use the tools of the team
 status: done
 milestone: F9
 priority: 13
-adr: [4, 6, 10]
-packages: [factory-api, factory-ui, agent-registry]
+adr: [4, 6, 9]
+packages: [factory-api, factory-ui]
 ---
 
 # Use the tools of the team

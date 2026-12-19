@@ -23,7 +23,7 @@ need.
   with it may get them. An accepted risk for now; a later milestone.
 - Several environments (staging, production).
 - Withdrawing a tool: the IT does it outside the factory.
-- Reaching the tools during an evaluation: epic "Evaluate with the access of the tools".
+- Reaching the tools during an evaluation: epic "Evaluate with the access of the tools" of the agent-evaluator repository.
 - Acting with the identity of the person who talks with the agent instead of a company key (vision: the identity
   of published agents is out of scope).
 

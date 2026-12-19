@@ -5,39 +5,18 @@
       {
         "id": "agentRegistry",
         "name": "Agent Registry",
-        "description": "Lists the company's agents and company tools, for the chat and the factory",
-        "containers": [
+        "description": "Lists the company's agents and company tools, for the chat and the factory; a product of its own, run from its released image",
+        "external": true,
+        "url": "https://github.com/la-fabrique/agent-registry",
+        "properties": [
           {
-            "id": "registryApi",
-            "name": "Agent registry",
-            "description": "agentregistry, with an External runtime that publishes the address the deployer gives",
-            "technology": "Go, agentregistry",
-            "properties": [
-              {
-                "name": "code",
-                "value": "packages/agent-registry"
-              }
-            ]
-          },
-          {
-            "id": "registryDb",
-            "name": "Registry database",
-            "description": "Stores the agents, the company tools, the deployments and the runtimes",
-            "technology": "PostgreSQL",
-            "tags": [
-              "Database"
-            ]
+            "name": "images",
+            "value": "ghcr.io/la-fabrique/agent-registry/registry-api"
           }
         ]
       }
     ],
     "relationships": [
-      {
-        "from": "registryApi",
-        "to": "registryDb",
-        "description": "Reads and writes agents, company tools and deployments in",
-        "technology": "SQL"
-      },
       {
         "from": "producedAgent",
         "to": "llm",
@@ -75,25 +54,11 @@
         "technology": "Files, read-only"
       },
       {
-        "from": "registryApi",
+        "from": "agentRegistry",
         "to": "keycloak",
         "description": "Checks callers' tokens, groups and roles against",
         "technology": "OIDC, JWKS"
       }
     ]
-  },
-  "views": [
-    {
-      "type": "systemContext",
-      "key": "registryContext",
-      "scope": "agentRegistry",
-      "title": "Agent Registry - context"
-    },
-    {
-      "type": "container",
-      "key": "registryContainers",
-      "scope": "agentRegistry",
-      "title": "Agent Registry - containers"
-    }
-  ]
+  }
 }

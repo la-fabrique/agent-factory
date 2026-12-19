@@ -1,4 +1,4 @@
-@ADR-10
+@ADR-9
 Feature: Open the chat
   Paul goes from the factory to the company's chat, where he describes a new agent with the assistant or
   chats with a published agent.

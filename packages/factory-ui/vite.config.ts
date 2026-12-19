@@ -1,12 +1,23 @@
 // In development, /api is proxied to factory-api (prefix kept), as nginx does in the image.
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 const api = { '/api': { target: process.env.FACTORY_API_URL ?? 'http://localhost:8080' } };
 
+// The same /config.json as the image's, from the environment of the development server.
+const deploymentConfig: Plugin = {
+    name: 'deployment-config',
+    configureServer(server) {
+        server.middlewares.use('/config.json', (_request, response) => {
+            response.setHeader('content-type', 'application/json');
+            response.end(JSON.stringify({ evaluatorUrl: process.env.EVALUATOR_UI_URL ?? '' }));
+        });
+    }
+};
+
 export default defineConfig({
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), deploymentConfig],
     // A single copy of React in the bundle, even when core-ui is linked locally (npm link).
     resolve: { dedupe: ['react', 'react-dom'] },
     // Same origin as the image (http://localhost:8081): a redirect URI registered in the Keycloak "factory-ui" client.
