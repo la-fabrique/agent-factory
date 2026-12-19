@@ -21,7 +21,7 @@ within the company rules. With it, people:
 - **evaluate**: when the company installs evaluation, they check on their own examples that the
   agent answers well before publishing it;
 - **evolve**: they change a published agent; when evaluation is installed, the new version is
-  evaluated again before it replaces the previous one.
+  evaluated again before it replaces the previous one. Every published version is kept: if the new one answers worse, they put back a previous one.
 
 The builder is itself an agent, provided with the platform and ready to use from day one. It does
 not define the company rules: it relies on the tools the company's IT has validated, and only offers
@@ -46,7 +46,8 @@ prepares one for the payroll managers only, with the access it needs, never show
 the agent on five questions his team often asks: one answer is wrong, he tells the builder, which
 fixes the agent. All five pass; Paul publishes it. A month later, the leave policy changes: Paul
 updates the agent and the two examples the new policy changes; all pass and the new version
-replaces the old one.
+replaces the old one. A week later, an employee reports a wrong answer about RTT: Paul puts back 
+last month's version at once, and his colleagues use it while he fixes the new one.
 
 ## For whom
 
