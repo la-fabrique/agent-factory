@@ -10,6 +10,9 @@ on:
       - docs/**
       - README.md
       - CLAUDE.md
+      # No check and no scenario reads the website's HTML or CSS: its own workflow deploys it.
+      - packages/landing/**
+      - .github/workflows/landing.yml
   push:
     branches: [main]
   workflow_dispatch:
@@ -25,12 +28,13 @@ jobs:
   check:
     name: check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.11
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: packages/agent-deployer/go.mod
           cache: false
@@ -40,14 +44,35 @@ jobs:
   stack:
     name: scenarios
     runs-on: ubuntu-latest
+    # A stack that never gets healthy would otherwise hold the runner for six hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.11
+
+      # Building Docker Agent takes about half of the job: its image is kept from one run to the next, until the
+      # commit pinned in the build script changes.
+      - id: docker-agent
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/docker-agent.tar
+          key: docker-agent-${{ hashFiles('scripts/docker-agent-build.sh') }}
+      - if: steps.docker-agent.outputs.cache-hit == 'true'
+        run: docker load --quiet --input "$RUNNER_TEMP/docker-agent.tar"
+      - if: steps.docker-agent.outputs.cache-hit != 'true'
+        run: npm run docker-agent:build && docker save --output "$RUNNER_TEMP/docker-agent.tar" ai-build-docker-agent:dev
+      # Saved before the scenarios: a run they fail still spares the build to the next one.
+      - if: steps.docker-agent.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/docker-agent.tar
+          key: ${{ steps.docker-agent.outputs.cache-primary-key }}
+
       - run: npm run ci:stack
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports
           path: |

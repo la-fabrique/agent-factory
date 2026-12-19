@@ -91,7 +91,19 @@ fi
 
 # down also takes the chat profile: a chat left by stack:up holds the agents network the runtime removes.
 compose=(docker compose "${compose_files[@]}")
-trap 'echo "==> Arrêt de la pile"; scripts/remove-published-agents.sh; "${compose[@]}" --profile chat down --remove-orphans >/dev/null 2>&1; scripts/agent-runtime.sh down' EXIT
+stop_stack() {
+  local status=$?
+  # On CI nobody can read a container once the stack is down: the logs of a failed run leave with the reports.
+  if [ "$mode" = ci ] && [ $status -ne 0 ]; then
+    mkdir -p "$reports"
+    "${compose[@]}" --profile chat logs --no-color --timestamps >"$reports/stack.log" 2>&1 || true
+  fi
+  echo "==> Arrêt de la pile"
+  scripts/remove-published-agents.sh
+  "${compose[@]}" --profile chat down --remove-orphans >/dev/null 2>&1
+  scripts/agent-runtime.sh down
+}
+trap stop_stack EXIT
 
 echo "==> Démarrage d'une pile neuve"
 scripts/remove-published-agents.sh
