@@ -4,7 +4,7 @@ status: done
 milestone: B3
 priority: 7
 adr: [2, 3]
-packages: [builder-assistant, factory-api]
+packages: [factory-builder-agent, factory-api]
 ---
 
 # Request a missing tool

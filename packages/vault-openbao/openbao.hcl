@@ -61,12 +61,12 @@ initialize "agent-deployer" {
 }
 
 # The assistant is not run by the deployer, which draws no token for it: the administrator stores the one the assistant
-# is started with (BUILDER_ASSISTANT_TOKEN in compose.dev.yml).
-initialize "builder-assistant" {
-  request "builder-assistant-token" {
+# is started with (FACTORY_BUILDER_AGENT_TOKEN in compose.dev.yml).
+initialize "factory-builder-agent" {
+  request "factory-builder-agent-token" {
     operation = "update"
-    path      = "agent-tokens/builder-assistant"
-    data      = { token = "dev-builder-assistant-token" }
+    path      = "agent-tokens/factory-builder-agent"
+    data      = { token = "dev-factory-builder-agent-token" }
   }
 }
 

@@ -42,7 +42,7 @@ describe('track the agents published before the factory kept their company tools
     });
 
     it('leaves out an agent the factory did not publish', async () => {
-        const { track, recorded } = platform({ published: ['builder-assistant'], owners: { 'builder-assistant': 'other' } });
+        const { track, recorded } = platform({ published: ['factory-builder-agent'], owners: { 'factory-builder-agent': 'other' } });
         assert.deepEqual(await track.execute(), []);
         assert.equal(recorded.size, 0);
     });

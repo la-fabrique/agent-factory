@@ -4,7 +4,7 @@ status: done
 milestone: F1
 priority: 4
 adr: [2, 3, 4, 5]
-packages: [factory-api, builder-assistant, factory-ui]
+packages: [factory-api, factory-builder-agent, factory-ui]
 ---
 
 # Prepare an agent

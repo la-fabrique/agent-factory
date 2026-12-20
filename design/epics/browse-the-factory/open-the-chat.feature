@@ -22,7 +22,7 @@ Feature: Open the chat
     Scenario: Paul describes a new agent from the factory
       Given Paul is signed in to the factory
       When Paul chooses to describe a new agent from the factory
-      Then the chat opens a new conversation with the agent "builder-assistant"
+      Then the chat opens a new conversation with the agent "factory-builder-agent"
 
     Scenario: Without a chat, the factory does not offer to describe a new agent
       Given no chat is configured for the factory

@@ -36,12 +36,12 @@ services:
       openbao:
         condition: service_healthy
 
-  builder-assistant:
+  factory-builder-agent:
     environment:
       ANTHROPIC_BASE_URL: http://dev-llm-proxy:8080
       ANTHROPIC_API_KEY: dev-llm-proxy-key
       # Also written in the vault by packages/vault-openbao/openbao.hcl.
-      BUILDER_ASSISTANT_TOKEN: dev-builder-assistant-token
+      FACTORY_BUILDER_AGENT_TOKEN: dev-factory-builder-agent-token
     depends_on:
       dev-llm-proxy:
         condition: service_healthy
@@ -184,7 +184,7 @@ services:
       DEPLOYER_CLIENT_ID: agent-deployer
       DEPLOYER_CLIENT_SECRET: agent-deployer-dev-secret
       AGENT_REGISTRY_URL: http://agent-registry:8080
-      # Declared by packages/builder-assistant/agent-registry.yaml (scripts/agent-runtime.sh apply).
+      # Declared by packages/factory-builder-agent/agent-registry.yaml (scripts/agent-runtime.sh apply).
       AGENT_REGISTRY_RUNTIME: external
       OPENBAO_URL: http://openbao:8200
       OPENBAO_TOKEN: dev-agent-deployer-vault-token

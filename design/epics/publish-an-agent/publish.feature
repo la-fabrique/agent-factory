@@ -43,8 +43,8 @@ Feature: Publish the agent
   Rule: A platform agent that the factory did not publish is never replaced
 
     Scenario: Paul tries to publish an agent under the assistant's name
-      Given the agent "builder-assistant" is ready
-      When Paul asks the assistant to publish the agent "builder-assistant"
+      Given the agent "factory-builder-agent" is ready
+      When Paul asks the assistant to publish the agent "factory-builder-agent"
       Then the agent is not published
       And Paul sees why the agent is not published
       And the assistant still replies in the chat

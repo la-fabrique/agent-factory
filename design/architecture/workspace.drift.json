@@ -30,7 +30,7 @@
       "element": "assistant",
       "kind": "code",
       "code": [
-        "packages/builder-assistant/"
+        "packages/factory-builder-agent/"
       ]
     },
     {
@@ -133,7 +133,7 @@
       "from": "assistant",
       "to": "llm",
       "external": true,
-      "code": "packages/builder-assistant/builder-assistant.yaml:216",
+      "code": "packages/factory-builder-agent/factory-builder-agent.yaml:216",
       "model": "systems/ai-builder.json#/model/relationships/0",
       "summary": "the assistant calls the Anthropic API through Docker Agent model configuration"
     },
@@ -142,7 +142,7 @@
       "from": "assistant",
       "to": "mcpToolsServer",
       "external": false,
-      "code": "packages/builder-assistant/builder-assistant.yaml:19",
+      "code": "packages/factory-builder-agent/factory-builder-agent.yaml:19",
       "model": "/model/relationships/9",
       "summary": "mcp toolset on http://factory-api:8080/mcp, streamable, relaying the person token"
     },
@@ -151,7 +151,7 @@
       "from": "agentChat",
       "to": "assistant",
       "external": true,
-      "code": "packages/builder-assistant/Dockerfile:17",
+      "code": "packages/factory-builder-agent/Dockerfile:17",
       "model": "/model/relationships/14",
       "summary": "docker-agent serve ag-ui with an auth token"
     },

@@ -22,7 +22,7 @@ export function useSettings(readable = true): FactorySettings {
 }
 
 /** The assistant's name in the agent registry: the chat opens a new conversation with the agent its link names. */
-const ASSISTANT = 'builder-assistant';
+const ASSISTANT = 'factory-builder-agent';
 
 export function assistantLinkOf(chatUrl: string): string {
     const link = new URL(chatUrl);

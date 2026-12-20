@@ -93,12 +93,12 @@ describe('états des agents', () => {
     it('liste chaque agent avec son état le plus avancé, publiés compris', async () => {
         const { list, declare } = factory({
             workspaces: { 'conges-paie': 'a', 'notes-de-frais': 'b', 'support-rh': 'c' },
-            published: ['support-rh', 'builder-assistant']
+            published: ['support-rh', 'factory-builder-agent']
         });
         await declare.execute('notes-de-frais');
         assert.deepEqual(await list.execute(), [
-            { name: 'builder-assistant', state: 'published', hasWorkspace: false, waitsFor: [], blockedBy: [] },
             { name: 'conges-paie', uid: 'uid-of-conges-paie', state: 'draft', hasWorkspace: true, waitsFor: [], blockedBy: [] },
+            { name: 'factory-builder-agent', state: 'published', hasWorkspace: false, waitsFor: [], blockedBy: [] },
             { name: 'notes-de-frais', uid: 'uid-of-notes-de-frais', state: 'ready', hasWorkspace: true, waitsFor: [], blockedBy: [] },
             { name: 'support-rh', uid: 'uid-of-support-rh', state: 'published', hasWorkspace: true, waitsFor: [], blockedBy: [], newVersion: 'draft' }
         ]);
