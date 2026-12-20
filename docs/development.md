@@ -106,6 +106,7 @@ Paul's token.
 | `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
 | `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; the assistant, the published agents and factory-api take their binary from it |
 | `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up`, `stack:verify` and `<web app>:e2e` before Compose |
+| `npm run images:build [-- [--push] <repository> <tag>...]` | build Docker Agent if needed, then the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
 | `npm run landing:serve` | preview the public website on http://localhost:8090 |
@@ -114,6 +115,17 @@ Paul's token.
 | `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job); a failed run leaves the containers' logs in `packages/dev-test-agent/reports/stack.log` |
 | `npm run spec:status` | progress of the epics (`design/status.md`) |
 | `npm run docs:review` | review one unit of the documentation with the agent `.github/agents/docs-reviewer.yaml` and print the issues it would file, without filing any (`ANTHROPIC_API_KEY` in `.env`); the `docs-review` workflow, started by hand (`gh workflow run docs-review`), files them, one unit per run, with the repository secret `ANTHROPIC_API_KEY`; its `dry-run` input only reports them |
+
+## Releasing
+
+Pushing a `vX.Y.Z` tag runs the `release` workflow: it builds the three product images with `scripts/images-build.sh`,
+pushes them to GHCR as `ghcr.io/la-fabrique/agent-factory/<name>:X.Y.Z` and `:X.Y` (only `:X.Y.Z` for a pre-release
+such as `v0.4.0-rc.1`), then creates the GitHub release with the `docker pull` commands. The images are
+`factory-api`, `factory-ui` and `factory-builder-agent`; `agent-deployer` and `produced-agent` are not released yet.
+
+```sh
+git tag v0.4.0 && git push origin v0.4.0
+```
 
 ## Agent states
 
