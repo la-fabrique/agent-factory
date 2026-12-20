@@ -1,0 +1,58 @@
+name: release
+
+# The product's images, factory-api, factory-ui and factory-builder-agent, pushed to GHCR for a vX.Y.Z tag, as
+# ghcr.io/<repository>/<name>:X.Y.Z and :X.Y (X.Y.Z only for a pre-release such as v0.4.0-rc.1).
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same key as the ci workflow: a release reuses the Docker Agent image its runs built.
+      - id: docker-agent
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/docker-agent.tar
+          key: docker-agent-${{ hashFiles('scripts/docker-agent-build.sh') }}
+      - if: steps.docker-agent.outputs.cache-hit == 'true'
+        run: docker load --quiet --input "$RUNNER_TEMP/docker-agent.tar"
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: |
+          version="${GITHUB_REF_NAME#v}"
+          tags=("$version")
+          [[ "$version" == *-* ]] || tags+=("${version%.*}")
+          scripts/images-build.sh --push "ghcr.io/${GITHUB_REPOSITORY,,}" "${tags[@]}"
+
+  release:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          prerelease=$([[ "$version" == *-* ]] && echo --prerelease || true)
+          notes=$(printf 'Images:\n\n```\n'; for name in factory-api factory-ui factory-builder-agent; do
+            printf 'docker pull %s/%s:%s\n' "$repository" "$name" "$version"; done; printf '```\n')
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $prerelease \
+            --notes "$notes"
