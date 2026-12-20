@@ -215,7 +215,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     'declare-ready-agent-inconnu': declareReady('agent-inconnu'),
     'publish-support-rh': publish('support-rh'),
     'publish-agent-inconnu': publish('agent-inconnu'),
-    'publish-builder-assistant': publish('builder-assistant'),
+    'publish-factory-builder-agent': publish('factory-builder-agent'),
     'publish-conges-paie': publish('conges-paie'),
     'publish-conges': publish('conges'),
     'publish-support-rh-for-human-resources': publish('support-rh', ['human-resources']),

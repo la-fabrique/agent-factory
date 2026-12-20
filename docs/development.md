@@ -16,7 +16,7 @@ a container. Scope: `design/vision.md`.
 | Package | Role |
 |---|---|
 | `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives |
-| `builder-assistant` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/builder-assistant`, and its opening message makes it speak first in each new chat conversation |
+| `factory-builder-agent` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/factory-builder-agent`, and its opening message makes it speak first in each new chat conversation |
 | `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent deployer, one container per agent; not built by Compose (`npm run produced-agent:build`) |
 | `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
@@ -201,7 +201,7 @@ first, so a registry that does not respond refuses the deletion (503) and leaves
 2. the agent is removed from the agents waiting for each requested tool; the request itself stays;
 3. the workspace, its uid and its ready mark are removed, and `.deleted/<name>` remembers the deletion.
 
-An agent the factory did not publish (`builder-assistant`) is refused (409). Deleting again finishes a deletion cut
+An agent the factory did not publish (`factory-builder-agent`) is refused (409). Deleting again finishes a deletion cut
 short. While `.deleted/<name>` exists, `write_workspace_file` and `submit_agent_definition` tell the assistant the
 agent was deleted rather than restarting it; `start_agent` under that name clears the mark.
 
@@ -275,8 +275,8 @@ factory.
 
 The assistant builds an agent in steps and waits for Paul's agreement before each next one: the name (`start_agent`
 only once Paul agrees to it), the need, then the tools and the definition. The method of each step is a Docker Agent
-skill in `packages/builder-assistant/skills/<step>/SKILL.md`, which the image installs in
-`/home/docker-agent/.agents/skills/` (`skills: true` in `builder-assistant.yaml`). The first one, `need`, writes
+skill in `packages/factory-builder-agent/skills/<step>/SKILL.md`, which the image installs in
+`/home/docker-agent/.agents/skills/` (`skills: true` in `factory-builder-agent.yaml`). The first one, `need`, writes
 `need.md` (who uses the agent, what it answers, what it must not do, its sources) with `write_workspace_file`, gives
 Paul the link and asks him to check it.
 

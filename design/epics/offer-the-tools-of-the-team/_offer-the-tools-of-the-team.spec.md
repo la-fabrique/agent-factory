@@ -4,7 +4,7 @@ status: done
 milestone: B5
 priority: 15
 adr: [2]
-packages: [builder-assistant, factory-api]
+packages: [factory-builder-agent, factory-api]
 ---
 
 # Offer the tools of the team

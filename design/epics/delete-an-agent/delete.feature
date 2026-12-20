@@ -33,7 +33,7 @@ Feature: Delete an agent
   Rule: A platform agent that the factory did not publish is never deleted
 
     Scenario: Paul tries to delete the assistant
-      When Paul deletes the agent "builder-assistant" in the factory
+      When Paul deletes the agent "factory-builder-agent" in the factory
       Then Paul sees why the agent is not deleted
       And the assistant still replies in the chat
 

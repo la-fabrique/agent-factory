@@ -14,7 +14,7 @@ setDefaultTimeout(isRealLlm ? 300_000 : 30_000);
 defineParameterType({ name: 'quoted', regexp: /"([^"]+)"/, transformer: (text: string) => text });
 
 // Paul talks to the assistant in the chat, which reaches it over AG-UI under this name in the agent registry.
-const ASSISTANT = 'builder-assistant';
+const ASSISTANT = 'factory-builder-agent';
 
 export class ScenarioWorld extends World {
     private threadId: string | undefined;

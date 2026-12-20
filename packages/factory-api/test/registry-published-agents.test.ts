@@ -7,7 +7,7 @@ import { access } from './agent-registry-access.ts';
 
 const AGENTS: Record<string, unknown> = {
     'support-rh': { metadata: { name: 'support-rh', annotations: { 'la-fabrique.github.io/published-by': 'factory' } } },
-    'builder-assistant': { metadata: { name: 'builder-assistant' } }
+    'factory-builder-agent': { metadata: { name: 'factory-builder-agent' } }
 };
 
 const deployment = (name: string, ready: boolean) => ({
@@ -38,7 +38,7 @@ describe('lire les agents publiés dans le registre d’agents', () => {
 
     it('distingue un agent que la factory a publié d’un agent qu’une autre équipe a déclaré', async () => {
         assert.equal(await published.ownerOf('support-rh'), 'factory');
-        assert.equal(await published.ownerOf('builder-assistant'), 'other');
+        assert.equal(await published.ownerOf('factory-builder-agent'), 'other');
         assert.equal(await published.ownerOf('absent'), undefined);
     });
 

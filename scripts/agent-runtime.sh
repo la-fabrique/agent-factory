@@ -83,7 +83,7 @@ YAML
   done
   token=$(publisher_token)
   # One document per call: the registry applies only the first one of a multi-document body.
-  awk -v RS='\n---\n' -v ORS='\0' 1 packages/builder-assistant/agent-registry.yaml |
+  awk -v RS='\n---\n' -v ORS='\0' 1 packages/factory-builder-agent/agent-registry.yaml |
     while IFS= read -r -d '' document; do apply <<<"$document"; done
   ;;
 *)

@@ -123,7 +123,7 @@ Then('the agent {quoted} replies to them', function (this: ScenarioWorld, _agent
 
 Then('the assistant still replies in the chat', async () => {
     await expectReplies('chat-replies');
-    assert.ok((await sendToAgent('builder-assistant', 'Bonjour')).texts.length > 0, 'no reply from the assistant');
+    assert.ok((await sendToAgent('factory-builder-agent', 'Bonjour')).texts.length > 0, 'no reply from the assistant');
 });
 
 // The agent itself lists, hidden entries included, what it can read: a mounted volume would show the other agents'

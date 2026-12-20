@@ -4,7 +4,7 @@ status: done
 milestone: F8
 priority: 8
 adr: [6]
-packages: [factory-api, builder-assistant, iam-keycloak]
+packages: [factory-api, factory-builder-agent, iam-keycloak]
 ---
 
 # Choose who uses an agent

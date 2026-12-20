@@ -62,10 +62,10 @@ describe('deleting an agent', () => {
     });
 
     it('refuses to delete a platform agent the factory did not publish, with the reason', async () => {
-        const { deleteAgent, platform, withdrawn } = factory({ platform: { 'builder-assistant': 'other' } });
-        const result = await deleteAgent.execute('builder-assistant');
+        const { deleteAgent, platform, withdrawn } = factory({ platform: { 'factory-builder-agent': 'other' } });
+        const result = await deleteAgent.execute('factory-builder-agent');
         assert.ok(result.status === 'refused' && result.reason.includes('pas été publié par la factory'), JSON.stringify(result));
-        assert.equal(platform.get('builder-assistant'), 'other');
+        assert.equal(platform.get('factory-builder-agent'), 'other');
         assert.deepEqual(withdrawn, []);
     });
 

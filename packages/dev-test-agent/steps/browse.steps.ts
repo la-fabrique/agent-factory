@@ -94,7 +94,7 @@ Then('the factory does not offer to open the chat', function (this: ScenarioWorl
 // factory-ui builds this link from the chat's address: the assistant is named in it like any agent.
 When('Paul chooses to describe a new agent from the factory', function (this: ScenarioWorld) {
     const chat = this.settings?.chatUrl;
-    this.openedLink = chat === undefined ? undefined : chatLinkTo('builder-assistant', chat);
+    this.openedLink = chat === undefined ? undefined : chatLinkTo('factory-builder-agent', chat);
 });
 
 Then('the factory does not offer to describe a new agent', function (this: ScenarioWorld) {

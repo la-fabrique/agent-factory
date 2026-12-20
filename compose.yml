@@ -108,14 +108,14 @@ services:
   # The assistant, served over AG-UI on the agents network, where the company's chat reaches it as it reaches the
   # published agents. Native Docker Agent tools are allowed without confirmation, so the hardened container is the
   # isolation.
-  builder-assistant:
-    build: packages/builder-assistant
-    image: ai-build-builder-assistant:dev
+  factory-builder-agent:
+    build: packages/factory-builder-agent
+    image: ai-build-factory-builder-agent:dev
     environment:
       - ANTHROPIC_BASE_URL
       - ANTHROPIC_API_KEY
-      # The chat reads the same token in the vault, at agent-tokens/builder-assistant.
-      - BUILDER_ASSISTANT_TOKEN
+      # The chat reads the same token in the vault, at agent-tokens/factory-builder-agent.
+      - FACTORY_BUILDER_AGENT_TOKEN
     read_only: true
     tmpfs:
       - /data:uid=1000,gid=1000

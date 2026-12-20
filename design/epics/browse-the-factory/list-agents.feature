@@ -20,7 +20,7 @@ Feature: List the agents
 
     Scenario: An agent the factory did not publish is listed
       When Paul browses the agents in the factory
-      Then the factory shows the agent "builder-assistant" in the state "Published"
+      Then the factory shows the agent "factory-builder-agent" in the state "Published"
 
   Rule: A published agent shows its new version, draft or ready
 

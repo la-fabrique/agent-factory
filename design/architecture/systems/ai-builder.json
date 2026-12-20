@@ -15,7 +15,7 @@
             "properties": [
               {
                 "name": "code",
-                "value": "packages/builder-assistant"
+                "value": "packages/factory-builder-agent"
               }
             ]
           }

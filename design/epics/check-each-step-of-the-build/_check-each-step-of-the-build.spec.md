@@ -4,7 +4,7 @@ status: done
 milestone: B2
 priority: 6
 adr: [2, 4, 5, 9]
-packages: [builder-assistant]
+packages: [factory-builder-agent]
 ---
 
 # Check each step of the build

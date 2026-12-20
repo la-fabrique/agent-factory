@@ -182,8 +182,8 @@ describe('publier un agent', () => {
     });
 
     it('ne remplace jamais un agent de la plateforme que la factory n’a pas publié', async () => {
-        const { publish, deployed } = platform({ ready: ['builder-assistant'], owners: { 'builder-assistant': 'other' } });
-        const result = await publish.execute({ name: 'builder-assistant', creatorTeams: HR });
+        const { publish, deployed } = platform({ ready: ['factory-builder-agent'], owners: { 'factory-builder-agent': 'other' } });
+        const result = await publish.execute({ name: 'factory-builder-agent', creatorTeams: HR });
         assert.ok(result.status === 'refused' && result.reason.includes('déjà pris'));
         assert.equal(deployed.size, 0);
     });
