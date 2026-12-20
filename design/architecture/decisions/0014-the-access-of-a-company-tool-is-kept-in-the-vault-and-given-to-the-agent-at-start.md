@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-11
-elements: [vault, deployerApi, agentPublication, producedAgent]
+elements: [vault, agentDeployer, agentPublication, producedAgent]
 supersedes: null
 superseded-by: null
 ---

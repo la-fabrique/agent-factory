@@ -1,8 +1,8 @@
 ---
 status: accepted
 date: 2026-12-19
-elements: [agentDeployer, deployerApi, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, workspaceVolume]
-supersedes: "0006"
+elements: [agentDeployer, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, workspaceVolume]
+supersedes: null
 superseded-by: null
 ---
 # 0019. Published agents run a frozen version, named after its files, through an agent deployer, one per runtime
@@ -20,13 +20,12 @@ while his colleagues keep talking with the published version until he publishes 
 reach the running agent, not even when it starts again (crash, host restart). Each published version is kept, so
 that going back to a previous one becomes possible.
 
-[ADR 6](0006-published-agents-run-a-frozen-version-through-an-agent-deployer-one-per-runtime.md) named a version
+A first version of this decision named a version
 after the fingerprint of the definition declared ready, and did not copy a version that existed. Paul publishes
 support-rh, the assistant rewrites a script without touching the definition, Paul publishes again: the folder exists,
 nothing is copied, the revision is the same and the agent keeps the old script. A definition submitted between the
 readiness check and the copy was also kept under the fingerprint of the one Paul approved. An agent published before
-versions existed kept its container, mounted on the live workspace, when republished unchanged. The rest of ADR 6 is
-kept as it was.
+versions existed kept its container, mounted on the live workspace, when republished unchanged.
 
 ## Options considered
 
@@ -117,7 +116,8 @@ Docker deployer ──mounts .versions/support-rh/<digest>/ read-only──▶ s
   ([P13](../README.md#open-points)).
 - The registry's catalog is the list of published agents: when the company replaces its deployer, the factory reads
   the agents it published there and sends each one again to the new deployer. No other record to keep.
-- Deployers are written in Go ([ADR 13](0013-agent-deployers-are-written-in-go.md)).
+- The agent deployers are a product of their own, [Agent Deployer](https://github.com/la-fabrique/agent-deployer), which
+  records its own decisions (runtime, language, secrets).
 - A private image registry needs credentials on the deployer's side ([P10](../README.md#open-points)).
 - The model shows the Agent Deployer system and the publication calling it, the publication writing the versions in
   the volume, and the published agent reading its version.

@@ -259,7 +259,7 @@
       },
       {
         "from": "agentPublication",
-        "to": "deployerApi",
+        "to": "agentDeployer",
         "description": "Deploys, lists and removes the published agents via",
         "technology": "HTTP/JSON, deployer contract"
       },
@@ -667,21 +667,21 @@
         },
         {
           "from": "factoryApi",
-          "to": "deployerApi",
+          "to": "agentDeployer",
           "description": "Sends the agent, its groups and the names of its company tools"
         },
         {
-          "from": "deployerApi",
+          "from": "agentDeployer",
           "to": "vault",
           "description": "Reads the access of these company tools, writes the agent's token"
         },
         {
-          "from": "deployerApi",
+          "from": "agentDeployer",
           "to": "llmKeyRegistry",
           "description": "Declares the hash of the agent's LLM key"
         },
         {
-          "from": "deployerApi",
+          "from": "agentDeployer",
           "to": "dockerProxy",
           "description": "Starts the hardened container with the access as environment"
         },
@@ -696,7 +696,7 @@
           "description": "Runs the agent"
         },
         {
-          "from": "deployerApi",
+          "from": "agentDeployer",
           "to": "agentRegistry",
           "description": "Declares the agent, its address and its groups"
         }
@@ -751,7 +751,7 @@
         },
         {
           "from": "agentPublication",
-          "to": "deployerApi",
+          "to": "agentDeployer",
           "description": "Has that version run"
         },
         {

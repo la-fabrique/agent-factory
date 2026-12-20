@@ -1,10 +1,10 @@
 ---
 name: Run the published agents
 status: done
-milestone: D1
+milestone: F2
 priority: 15
-adr: [6]
-packages: [agent-deployer, factory-api]
+adr: [19]
+packages: [factory-api]
 ---
 
 # Run the published agents

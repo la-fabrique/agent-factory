@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-12
-elements: [agentPublication, validatedMcpCatalog, agentWorkspaces, deployerApi, agentRegistry, restApi]
+elements: [agentPublication, validatedMcpCatalog, agentWorkspaces, agentDeployer, agentRegistry, restApi]
 supersedes: null
 superseded-by: null
 ---

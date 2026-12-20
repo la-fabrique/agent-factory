@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-03
-elements: [assistant, producedAgent, deployerApi, llm, llmKeyRegistry]
+elements: [assistant, producedAgent, agentDeployer, llm, llmKeyRegistry]
 supersedes: null
 superseded-by: null
 ---
@@ -24,7 +24,7 @@ the models of its definition. The company's LLM accepts only the keys its LLM ke
 
 The path to the LLM is set in Docker Agent's native model configuration; the factory fills in the `base_url`.
 
-On each deployment, the agent deployer ([ADR 6](0006-published-agents-run-a-frozen-version-through-an-agent-deployer-one-per-runtime.md)) draws a
+On each deployment, the agent deployer ([ADR 19](0019-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md)) draws a
 key, declares only its hash in the LLM key registry with the agent's name and the models of its definition, and gives
 the key to the container. Once the new container answers,
 the agent's previous keys are revoked; removing the agent revokes its key.

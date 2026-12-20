@@ -22,7 +22,6 @@ a container. Scope: `design/vision.md`.
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
-| `agent-deployer` | the Docker agent deployer (Go): serves the deployer contract (`design/architecture/contracts/agent-deployer.openapi.yaml`), runs each published agent in a container, draws its token and its LLM key, gives it the access of its company tools, and declares it in the agent registry |
 | `dev-payroll-mcp` | simulated payroll software (MCP, Streamable HTTP), reached by the scenarios' company tools at `http://payroll.dev.internal/mcp`; tells which `Authorization` each tool call carried (`GET /calls`); scenarios only (`compose.test.yml`) |
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the definitions volume |
 
@@ -121,7 +120,8 @@ Paul's token.
 Pushing a `vX.Y.Z` tag runs the `release` workflow: it builds the three product images with `scripts/images-build.sh`,
 pushes them to GHCR as `ghcr.io/la-fabrique/agent-factory/<name>:X.Y.Z` and `:X.Y` (only `:X.Y.Z` for a pre-release
 such as `v0.4.0-rc.1`), then creates the GitHub release with the `docker pull` commands. The images are
-`factory-api`, `factory-ui` and `factory-builder-agent`; `agent-deployer` and `produced-agent` are not released yet.
+`factory-api`, `factory-ui` and `factory-builder-agent`; `produced-agent` is not released yet. Agent Deployer and
+Agent Registry are released from their own repositories, and run here from their pinned images.
 
 ```sh
 git tag v0.4.0 && git push origin v0.4.0
@@ -205,11 +205,9 @@ the registry.
 Paul deletes an agent in the factory (`DELETE /api/agents/<name>`), whatever its state. factory-api reads everything
 first, so a registry that does not respond refuses the deletion (503) and leaves the agent as it was; then:
 
-1. the agent deployer withdraws the agent (`DELETE /agents/<name>`), published or not: an agent still starting is
-   not in the registry yet, and the deployer stops its start. It removes the container, erases its token and revokes
-   its LLM key, deletes its deployment in the registry and, once purged, its Agent declaration; nothing to do when
-   the agent was never published. A deployer that does not respond refuses the deletion (503) and leaves the agent
-   as it was (test service `factory-api-without-deployer`);
+1. the agent deployer withdraws the agent (`DELETE /agents/<name>`), published or not, with its secrets and its
+   declaration in the registry; a deployer that does not respond refuses the deletion (503) and leaves the agent as
+   it was (test service `factory-api-without-deployer`);
 2. the agent is removed from the agents waiting for each requested tool; the request itself stays;
 3. the workspace, its uid and its ready mark are removed, and `.deleted/<name>` remembers the deletion.
 
@@ -330,44 +328,17 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   `la-fabrique.github.io/groups` annotation, and leaves it out for everyone. Another group is refused; republishing
   replaces the groups.
 
-- The deployer starts the container `<project>-agent-<name>` (hardened, read-only root) on the agents network, with
-  only the published version of the agent's workspace, `.versions/<reference>/<digest>` of the definitions volume
-  (`DEFINITIONS_VOLUME`), read-only: until the workspace travels as an OCI artifact, the package reference and digest
-  name that folder.
-- For each start, the deployer draws two secrets that factory-api never sees: the AG-UI token (`AGUI_TOKEN`), written
-  in OpenBao at `agent-tokens/<name>` where the chat reads it, and the agent's own LLM key, declared by its SHA-256 in
-  the LLM key registry with the definition's models only. The agent reaches the LLM at the deployer's `LLM_BASE_URL`
-  in the native variables of its provider (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`; only Anthropic is supported).
-  `dev-llm-proxy` accepts only these keys, plus the assistant's fixed key.
-- For each start, the deployer also reads in OpenBao (`company-tools/<tool>`) the values the IT entered for the
-  company tools the factory named, and gives them to the agent as environment variables, the names Docker Agent reads
-  in `${env.NAME}`: nothing of the other tools. A tool without values in OpenBao, or whose latest version the IT
-  deleted, needs none, as the factory reads it; a missing `company-tools` mount fails the start. A variable that two tools
-  need, or that a platform variable already uses, fails the start.
-- Once the container answers, the deployer declares the Agent (annotations `la-fabrique.github.io/published-by:
-  factory` and `la-fabrique.github.io/auth: static`) and its Deployment on the registry's External runtime
-  (`AGENT_REGISTRY_RUNTIME`, `external`), with the host `agent-<name>`.
-- The revision is a hash of what the agent runs (image, workspace digest, entry, LLM, company tools), not of its groups:
-  publishing again unchanged, with the same versions of its company tools' access (label `ai-build.tools-access`, a
-  hash of the kv v2 versions, never of the values), keeps the running container, its token and its key, and only
-  renews the declaration: an access the IT wrote again restarts the agent at its next publication. If the vault cannot
-  be read, the declaration is still renewed and the publication fails, since the access may be stale. If the registry
-  refuses it, the agent keeps running as it was. A new
-  revision replaces the container only once its image is there and its LLM key declared: until then a failure leaves
-  the running agent untouched. The previous LLM key is revoked once the new container answers.
-- A newer request for the same agent, or its removal, stops the start in progress: only the last request decides
-  what runs.
-- The containers restart by themselves (`unless-stopped`) after a crash or a restart of the Docker host.
-- An agent whose container stops or does not answer within `AGENT_START_TIMEOUT_SECONDS` (60 s by default) is removed
-  with its secrets and its declaration, and the publication is refused with the reason (test service
-  `factory-api-with-unstartable-agent`, which publishes from `alpine:3.22`). factory-api has the deployer withdraw an
-  agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`, which stops its start.
+- What the deployer does with the request (container, secrets, access of the company tools, declaration in the
+  registry, revisions, restarts) is documented in its repository: [Agent Deployer](https://github.com/la-fabrique/agent-deployer/blob/main/docs/development.md).
+  The revision factory-api sends is a hash of what the agent runs (image, workspace digest, entry, LLM, company
+  tools), not of its groups: publishing again unchanged keeps the running agent and only renews its declaration.
+- factory-api has the deployer withdraw an agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`, which stops
+  its start; an agent that does not start is not published, and Paul reads the deployer's reason (test service
+  `factory-api-with-unstartable-agent`, which publishes from `alpine:3.22`).
 - A name the factory did not publish (an Agent without the annotation) is refused, by factory-api and by the deployer.
 - A registry or a deployer that does not respond refuses the publication. The scenarios call the `publish_agent` tool
   of the test services `factory-api-without-registry` and `factory-api-without-deployer` directly: the assistant only
   reaches `factory-api`.
-- The deployer's state is the runtime's: a restarted deployer reads the running agents, their revision and address
-  from their container labels.
 - `scripts/remove-published-agents.sh` removes the agents' containers (`stack:down`, `stack:verify`,
   `<web app>:e2e`): Compose does not know them.
 - In development the image is `ai-build-produced-agent:dev`, built locally by `npm run produced-agent:build`, and
