@@ -3,7 +3,7 @@ name: Check each step of the build
 status: done
 milestone: B2
 priority: 6
-adr: [2, 4, 5, 9]
+adr: [2, 4, 5, 8]
 packages: [factory-builder-agent]
 ---
 

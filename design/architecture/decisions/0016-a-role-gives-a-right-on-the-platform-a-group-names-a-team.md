@@ -5,12 +5,12 @@ elements: [keycloak, restApi, mcpToolsServer, factoryUi, vault, agentChat, assis
 supersedes: null
 superseded-by: null
 ---
-# 0018. A role gives a right on the platform, a group names a team of the company
+# 0016. A role gives a right on the platform, a group names a team of the company
 
 ## Context
 
 `human-resources` or `sales` are teams of the company: they say which company tools a creator may use and who an
-agent is published for ([ADR 15](0015-publication-groups-listed-in-the-factory-configuration.md)). Using the
+agent is published for ([ADR 13](0013-publication-groups-listed-in-the-factory-configuration.md)). Using the
 assistant and the factory, or preparing the company tools, is a right on the platform. Held as a group, such a right
 cannot be told from a team: a company that renames its teams may remove it, and `AGENT_GROUPS` could offer it as a
 publication group.

@@ -1,4 +1,4 @@
-@ADR-20
+@ADR-18
 Feature: Open another app
   From the menu of the factory, a person goes to the other apps the company installed beside it, such as
   the tool that monitors the agents. Each person sees the apps meant for their groups.

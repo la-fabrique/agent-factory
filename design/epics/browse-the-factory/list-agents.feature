@@ -1,4 +1,4 @@
-@ADR-5 @ADR-9
+@ADR-5 @ADR-8
 Feature: List the agents
   Paul sees all the agents: those he prepares with the assistant and those published on the
   platform, each with its state. A published agent opens in the chat.

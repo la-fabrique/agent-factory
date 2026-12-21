@@ -5,7 +5,7 @@ elements: [appLinks, restApi, factoryUi, platformAdmin]
 supersedes: null
 superseded-by: null
 ---
-# 0020. Links to other apps, served by the factory API per group
+# 0018. Links to other apps, served by the factory API per group
 
 ## Context
 

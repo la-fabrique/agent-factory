@@ -34,10 +34,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24.11
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: packages/agent-deployer/go.mod
-          cache: false
       - run: npm run ci:check
 
   # Every scenario on CI: the full run, the @slow ones and the browser proofs, which local runs leave out.

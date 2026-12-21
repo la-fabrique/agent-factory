@@ -1,4 +1,4 @@
-@ADR-9
+@ADR-8
 Feature: Read the tools of an agent
   Paul reads on his agent's page the tools it uses, by their name.
 

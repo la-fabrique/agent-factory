@@ -3,7 +3,7 @@ name: Delete an agent
 status: done
 milestone: F5
 priority: 10
-adr: [5, 6, 9]
+adr: [5, 8, 17]
 packages: [factory-api, factory-ui]
 ---
 

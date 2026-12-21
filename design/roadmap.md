@@ -3,15 +3,15 @@
 This document says in which order each product is built, and what each step lets us show.
 It sets the intent, nothing more: progress is computed from the scenarios (`npm run spec:status`).
 
-Three products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
-agents, is Agent Chat, and the optional evaluator, which checks Paul's agent on his examples, is Agent Evaluator: both
-are outside this repository:
+Two products, each with its milestones, plus the journeys that cross them. The chat, where Marie talks with the
+agents, is Agent Chat, the deployer, which runs the published agents on the company's runtime, is Agent Deployer, and
+the optional evaluator, which checks Paul's agent on his examples, is Agent Evaluator: all three are outside this
+repository:
 
 | Product   | Prefix | What the person experiences                                               |
 | :-------- | :----- | :------------------------------------------------------------------------ |
 | Builder   | B      | Paul describes his agent by chatting with the assistant.                  |
 | Factory   | F      | The factory checks, keeps and publishes the agents; Paul follows them.    |
-| Deployer  | D      | The deployer runs the published agents on the company's runtime.          |
 | Journeys  | J      | An end-to-end demo that crosses several products.                         |
 
 A **milestone** is a demo. It is reached when all its epics are `done`. Within a product, a milestone
@@ -130,7 +130,8 @@ Epics:
 ### F2. The factory publishes Paul's agent on the platform
 
 Demo: Paul asks the assistant to publish the HR support agent; it runs on the platform, is declared in
-the agent registry and answers when someone writes to it.
+the agent registry and answers when someone writes to it. Published again unchanged, the same agent keeps replying;
+a definition that cannot start, or a deployer that does not respond, leaves it unpublished, and Paul reads why.
 
 Requires: nothing.
 
@@ -139,6 +140,7 @@ Hypotheses to resolve: none.
 Epics:
 
 - Publish an agent
+- Run the published agents
 
 ### F3. Paul follows his agents in the factory
 
@@ -233,7 +235,9 @@ Demo: the IT has prepared the tool "Leave balances" for the HR team and "Payroll
 entered the access each needs. Paul, of the HR team, sees "Leave balances" in the factory, not "Payroll data", and
 never a key. The factory accepts the leave agent's definition that uses "Leave balances", and refuses the one that
 uses "Payroll data" or a tool nobody prepared. The IT withdraws "Leave balances": the factory no longer publishes
-the agent, and tells Paul why.
+the agent, and tells Paul why. Once published, the leave agent reaches the payroll software with the key the IT entered
+for "Leave balances", never the key of "Payroll data", and the new key once the IT replaced it; the IT withdraws
+"Leave balances": the factory deactivates the agent, and Paul builds it again from a draft.
 
 Requires: nothing.
 
@@ -242,6 +246,7 @@ Hypotheses to resolve: none.
 Epics:
 
 - Use the tools of the team
+- Give their access to the tools of a published agent
 
 ### F10. Paul's agent goes through the factory with or without an evaluator
 
@@ -270,36 +275,6 @@ Hypotheses to resolve: none.
 Epics:
 
 - Go back to a previous version
-
-## Deployer
-
-### D1. The deployer runs Paul's published agent
-
-Demo: Paul publishes the HR support agent; the Docker deployer starts it and offers it in the chat, where it replies.
-Paul publishes it again unchanged: the same agent keeps replying. A definition that cannot start is not published,
-and Paul reads why.
-
-Requires: F2.
-
-Hypotheses to resolve: [H3](architecture/README.md#hypotheses-to-confirm).
-
-Epics:
-
-- Run the published agents
-
-### D2. Paul's published agent reaches its tools with the access the IT entered
-
-Demo: the leave agent, published, reaches the payroll software with the key the IT entered for "Leave balances";
-Paul never saw that key, and the agent does not receive the key of "Payroll data". The IT replaces the key: published
-again, the agent uses the new one.
-
-Requires: F9.
-
-Hypotheses to resolve: none.
-
-Epics:
-
-- Give their access to the tools of a published agent
 
 ## Journeys
 

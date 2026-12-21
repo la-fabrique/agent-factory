@@ -3,7 +3,7 @@ name: Follow the tool requests
 status: done
 milestone: F6
 priority: 8
-adr: [3, 9]
+adr: [3, 8]
 packages: [factory-ui, factory-api]
 ---
 

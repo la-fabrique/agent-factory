@@ -1,4 +1,4 @@
-@ADR-2 @ADR-9
+@ADR-2 @ADR-8
 Feature: Check the need
   The assistant writes down the need it understood and gives Paul a link to read it in the factory.
   Paul fixes it in the chat; the assistant offers tools only once he agrees.

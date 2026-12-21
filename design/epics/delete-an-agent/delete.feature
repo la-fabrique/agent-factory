@@ -1,4 +1,4 @@
-@ADR-5 @ADR-9
+@ADR-5 @ADR-8
 Feature: Delete an agent
   Paul deletes from the factory an agent he no longer needs, whatever its state. The agent and
   its workspace disappear; a published agent also leaves the platform and the chat.
@@ -19,7 +19,7 @@ Feature: Delete an agent
       When Paul deletes the agent "notes-de-frais" in the factory
       Then the factory does not show the agent "notes-de-frais"
 
-  @ADR-19
+  @ADR-17
   Rule: Deleting a published agent removes it from the platform and the chat
 
     @e2e
