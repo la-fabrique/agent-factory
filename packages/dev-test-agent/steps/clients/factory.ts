@@ -44,7 +44,9 @@ export type OpenedTool = { tool: RequestedTool; offers: { description: boolean; 
 
 export type { ToolReply } from './mcp.ts';
 
-export type FactorySettings = { chatUrl?: string; evaluation: boolean };
+export type AppLink = { label: { key: string; fallback?: string }; url: string };
+
+export type FactorySettings = { chatUrl?: string; evaluation: boolean; appLinks: AppLink[] };
 
 /** What an agent asks of Paul: change it, follow the tools it waits for, or check it on its examples. */
 export type ToDo = { agent: string; action: 'change' | 'follow' | 'check'; tools?: string[] };
@@ -188,10 +190,16 @@ export async function listMcpServersInFactory(factory: Factory): Promise<{ serve
     throw new Error(`company tools: HTTP ${response.status} ${JSON.stringify(body)}`);
 }
 
-export async function readSettings(factory: Factory): Promise<FactorySettings> {
-    const response = await fetch(`${FACTORY_URLS[factory]}/api/settings`, await asPaul());
+export async function readSettings(factory: Factory, person = 'paul'): Promise<FactorySettings> {
+    const response = await fetch(`${FACTORY_URLS[factory]}/api/settings`, await asPerson(person));
     if (response.status !== 200) throw new Error(`settings: HTTP ${response.status} ${await response.text()}`);
     return (await response.json()) as FactorySettings;
+}
+
+/** Whether the factory refuses a person the agents, which only the agent creators see. */
+export async function isRefusedTheAgents(person: string): Promise<boolean> {
+    const response = await fetch(`${factoryApiUrl}/api/agents`, await asPerson(person));
+    return response.status === 403;
 }
 
 // The tool the assistant calls when Paul asks to publish, called directly on a factory the assistant does not reach:

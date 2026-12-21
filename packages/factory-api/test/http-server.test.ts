@@ -24,7 +24,10 @@ describe('the factory API behind sign-in', () => {
                 return authorization?.endsWith(`.${VALID}`) ? 'valid' : 'invalid';
             },
             requiredRole: 'agent-editor',
-            alsoOpenTo: [{ role: 'resource-admin', path: '/api/tool-requests' }]
+            alsoOpenTo: [
+                { role: 'resource-admin', path: '/api/tool-requests' },
+                { role: 'resource-admin', path: '/api/settings' }
+            ]
         });
         await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
         base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -55,10 +58,11 @@ describe('the factory API behind sign-in', () => {
         }
     });
 
-    it('serves the tool requests, and nothing else, to a signed-in person of the IT', async () => {
+    it('serves the tool requests and the settings, and nothing else, to a signed-in person of the IT', async () => {
         for (const [path, method] of [
             ['/api/tool-requests', 'GET'],
-            ['/api/tool-requests/paie', 'PATCH']
+            ['/api/tool-requests/paie', 'PATCH'],
+            ['/api/settings', 'GET']
         ] as const) {
             assert.equal((await fetch(`${base}${path}`, { method, headers: { authorization: jean } })).status, 200);
             assert.equal((await fetch(`${base}${path}`, { method, headers: { authorization: paul } })).status, 200);

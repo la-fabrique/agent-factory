@@ -5,6 +5,16 @@ services:
   factory-api:
     environment:
       EVALUATION_REQUIRED: "true"
+      APP_LINKS_FILE: /etc/factory-api/app-links.json
+    configs:
+      - source: factory-app-links
+        target: /etc/factory-api/app-links.json
+
+  # The company's texts, in French only and without a name for "Agent monitoring": the scenarios also check what the
+  # factory shows without them. A folder, since Compose cannot write an inline config in a read-only container.
+  factory-ui:
+    volumes:
+      - ./packages/dev-test-agent/company-locales:/usr/share/nginx/html/company-locales:ro
 
   # The same factory without a chat to lead to, for the scenarios where none is configured.
   factory-api-without-chat:
@@ -61,6 +71,8 @@ services:
     environment:
       EPICS_DIR: /epics
       FACTORY_API_URL: http://factory-api:8080
+      # Where the scenarios read the texts of the factory's pages.
+      FACTORY_UI_URL: http://factory-ui:8080
       DEV_LLM_PROXY_URL: http://dev-llm-proxy:8080
       # Stands in for the company's chat: agents from the registry, their tokens from the vault, read with the
       # chat's credential.
@@ -103,6 +115,8 @@ services:
         condition: service_healthy
       dev-payroll-mcp:
         condition: service_healthy
+      factory-ui:
+        condition: service_started
 
   factory-ui-e2e:
     build:
@@ -126,3 +140,22 @@ services:
     depends_on:
       factory-ui:
         condition: service_started
+
+configs:
+  # The company's other apps, one for everyone and one for the IT. Nothing answers at these addresses.
+  factory-app-links:
+    content: |
+      [
+        {
+          "label": { "key": "appLinks.intranet", "fallback": "Intranet" },
+          "url": "http://intranet.example.com/",
+          "icon": "house"
+        },
+        {
+          "label": { "key": "appLinks.agentMonitoring", "fallback": "Agent monitoring" },
+          "url": "http://monitoring.example.com/",
+          "icon": "activity",
+          "newTab": true,
+          "groups": ["it"]
+        }
+      ]

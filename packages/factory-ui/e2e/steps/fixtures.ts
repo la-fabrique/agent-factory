@@ -79,6 +79,16 @@ const definitionsDir = process.env.DEFINITIONS_DIR;
 /** The company's chat the factory leads to; the test container cannot reach it, only see the browser leave for it. */
 export const chatUrl = process.env.CHAT_URL ?? 'http://localhost:5175';
 
+/** Signs a person of the development realm in, whose password is their username, on the way to a page. */
+export async function signIn(page: Page, username: string, path: string): Promise<void> {
+    await page.goto(path);
+    await page.waitForURL(/\/realms\/agents\/protocol\/openid-connect\/auth/);
+    await page.locator('#username').fill(username);
+    await page.locator('#password').fill(username);
+    await page.locator('#kc-login').click();
+    await expect(page.getByTestId('current-user')).toContainText(username, { ignoreCase: true });
+}
+
 export class Paul {
     readonly page: Page;
     /** The tab the chat shows in: the factory's own, unless the factory opened the chat in a new one. */
@@ -93,12 +103,7 @@ export class Paul {
     // Each scenario has its own browser context, hence its own Keycloak session: Paul signs in every time.
     async signsIn(path: string): Promise<void> {
         this.signedIn = true;
-        await this.page.goto(path);
-        await this.page.waitForURL(/\/realms\/agents\/protocol\/openid-connect\/auth/);
-        await this.page.locator('#username').fill('paul');
-        await this.page.locator('#password').fill('paul');
-        await this.page.locator('#kc-login').click();
-        await expect(this.page.getByTestId('current-user')).toContainText('Paul');
+        await signIn(this.page, 'paul', path);
     }
 
     get isSignedIn(): boolean {

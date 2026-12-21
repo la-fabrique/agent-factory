@@ -31,7 +31,7 @@ export function App() {
     return (
         <MeContext.Provider value={session.me}>
             <Toaster label={t('feedback.notifications')} closeLabel={t('feedback.close')}>
-                <Layout page={page} menu={session.access === 'factory'}>
+                <Layout page={page} access={session.access}>
                     <page.Component />
                 </Layout>
             </Toaster>

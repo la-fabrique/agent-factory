@@ -43,7 +43,8 @@ of its `la-fabrique.github.io/groups` annotation (to everyone without it) who ho
 `la-fabrique.github.io/roles` annotation (to any role without it). It shows the link to the factory (`chat-app-links`
 config, labels in `chat-company-locale-*`) to everyone, as it reserves a link by group only: the factory API answers
 403 to a person without the role `agent-editor`, and the factory shows that person one page saying it is reserved for
-the agent creators. A person of the IT (`resource-admin`) gets the tool requests alone.
+the agent creators. A person of the IT (`resource-admin`) gets the tool requests, with the links to the chat and to the
+other apps.
 
 | Person | Group | Role | Sees in the chat |
 |---|---|---|---|
@@ -73,8 +74,8 @@ Any change to these roles is reported here. Who reads them:
 | Where | Rule |
 |---|---|
 | agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-editor` applies and deletes every resource and sees every agent; a `resource-admin` does the same and reads the secrets. The roles are read in the claim `AGENT_REGISTRY_OIDC_ROLES_CLAIM` names (`realm_access.roles` behind Keycloak) |
-| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) also answer a token with `resource-admin` |
-| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests alone with `resource-admin`, a "reserved" page otherwise |
+| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) and the settings (`/api/settings`) also answer a token with `resource-admin` |
+| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests and the links to the chat and the other apps with `resource-admin`, a "reserved" page otherwise |
 | OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it |
 
 A person of the IT has no web app yet: in development, the public client `company-tools-cli` gives them a token
@@ -127,6 +128,32 @@ Agent Registry are released from their own repositories, and run here from their
 git tag v0.4.0 && git push origin v0.4.0
 ```
 
+## Traces
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set in `.env` (for example `http://otel-collector:4318`, OTLP over HTTP), the
+assistant and the published agents send their OpenTelemetry traces and metrics; without it, nothing is sent. This address must be
+reachable from the agents network. An agent already running gets it at its next start by the deployer.
+
+| Variable | Given to | Role |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | assistant, published agents | the collector's address, `http://` or `https://` |
+| `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | assistant, published agents | `true` puts the messages and the tools' content in the traces |
+| `OTEL_EXPORTER_OTLP_HEADERS` | assistant | the collector's credential, for example `Authorization=Basic%20<key>` |
+| `OTEL_RESOURCE_ATTRIBUTES` | assistant | more attributes on its traces |
+
+- **Which agent ran**: the resource attribute `agent_factory.agent.name` (`support-rh`, or `factory-builder-agent` for the
+  assistant). The `invoke_agent` span of each run carries the agent's key in its YAML, often `root`.
+- **A collector that requires a credential**: published agents do not get the headers, since an agent with a shell could
+  read them, so it refuses their traces. Point the endpoint at your own collector, which adds the credential.
+- **Errors**: the text of tool and LLM errors is always in the traces, even without the capture. It may quote what a
+  person said (`no employee named Jane Doe`): filter it in the collector if needed.
+- **Outgoing calls**: with traces on, the agents' HTTP calls (LLM, MCP tools, sites read with `fetch`) may carry the
+  `traceparent` and `baggage` headers, the latter with the conversation id.
+- **Company tools**: once the endpoint is set, a deployment fails when a tool's access (`company-tools/<tool>`) names an
+  `OTEL_EXPORTER_OTLP_*` variable or the capture.
+
+`TELEMETRY_ENABLED=false` in the images is another matter: Docker's own usage telemetry.
+
 ## Agent states
 
 | State | When |
@@ -143,6 +170,49 @@ The factory shows it as a "New version" mark next to the state, and brings back 
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
+
+### Links to other apps
+
+The bottom of the factory's menu shows links to the company's other apps, after the chat and the evaluator. Mount a
+JSON file in the factory-api container and point `APP_LINKS_FILE` to it; unset, no link. The format is the chat's
+([agent-chat, "Links to other apps"](https://github.com/la-fabrique/agent-chat/blob/main/docs/deployment.md)): one file
+can serve both.
+
+```json
+[
+    {
+        "label": { "key": "appLinks.agentMonitoring", "fallback": "Agent monitoring" },
+        "url": "https://monitoring.example.com/",
+        "icon": "activity",
+        "newTab": true,
+        "groups": ["it"]
+    }
+]
+```
+
+| Field | Default | |
+|---|---|---|
+| `label.key` | required | key of the company's texts (`company-locales/<language>.json`, below), shown in the person's language |
+| `label.fallback` | the key | shown when no text has this key |
+| `url` | required | `http` or `https` address |
+| `icon` | `link` | [Lucide](https://lucide.dev/icons/) icon name |
+| `newTab` | `false` | `true` opens the app in a new tab |
+| `groups` | everyone | groups of the person's token (`groups` claim); a member of one of them sees the link. Never empty |
+
+factory-api reads the file at start (restart it after a change; a faulty link, an unknown field included, stops the
+start, naming it) and gives each person their links in `GET /api/settings`. A person who only has the tool requests sees
+them too; a person with the "reserved" page gets none. The scenarios' list is `factory-app-links` in `compose.test.yml`.
+
+The company's texts go in `/usr/share/nginx/html/company-locales/<language>.json` of the factory-ui container (mount
+that directory). They name the links and replace any text of the factory with the same key:
+
+```json
+{ "appLinks": { "agentMonitoring": "Supervision des agents" }, "shell": { "otherApps": "Nos applications" } }
+```
+
+A text missing in the person's language falls back on the factory's, then on `label.fallback`, then on the key; never
+on the company's text in another language. The format is the chat's: one directory can serve both. The scenarios' texts
+are in `packages/dev-test-agent/company-locales`.
 
 ## Company tools
 

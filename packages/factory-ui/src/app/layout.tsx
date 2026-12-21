@@ -1,11 +1,13 @@
 import { AppShell, type ShellCrumb, type ShellNavItem } from 'core-ui/AppShell';
-import { Bot, ClipboardCheck, Library, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
+import { Bot, ClipboardCheck, Library, LinkIcon, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
+import { DynamicIcon, type IconName } from 'lucide-react/dynamic';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { workspaceLinkOf } from '../features/agents/index.ts';
+import type { AppLink } from '../shared/api/factory.ts';
 import { logout } from '../shared/model/auth.ts';
 import { useDeploymentConfig } from '../shared/model/deployment.ts';
-import { useMe } from '../shared/model/session.tsx';
+import { type Access, useMe } from '../shared/model/session.tsx';
 import { assistantLinkOf, useSettings } from '../shared/model/settings.ts';
 import { PAGES, type Page } from './pages.ts';
 
@@ -16,14 +18,15 @@ function NavLink(props: ComponentProps<'a'>) {
     return <a {...props}>{props.children}</a>;
 }
 
-/** menu: false for a person who gets one page only; the header still lets them sign out. */
-export function Layout({ page, menu, children }: { page: Page; menu: boolean; children: ReactNode }) {
+/** Without the whole factory, a person's menu holds neither its pages nor what creates an agent. */
+export function Layout({ page, access, children }: { page: Page; access: Access; children: ReactNode }) {
     const { t } = useTranslation();
     const me = useMe();
-    const { chatUrl } = useSettings(menu);
+    const wholeFactory = access === 'factory';
+    const { chatUrl, appLinks = [] } = useSettings(access !== 'none');
     const { evaluatorUrl } = useDeploymentConfig();
     // The home page is reached by the logo, not by the menu.
-    const pages: ShellNavItem[] = (menu ? PAGES : [])
+    const pages: ShellNavItem[] = (wholeFactory ? PAGES : [])
         .filter(item => item.path !== '/')
         .map(item => ({
             label: t(item.titleKey),
@@ -32,13 +35,13 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
             active: item.path === page.path
         }));
     // Without a configured chat, the factory leads nowhere: its entries are left out rather than shown inactive.
-    const describe: ShellNavItem[] = chatUrl
-        ? [{ label: t('describeNewAgent'), icon: <MessageSquarePlus />, link: <NavLink href={assistantLinkOf(chatUrl)} /> }]
-        : [];
+    const describe: ShellNavItem[] =
+        chatUrl && wholeFactory ? [{ label: t('describeNewAgent'), icon: <MessageSquarePlus />, link: <NavLink href={assistantLinkOf(chatUrl)} /> }] : [];
     const otherApps: ShellNavItem[] = [
         ...(chatUrl ? [{ label: t('openChat'), icon: <MessagesSquare />, link: <NavLink href={chatUrl} /> }] : []),
         // Only when the company installed an evaluator: the factory works without one.
-        ...(evaluatorUrl && menu ? [{ label: t('openEvaluator'), icon: <ClipboardCheck />, link: <NavLink href={evaluatorUrl} /> }] : [])
+        ...(evaluatorUrl && wholeFactory ? [{ label: t('openEvaluator'), icon: <ClipboardCheck />, link: <NavLink href={evaluatorUrl} /> }] : []),
+        ...appLinks.map(link => companyApp(link, t))
     ];
     return (
         <AppShell
@@ -50,13 +53,33 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
             crumbs={crumbsOf(page, t)}
             user={{ name: me.name ?? me.username, detail: me.username }}
             onLogout={() => void logout()}
-            texts={t('shell', { returnObjects: true })}
+            // Text by text: the company may replace one of them, and a whole group would come from its file alone.
+            texts={{
+                navigation: t('shell.navigation'),
+                otherApps: t('shell.otherApps'),
+                logout: t('shell.logout'),
+                breadcrumb: t('shell.breadcrumb'),
+                toggleMenu: t('shell.toggleMenu'),
+                menuTitle: t('shell.menuTitle'),
+                menuDescription: t('shell.menuDescription')
+            }}
             // The header stays in view while a long list scrolls.
             content="scroll"
         >
             {children}
         </AppShell>
     );
+}
+
+const genericIcon = () => <LinkIcon />;
+
+function companyApp({ label, url, icon, newTab }: AppLink, t: ReturnType<typeof useTranslation>['t']): ShellNavItem {
+    return {
+        // The key comes from the deployment, not from the code: it escapes the type check of the texts.
+        label: t(label.key as never, { defaultValue: label.fallback ?? label.key }) as string,
+        icon: icon ? <DynamicIcon name={icon as IconName} fallback={genericIcon} /> : <LinkIcon />,
+        link: <NavLink href={url} {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} />
+    };
 }
 
 // The page of one agent shows where it sits: Agents › hr-support › Evaluation.

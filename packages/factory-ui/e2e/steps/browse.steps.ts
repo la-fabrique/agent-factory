@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { Before, chatUrl, Given, Then, When } from './fixtures.ts';
+import { Before, chatUrl, Given, signIn, Then, When } from './fixtures.ts';
 import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
 
 Before(async ({ stack }) => {
@@ -45,10 +45,12 @@ Then('the factory shows the MCP servers "{word}" and "{word}"', async ({ paul },
     expect((await paul.mcpServerNames().evaluateAll(rows => rows.map(row => row.getAttribute('data-mcp-server')))).sort()).toEqual([first, second].sort());
 });
 
-Given('Paul is signed in to the factory', async ({ paul }) => {
-    await paul.cannotReachTheChat();
-    await paul.signsIn('/');
-});
+// A scenario on what the factory shows at sign-in has it as its When.
+for (const step of [Given, When])
+    step('Paul is signed in to the factory', async ({ paul }) => {
+        await paul.cannotReachTheChat();
+        await paul.signsIn('/');
+    });
 
 When('Paul opens the chat from the factory', async ({ paul }) => {
     await paul.page.getByRole('link', { name: 'Open the chat' }).click();
@@ -69,4 +71,35 @@ Given('the published agent "{word}" has a new version that is a draft', async ({
 Then('the factory shows that the agent "{word}" has a new version "{word}"', async ({ paul }, agent: string, state: string) => {
     await expect(paul.agent(agent).locator('[data-role="new-version"]')).toContainText('New version');
     await expect(paul.agent(agent).locator('[data-role="new-version-state"]')).toHaveText(state);
+});
+
+// Nothing answers at the app's address: the browser is shown an empty page there instead.
+When('Paul opens the app "{word}" from the factory', async ({ paul }, app: string) => {
+    await paul.page.context().route('http://intranet.example.com/**', route => route.fulfill({ contentType: 'text/html', body: '<title>App</title>' }));
+    await paul.page.getByRole('link', { name: app }).click();
+});
+
+Then('Paul arrives in the app "Intranet"', async ({ paul }) => {
+    await expect(paul.page).toHaveURL('http://intranet.example.com/');
+});
+
+Then('the factory does not offer to open the app "Agent monitoring"', async ({ paul }) => {
+    // The intranet comes with the same answer: once it shows, a missing link is not one still loading.
+    await expect(paul.page.getByRole('link', { name: 'Intranet' })).toBeVisible();
+    await expect(paul.page.getByRole('link', { name: 'Agent monitoring' })).toHaveCount(0);
+});
+
+When('Jean is signed in to the factory', async ({ page }) => {
+    await signIn(page, 'jean', '/');
+});
+
+Then('the factory offers to open the app "{word} {word}"', async ({ page }, first: string, second: string) => {
+    await expect(page.getByRole('link', { name: `${first} ${second}` })).toBeVisible();
+});
+
+Then('the factory keeps the pages of the agent creators from Jean', async ({ page }) => {
+    // The chat's link comes with the same settings: once it shows, a missing link is not one still loading.
+    await expect(page.getByRole('link', { name: 'Open the chat' })).toBeVisible();
+    for (const name of ['Describe a new agent', 'Open the evaluator', 'Agent registry', 'Tool registry'])
+        await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
 });
