@@ -53,7 +53,16 @@ export function Layout({ page, access, children }: { page: Page; access: Access;
             crumbs={crumbsOf(page, t)}
             user={{ name: me.name ?? me.username, detail: me.username }}
             onLogout={() => void logout()}
-            texts={t('shell', { returnObjects: true })}
+            // Text by text: the company may replace one of them, and a whole group would come from its file alone.
+            texts={{
+                navigation: t('shell.navigation'),
+                otherApps: t('shell.otherApps'),
+                logout: t('shell.logout'),
+                breadcrumb: t('shell.breadcrumb'),
+                toggleMenu: t('shell.toggleMenu'),
+                menuTitle: t('shell.menuTitle'),
+                menuDescription: t('shell.menuDescription')
+            }}
             // The header stays in view while a long list scrolls.
             content="scroll"
         >
