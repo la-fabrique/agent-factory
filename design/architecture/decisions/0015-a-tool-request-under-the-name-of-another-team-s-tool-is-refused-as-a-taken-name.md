@@ -5,14 +5,14 @@ elements: [mcpToolsServer, toolRequests, validatedMcpCatalog]
 supersedes: null
 superseded-by: null
 ---
-# 0017. A tool request under the name of another team's tool is refused as a taken name
+# 0015. A tool request under the name of another team's tool is refused as a taken name
 
 ## Context
 
 A requested tool and a company tool share one name space: CompanyTool resources of the agent registry
-([ADR 10](0010-a-requested-company-tool-is-a-companytool-without-a-toolset.md)). `request_tool` refused any name of a
+([ADR 9](0009-a-requested-company-tool-is-a-companytool-without-a-toolset.md)). `request_tool` refused any name of a
 prepared tool with "already validated". Julie, in `sales`, would learn that a tool "leave-balances" exists, although
-[ADR 12](0012-the-factory-api-and-the-assistant-s-tools-require-the-person-s-keycloak-token.md) shows her only the
+[ADR 11](0011-the-factory-api-and-the-assistant-s-tools-require-the-person-s-keycloak-token.md) shows her only the
 company tools of her teams.
 
 ## Options considered

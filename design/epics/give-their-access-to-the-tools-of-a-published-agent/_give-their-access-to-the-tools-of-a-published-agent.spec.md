@@ -1,10 +1,10 @@
 ---
 name: Give their access to the tools of a published agent
 status: done
-milestone: D2
+milestone: F9
 priority: 14
-adr: [6]
-packages: [agent-deployer, factory-api]
+adr: [17]
+packages: [factory-api]
 ---
 
 # Give their access to the tools of a published agent

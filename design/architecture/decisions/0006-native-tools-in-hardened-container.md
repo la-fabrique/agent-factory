@@ -5,7 +5,7 @@ elements: [assistant, producedAgent]
 supersedes: null
 superseded-by: null
 ---
-# 0007. Native tools allowed, each agent in a hardened container
+# 0006. Native tools allowed, each agent in a hardened container
 
 ## Context
 

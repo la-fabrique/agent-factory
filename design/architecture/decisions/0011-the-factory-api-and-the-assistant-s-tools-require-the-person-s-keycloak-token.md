@@ -5,11 +5,11 @@ elements: [agentChat, assistant, mcpToolsServer, restApi, factoryUi, keycloak, v
 supersedes: null
 superseded-by: null
 ---
-# 0012. The factory API and the assistant's tools require the person's Keycloak token
+# 0011. The factory API and the assistant's tools require the person's Keycloak token
 
 ## Context
 
-[ADR 9](0009-factory-ui-without-conversation.md) signs Paul in to the factory UI through Keycloak. An open factory
+[ADR 8](0008-factory-ui-without-conversation.md) signs Paul in to the factory UI through Keycloak. An open factory
 API would let anyone on its network list every agent, read their workspaces, declare one ready or delete a published
 agent. Behind the assistant's tools (`/mcp`), factory-api must also know who talks to the assistant: Paul, in
 `human-resources`, must not be offered the tool "Payroll data" of `payroll-managers`. The MCP specification (2026-07-28, Authorization) requires the server

@@ -1,11 +1,11 @@
 ---
-status: superseded
+status: accepted
 date: 2026-12-19
-elements: [agentDeployer, deployerApi, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, workspaceVolume]
+elements: [agentDeployer, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, workspaceVolume]
 supersedes: null
-superseded-by: "0019"
+superseded-by: null
 ---
-# 0006. Published agents run a frozen version through an agent deployer, one per runtime
+# 0017. Published agents run a frozen version, named after its files, through an agent deployer, one per runtime
 
 ## Context
 
@@ -19,6 +19,11 @@ Paul changes an agent he published: the assistant writes a new need and a new de
 while his colleagues keep talking with the published version until he publishes the new one. A new draft must never
 reach the running agent, not even when it starts again (crash, host restart). Each published version is kept, so
 that going back to a previous one becomes possible.
+
+A version must follow every file the agent reads, not only its definition. Paul publishes support-rh, the
+assistant rewrites a script without touching the definition, Paul publishes again: his colleagues must get the new
+script. A definition submitted between the readiness check and the copy must not be kept under the name of the one
+Paul approved.
 
 ## Options considered
 
@@ -39,6 +44,13 @@ What the published agent reads:
   evaluation and the workspace screen change, and nothing keeps the previous versions.
 - **A version frozen at publication**: one copy per publication, every version kept, the draft untouched.
 
+What names a version:
+
+- **The fingerprint of the definition declared ready**: the name is known before the copy, but a change of another
+  file makes no new version, and the folder may hold a definition other than the one it is named after.
+- **The fingerprint of all the files of the copy**: every publication is copied before its name is known; the same
+  name always means the same files.
+
 ## Decision
 
 An agent deployer, apart from the factory and the registry, runs the published agents. The factory calls it through
@@ -55,17 +67,20 @@ The deployer:
    refuses an agent whose required guarantees are missing.
 
 As run-side work kept out of the factory, the deployer draws the agent's token and LLM key, writes the token to the
-vault and declares the key's hash ([ADR 8](0008-llm-configured-in-docker-agent-one-key-per-agent.md)).
+vault and declares the key's hash ([ADR 7](0007-llm-configured-in-docker-agent-one-key-per-agent.md)).
 
 On publication, before it calls the deployer, the factory copies the agent's workspace into
-`.versions/<name>/<digest>/` on the workspaces volume, `<digest>` being the fingerprint of the definition declared
-ready; a version already copied is not written again. The folder sits outside every workspace (no agent name starts
-with a dot), so a draft never reaches it. The package's reference and digest in the request name that version.
+`.versions/<name>/<digest>/` on the workspaces volume, `<digest>` being the fingerprint of all the files of the copy
+(path, size and content of each). Everything is read from the copy, never from the live workspace: the publication is
+refused, and nothing kept, when the definition in the copy is not the one declared ready. The folder sits outside
+every workspace (no agent name starts with a dot), so a draft never reaches it. The package's reference and digest in
+the request name that version, and the revision changes with them. The factory still records the fingerprint of the
+published definition, to tell a new version from the one that runs.
 
 The Docker deployer, through a proxy that opens only the Docker API's container and image endpoints:
 
 1. pulls the produced agent's image when it is missing, from the image registry, at the pinned tag;
-2. starts one hardened container per agent ([ADR 7](0007-native-tools-in-hardened-container.md)), with the
+2. starts one hardened container per agent ([ADR 6](0006-native-tools-in-hardened-container.md)), with the
    published version of the agent's workspace, `.versions/<reference>/<digest>`, read-only, and nothing else from the
    volume;
 3. on republication, replaces the container.
@@ -91,12 +106,15 @@ Docker deployer ──mounts .versions/support-rh/<digest>/ read-only──▶ s
   deployer reads the published version from the workspaces volume ([H3](../README.md#hypotheses-to-confirm)).
 - Previous versions stay on the volume; going back to one is not built yet. Deleting an agent deletes its versions
   with its workspace. The volume grows with each new version published; nothing prunes old ones.
-- A version is named after the definition only: republishing after a change of `AGENTS.md` or a skill, the definition
-  unchanged, copies nothing and the agent keeps the previous files, as the ready mark does
+- Republishing after a change of any file (`AGENTS.md`, a skill, a script) makes a new version, and the deployer
+  replaces the container. Republishing the same files keeps the version and the running agent.
+- An agent published before versions existed is replaced on its next publication: its package digest changes.
+- The ready mark still follows the definition only: a change of another file leaves the agent ready
   ([P13](../README.md#open-points)).
 - The registry's catalog is the list of published agents: when the company replaces its deployer, the factory reads
   the agents it published there and sends each one again to the new deployer. No other record to keep.
-- Deployers are written in Go ([ADR 13](0013-agent-deployers-are-written-in-go.md)).
+- The agent deployers are a product of their own, [Agent Deployer](https://github.com/la-fabrique/agent-deployer), which
+  records its own decisions (runtime, language, secrets).
 - A private image registry needs credentials on the deployer's side ([P10](../README.md#open-points)).
 - The model shows the Agent Deployer system and the publication calling it, the publication writing the versions in
   the volume, and the published agent reading its version.

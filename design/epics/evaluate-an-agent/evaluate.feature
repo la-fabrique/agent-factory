@@ -1,4 +1,4 @@
-@ADR-9
+@ADR-8
 Feature: Evaluate the agent on its examples
   The factory shows, example by example, the result the evaluator gave for Paul's examples: whether the answer says
   what Paul expects, and why not.

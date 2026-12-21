@@ -5,68 +5,48 @@
       {
         "id": "agentDeployer",
         "name": "Agent Deployer",
-        "description": "Runs the published agents on the company's runtime and offers them in the chat",
-        "containers": [
+        "description": "Runs the published agents on the company's runtime and offers them in the chat; a product of its own, run from its released image",
+        "external": true,
+        "url": "https://github.com/la-fabrique/agent-deployer",
+        "properties": [
           {
-            "id": "deployerApi",
-            "name": "Docker deployer",
-            "description": "Serves the deployer contract and runs each published agent in a Docker container, with the access of its company tools",
-            "technology": "Go, HTTP/JSON, deployer contract",
-            "properties": [
-              {
-                "name": "code",
-                "value": "packages/agent-deployer"
-              }
-            ]
+            "name": "images",
+            "value": "ghcr.io/la-fabrique/agent-deployer/agent-deployer"
           }
         ]
       }
     ],
     "relationships": [
       {
-        "from": "deployerApi",
+        "from": "agentDeployer",
         "to": "dockerProxy",
         "description": "Starts and removes each published agent via",
         "technology": "API Docker"
       },
       {
-        "from": "deployerApi",
+        "from": "agentDeployer",
         "to": "agentRegistry",
         "description": "Declares and withdraws the published agents in",
         "technology": "HTTP/JSON, agentregistry API"
       },
       {
-        "from": "deployerApi",
+        "from": "agentDeployer",
         "to": "vault",
         "description": "Writes the agent token and reads the access of the agent's company tools in",
         "technology": "HTTP/JSON, KV API"
       },
       {
-        "from": "deployerApi",
+        "from": "agentDeployer",
         "to": "llmKeyRegistry",
         "description": "Declares and revokes the agent's LLM key in",
         "technology": "HTTP/JSON, management API"
       },
       {
-        "from": "deployerApi",
+        "from": "agentDeployer",
         "to": "keycloak",
         "description": "Gets its token and checks the factory's against",
         "technology": "OIDC"
       }
     ]
-  },
-  "views": [
-    {
-      "type": "systemContext",
-      "key": "deployerContext",
-      "scope": "agentDeployer",
-      "title": "Agent Deployer - context"
-    },
-    {
-      "type": "container",
-      "key": "deployerContainers",
-      "scope": "agentDeployer",
-      "title": "Agent Deployer - containers"
-    }
-  ]
+  }
 }

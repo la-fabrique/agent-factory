@@ -1,4 +1,4 @@
-@ADR-5 @ADR-9
+@ADR-5 @ADR-8
 Feature: Wait for a requested tool
   Paul's agent keeps its state and shows the tool it is waiting for. If that tool is refused, Paul sees that his agent
   is blocked.

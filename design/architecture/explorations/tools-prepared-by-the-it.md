@@ -135,9 +135,9 @@ Consequences:
   team", D2 "Give their access to the tools of a published agent". Every scenario is still to implement.
 
 - Decisions recorded: [ADR 3](../decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)
-  (company tool), [ADR 10](../decisions/0010-a-requested-company-tool-is-a-companytool-without-a-toolset.md)
+  (company tool), [ADR 9](../decisions/0009-a-requested-company-tool-is-a-companytool-without-a-toolset.md)
   (requested company tool) and
-  [ADR 14](../decisions/0014-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md).
+  [ADR 12](../decisions/0012-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md).
   The notion is named "company tool", kind `CompanyTool`, so it is never mixed with a Docker Agent toolset or a
   built-in tool; creators still read "tool". One catalogue: a validated MCP server and a requested tool are company
   tools too. Glossary, principles, risks and hypotheses of the architecture README follow.
