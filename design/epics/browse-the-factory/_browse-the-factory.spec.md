@@ -51,7 +51,9 @@ this journey to him: first what he has to do, then his agents along their states
   with the validated MCP servers.
 
 - The company's other apps come after the chat and the evaluator in the menu, in the order of the company's list. A
-  link that is not a web address is refused when the factory starts.
+  link that is not a web address, or that has an unknown field, is refused when the factory starts.
+- Jean, of the IT, who only has the tool requests, sees the chat and the links to other apps: the assistant, the
+  evaluator and the factory's other pages are for the agent creators. A person with the "reserved" page sees no link.
 
 ## Open questions
 

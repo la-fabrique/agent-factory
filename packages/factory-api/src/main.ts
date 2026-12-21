@@ -216,8 +216,12 @@ const server = createHttpServer(
         checkAccessToken: keycloakAccessTokens({ issuer: keycloakIssuer, audience: env.FACTORY_API_AUDIENCE || 'factory-api' }),
         // The realm role of the agent creators: a person without it uses the published agents in the chat, not the factory.
         requiredRole: 'agent-editor',
-        // The IT builds the tools the agents wait for: it follows their requests without creating agents.
-        alsoOpenTo: [{ role: 'resource-admin', path: '/api/tool-requests' }]
+        // The IT builds the tools the agents wait for: it follows their requests without creating agents. The settings
+        // give it the links to the company's other apps.
+        alsoOpenTo: [
+            { role: 'resource-admin', path: '/api/tool-requests' },
+            { role: 'resource-admin', path: '/api/settings' }
+        ]
     }
 );
 

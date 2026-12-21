@@ -24,15 +24,18 @@ already reads such a list, with the groups each link is meant for.
 
 factory-api reads the list once at start, from the JSON file `APP_LINKS_FILE` names, in the chat's format: a deployment
 writes it once. `GET /api/settings` gives each person the links without groups and those of their groups, never the
-groups. A faulty link, an address that is not `http` or `https` included, stops the start.
+groups. A faulty link stops the start: an address that is not `http` or `https`, or an unknown field, since a misspelled
+`groups` would show the link to everyone.
 
 ```
 Alice (group it)              ──▶ menu: chat, evaluator, Intranet, Agent monitoring
 Paul  (group human-resources) ──▶ menu: chat, evaluator, Intranet
+Jean  (group it, tool requests only) ──▶ menu: chat, Intranet, Agent monitoring
 ```
 
 ## Consequences
 
 - A change of the list needs a restart of factory-api.
-- A person who gets one page only (the tool requests, or the "reserved" page) has no menu, hence no link.
+- `GET /api/settings` also answers a `resource-admin`: without `agent-editor`, they see their links beside the tool
+  requests. A person with the "reserved" page gets no link.
 - Hiding a link protects nothing: each app checks its own users.

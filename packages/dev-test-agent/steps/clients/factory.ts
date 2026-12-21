@@ -196,6 +196,12 @@ export async function readSettings(factory: Factory, person = 'paul'): Promise<F
     return (await response.json()) as FactorySettings;
 }
 
+/** Whether the factory refuses a person the agents, which only the agent creators see. */
+export async function isRefusedTheAgents(person: string): Promise<boolean> {
+    const response = await fetch(`${factoryApiUrl}/api/agents`, await asPerson(person));
+    return response.status === 403;
+}
+
 // The tool the assistant calls when Paul asks to publish, called directly on a factory the assistant does not reach:
 // gives back the text the assistant would relay.
 export async function publishAgentIn(factory: Factory, name: string, groups: string[] = []): Promise<string> {

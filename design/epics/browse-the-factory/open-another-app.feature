@@ -16,6 +16,12 @@ Feature: Open another app
       Then the factory offers to open the app "Agent monitoring"
 
     @e2e
+    Scenario: Jean, of the IT, who does not create agents, sees the monitoring of the agents
+      When Jean is signed in to the factory
+      Then the factory offers to open the app "Agent monitoring"
+      And the factory keeps the pages of the agent creators from Jean
+
+    @e2e
     Scenario: Paul, who is not of the IT, does not see the monitoring of the agents
       Given Paul is signed in to the factory
       When Paul browses the agents in the factory

@@ -7,7 +7,7 @@ import { workspaceLinkOf } from '../features/agents/index.ts';
 import type { AppLink } from '../shared/api/factory.ts';
 import { logout } from '../shared/model/auth.ts';
 import { useDeploymentConfig } from '../shared/model/deployment.ts';
-import { useMe } from '../shared/model/session.tsx';
+import { type Access, useMe } from '../shared/model/session.tsx';
 import { assistantLinkOf, useSettings } from '../shared/model/settings.ts';
 import { PAGES, type Page } from './pages.ts';
 
@@ -18,14 +18,15 @@ function NavLink(props: ComponentProps<'a'>) {
     return <a {...props}>{props.children}</a>;
 }
 
-/** menu: false for a person who gets one page only; the header still lets them sign out. */
-export function Layout({ page, menu, children }: { page: Page; menu: boolean; children: ReactNode }) {
+/** Without the whole factory, a person's menu holds neither its pages nor what creates an agent. */
+export function Layout({ page, access, children }: { page: Page; access: Access; children: ReactNode }) {
     const { t } = useTranslation();
     const me = useMe();
-    const { chatUrl, appLinks = [] } = useSettings(menu);
+    const wholeFactory = access === 'factory';
+    const { chatUrl, appLinks = [] } = useSettings(access !== 'none');
     const { evaluatorUrl } = useDeploymentConfig();
     // The home page is reached by the logo, not by the menu.
-    const pages: ShellNavItem[] = (menu ? PAGES : [])
+    const pages: ShellNavItem[] = (wholeFactory ? PAGES : [])
         .filter(item => item.path !== '/')
         .map(item => ({
             label: t(item.titleKey),
@@ -34,13 +35,12 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
             active: item.path === page.path
         }));
     // Without a configured chat, the factory leads nowhere: its entries are left out rather than shown inactive.
-    const describe: ShellNavItem[] = chatUrl
-        ? [{ label: t('describeNewAgent'), icon: <MessageSquarePlus />, link: <NavLink href={assistantLinkOf(chatUrl)} /> }]
-        : [];
+    const describe: ShellNavItem[] =
+        chatUrl && wholeFactory ? [{ label: t('describeNewAgent'), icon: <MessageSquarePlus />, link: <NavLink href={assistantLinkOf(chatUrl)} /> }] : [];
     const otherApps: ShellNavItem[] = [
         ...(chatUrl ? [{ label: t('openChat'), icon: <MessagesSquare />, link: <NavLink href={chatUrl} /> }] : []),
         // Only when the company installed an evaluator: the factory works without one.
-        ...(evaluatorUrl && menu ? [{ label: t('openEvaluator'), icon: <ClipboardCheck />, link: <NavLink href={evaluatorUrl} /> }] : []),
+        ...(evaluatorUrl && wholeFactory ? [{ label: t('openEvaluator'), icon: <ClipboardCheck />, link: <NavLink href={evaluatorUrl} /> }] : []),
         ...appLinks.map(link => companyApp(link, t))
     ];
     return (

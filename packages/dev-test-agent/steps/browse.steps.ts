@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { listOfferedAgents } from './clients/agent-registry.ts';
 import { chatLinkTo, chatUrl } from './clients/chat.ts';
-import { listAgents, listMcpServersInFactory, readSettings, STATE_LABELS, submitAgentDefinition } from './clients/factory.ts';
+import { isRefusedTheAgents, listAgents, listMcpServersInFactory, readSettings, STATE_LABELS, submitAgentDefinition } from './clients/factory.ts';
 import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
 import type { ScenarioWorld } from './world.ts';
 
@@ -108,6 +108,14 @@ Given('the company gives the factory no other app', function (this: ScenarioWorl
 
 When('Alice is signed in to the factory', async function (this: ScenarioWorld) {
     this.settings = await readSettings(this.factory, 'alice');
+});
+
+When('Jean is signed in to the factory', async function (this: ScenarioWorld) {
+    this.settings = await readSettings(this.factory, 'jean');
+});
+
+Then('the factory keeps the pages of the agent creators from Jean', async () => {
+    assert.ok(await isRefusedTheAgents('jean'), 'the factory shows Jean the agents');
 });
 
 When('Paul opens the app {quoted} from the factory', function (this: ScenarioWorld, app: string) {

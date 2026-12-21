@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { Before, chatUrl, Given, Then, When } from './fixtures.ts';
+import { Before, chatUrl, Given, signIn, Then, When } from './fixtures.ts';
 import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
 
 Before(async ({ stack }) => {
@@ -85,4 +85,19 @@ Then('the factory does not offer to open the app "Agent monitoring"', async ({ p
     // The intranet comes with the same answer: once it shows, a missing link is not one still loading.
     await expect(paul.page.getByRole('link', { name: 'Intranet' })).toBeVisible();
     await expect(paul.page.getByRole('link', { name: 'Agent monitoring' })).toHaveCount(0);
+});
+
+When('Jean is signed in to the factory', async ({ page }) => {
+    await signIn(page, 'jean', '/');
+});
+
+Then('the factory offers to open the app "{word} {word}"', async ({ page }, first: string, second: string) => {
+    await expect(page.getByRole('link', { name: `${first} ${second}` })).toBeVisible();
+});
+
+Then('the factory keeps the pages of the agent creators from Jean', async ({ page }) => {
+    // The chat's link comes with the same settings: once it shows, a missing link is not one still loading.
+    await expect(page.getByRole('link', { name: 'Open the chat' })).toBeVisible();
+    for (const name of ['Describe a new agent', 'Open the evaluator', 'Agent registry', 'Tool registry'])
+        await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
 });
