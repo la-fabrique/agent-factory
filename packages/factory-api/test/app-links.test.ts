@@ -32,6 +32,12 @@ describe('links to other apps', () => {
         assert.throws(() => parseAppLinks([{ ...monitoring, groups: [] }]), /shown to no one/);
     });
 
+    it('refuses an unknown field, such as a misspelled groups, which would show the link to everyone', () => {
+        const { groups, ...forEveryone } = monitoring;
+        assert.throws(() => parseAppLinks([{ ...forEveryone, group: groups }]), /"appLinks.monitoring": unknown field "group"/);
+        assert.throws(() => parseAppLinks([{ ...intranet, label: { key: 'a', fallbak: 'A' } }]), /unknown field "fallbak"/);
+    });
+
     it('refuses a content that is not a list, a link without a label key and values of another type', () => {
         assert.throws(() => parseAppLinks({}), /a list is expected/);
         for (const entry of [null, 'intranet', { url: intranet.url }]) assert.throws(() => parseAppLinks([entry]), /#1: label.key is required/);
