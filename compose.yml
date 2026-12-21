@@ -90,6 +90,10 @@ services:
       - LLM_KEY_REGISTRY_URL
       # The agents reach the LLM there, in the native variables of their provider.
       - LLM_BASE_URL
+      # Optional, given as they are to every agent. The collector's headers are not: an agent with a shell could read
+      # that shared credential.
+      - OTEL_EXPORTER_OTLP_ENDPOINT
+      - OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT
       - DOCKER_API_URL=http://agent-docker-proxy:2375
       - AGENTS_NETWORK=${COMPOSE_PROJECT_NAME}-runtime_agents
       # Labels the agents' containers: scripts/remove-published-agents.sh removes them by this label.
@@ -119,6 +123,13 @@ services:
       - ANTHROPIC_API_KEY
       # The chat reads the same token in the vault, at agent-tokens/factory-builder-agent.
       - FACTORY_BUILDER_AGENT_TOKEN
+      # Address of an OpenTelemetry Collector; unset, the assistant sends no traces. The headers carry its credential,
+      # when it asks for one.
+      - OTEL_EXPORTER_OTLP_ENDPOINT
+      - OTEL_EXPORTER_OTLP_HEADERS
+      - OTEL_RESOURCE_ATTRIBUTES
+      # Unless true, messages and tool content stay out of the traces, but not the text of errors, which may quote them.
+      - OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT
     read_only: true
     tmpfs:
       - /data:uid=1000,gid=1000

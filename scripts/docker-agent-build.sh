@@ -6,7 +6,7 @@
 # then reused from the local image store.
 set -euo pipefail
 repository=https://github.com/la-fabrique/docker-agent.git
-commit=a5c54399344c2d3b24221f74160290698f2ebb07
+commit=1e1ebb6e50533a5b29e871fa4fc9944643b25e44
 image=ai-build-docker-agent:dev
 
 built=$(docker image inspect --format '{{ index .Config.Labels "ai-build.docker-agent.commit" }}' "$image" 2>/dev/null || true)

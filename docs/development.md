@@ -128,6 +128,32 @@ such as `v0.4.0-rc.1`), then creates the GitHub release with the `docker pull` c
 git tag v0.4.0 && git push origin v0.4.0
 ```
 
+## Traces
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set in `.env` (for example `http://otel-collector:4318`, OTLP over HTTP), the
+assistant and the published agents send their OpenTelemetry traces and metrics; without it, nothing is sent. This address must be
+reachable from the agents network. An agent already running gets it at its next start by the deployer.
+
+| Variable | Given to | Role |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | assistant, published agents | the collector's address, `http://` or `https://` |
+| `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | assistant, published agents | `true` puts the messages and the tools' content in the traces |
+| `OTEL_EXPORTER_OTLP_HEADERS` | assistant | the collector's credential, for example `Authorization=Basic%20<key>` |
+| `OTEL_RESOURCE_ATTRIBUTES` | assistant | more attributes on its traces |
+
+- **Which agent ran**: the resource attribute `agent_factory.agent.name` (`support-rh`, or `factory-builder-agent` for the
+  assistant). The `invoke_agent` span of each run carries the agent's key in its YAML, often `root`.
+- **A collector that requires a credential**: published agents do not get the headers, since an agent with a shell could
+  read them, so it refuses their traces. Point the endpoint at your own collector, which adds the credential.
+- **Errors**: the text of tool and LLM errors is always in the traces, even without the capture. It may quote what a
+  person said (`no employee named Jane Doe`): filter it in the collector if needed.
+- **Outgoing calls**: with traces on, the agents' HTTP calls (LLM, MCP tools, sites read with `fetch`) may carry the
+  `traceparent` and `baggage` headers, the latter with the conversation id.
+- **Company tools**: once the endpoint is set, a deployment fails when a tool's access (`company-tools/<tool>`) names an
+  `OTEL_EXPORTER_OTLP_*` variable or the capture.
+
+`TELEMETRY_ENABLED=false` in the images is another matter: Docker's own usage telemetry.
+
 ## Agent states
 
 | State | When |
