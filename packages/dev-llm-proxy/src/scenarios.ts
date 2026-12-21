@@ -87,6 +87,7 @@ const needOf = (topics: string, agent: string): string => `# Besoin de l'agent $
 
 ## Qui utilise l'agent
 Tous les salariés de l'entreprise.
+Groups: everyone
 
 ## À quoi il répond
 Aux questions sur ${topics} : soldes, règles de pose, congés exceptionnels.
@@ -149,8 +150,13 @@ const OFFER_PAYROLL_REQUEST: Reply[] = [
     }
 ];
 const RECORD_PAYROLL_REQUEST: Reply[] = [REQUEST_PAYROLL, { conclusion: 'Here is what the factory says about the request.' }];
-// The tool is already requested for another agent: the HR support agent joins the request, without a second one.
-const JOIN_PAYROLL_REQUEST: Reply[] = [LIST_SERVERS, LIST_REQUESTED, ...RECORD_PAYROLL_REQUEST];
+// The tool is already requested for another agent: once Paul agrees, the HR support agent joins the request, without a
+// second one.
+const OFFER_TO_JOIN_PAYROLL_REQUEST: Reply[] = [
+    LIST_SERVERS,
+    LIST_REQUESTED,
+    { text: `The tool « ${PAYROLL_TOOL} » is already requested: it gives each employee their leave balance. Should this agent wait for it too?` }
+];
 
 // The leave agent built with the tools of the creator's team: the assistant relays the list the factory gives for that
 // team, then offers the tool that serves the need, or a request when the team has none.
@@ -180,7 +186,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     'decline-donnees-paie': {
         turns: { ...instead(4, OFFER_PAYROLL_REQUEST).turns, 5: [{ text: 'All right, I will not request this tool.' }] }
     },
-    'join-donnees-paie': instead(4, JOIN_PAYROLL_REQUEST),
+    'join-donnees-paie': { turns: { ...instead(4, OFFER_TO_JOIN_PAYROLL_REQUEST).turns, 5: RECORD_PAYROLL_REQUEST } },
     'build-support-rh': BUILD_SUPPORT_RH,
     'change-support-rh': CHANGE_SUPPORT_RH,
     'change-conges-rh': { turns: { 0: [change('conges-rh'), { conclusion: "Voici ce que dit la factory de l'agent « conges-rh »." }] } },

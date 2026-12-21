@@ -19,8 +19,8 @@ const REPLIES_TO: Record<string, string> = {
     'It must also answer about RTT': 'add-rtt-to-the-need'
 };
 
-// Payroll data is served by no validated MCP server: the assistant offers to request the tool, or adds the agent to the
-// request when the factory already lists it, as the assistant sees it.
+// Payroll data is served by no validated MCP server: the assistant offers to request the tool, or to add the agent to
+// the request when the factory already lists it, as the assistant sees it.
 export const ASKS_FOR_PAYROLL = 'It must also give each employee their leave balance from the payroll';
 
 async function repliesTo(text: string): Promise<string | undefined> {

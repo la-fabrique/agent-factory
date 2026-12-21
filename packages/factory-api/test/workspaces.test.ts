@@ -239,6 +239,17 @@ describe('published versions on the volume', () => {
             assert.equal(await versionFile(dir, second, 'scripts/leave.sh'), 'echo 2');
         }));
 
+    it('leaves the need out: changing it alone keeps the version', () =>
+        volume(async (workspaces, storage, dir) => {
+            await workspaces.saveDefinition('support-rh', 'v1');
+            await storage.write('support-rh', 'need.md', 'Groups: human-resources');
+            const first = await workspaces.freezeVersion('support-rh', digestOf('v1'));
+            await storage.write('support-rh', 'need.md', 'Groups: it');
+            assert.equal(await workspaces.freezeVersion('support-rh', digestOf('v1')), first);
+            assert.deepEqual(await readdir(join(dir, '.versions', 'support-rh', first)), ['support-rh.yaml']);
+            assert.equal(await storage.read('support-rh', 'need.md'), 'Groups: it');
+        }));
+
     it('never names a version after the digest of its definition', () =>
         volume(async workspaces => {
             await workspaces.saveDefinition('support-rh', 'v1');

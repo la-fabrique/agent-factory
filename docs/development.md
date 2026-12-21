@@ -255,10 +255,11 @@ When no company tool provides what an agent needs, the assistant requests the to
 toolset, labelled `la-fabrique.github.io/tool-state` (`requested`, `being-built`, `refused`) and annotated
 `la-fabrique.github.io/needed-by` (the agents waiting for it, comma-separated). The catalog of company tools leaves
 out every labelled tool. Before offering a request, the assistant reads the tools already requested with
-`list_requested_tools` (name, description, state, agents waiting): when one serves the need, it adds the agent to it
-with `request_tool` under that name instead of requesting it twice, and the tool's reply names the agents already
-waiting. Under the name of a company tool, `request_tool` is refused: "already validated" when the tool is prepared
-for one of the creator's teams (read from the token), otherwise "name taken", saying nothing of the tool.
+`list_requested_tools` (name, description, state, agents waiting): when one serves the need, it offers
+to wait for it too and, once Paul agrees, adds the agent to it with `request_tool` under that name instead of
+requesting it twice, and the tool's reply names the agents already waiting. Under the name of a company tool,
+`request_tool` is refused: "already validated" when the tool is prepared for one of the creator's teams (read from the
+token), otherwise "name taken", saying nothing of the tool.
 
 | Change | Who | Effect |
 |---|---|---|
@@ -303,8 +304,9 @@ Each agent has one folder, its workspace, in the `definitions` volume: the files
 
 - `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
   taken is refused with a free one offered (`conges-rh-2`).
-- `change_agent {name}`: takes up an agent the factory keeps, under its own name, to change it: gives its `need.md`
-  and its definition, and starts nothing. An unknown agent is refused, a deleted one too, with the reason.
+- `change_agent {name}`: reads an agent the factory keeps, under its own name, to change it or to reuse its
+  need: gives its `need.md` and its definition, and starts nothing. An unknown agent is refused, a
+  deleted one too, with the reason.
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
   workspace is refused, and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
   checks it.
@@ -314,7 +316,8 @@ answers 405 to any method other than GET on `/api/agents/<name>/files`. `FACTORY
 `http://localhost:8081` by default) is the factory's address: the assistant gets the link of each file it writes, to
 give it to Paul; when empty, it gets no link. A published agent never mounts its live workspace: on each publication,
 factory-api copies the workspace into `.versions/<name>/<digest>/` (`<digest>`: SHA-256 of all the files of the
-copy), and the agent mounts that version, read-only. The copy is refused when its definition is no longer the one
+copy), and the agent mounts that version, read-only. `need.md` is left out of the copy: the agent does not run it, and
+changing its groups alone does not restart the agent. The copy is refused when its definition is no longer the one
 declared ready. A new draft never reaches the agent; the versions stay until the agent is deleted.
 
 ## Evaluating an agent
@@ -360,14 +363,16 @@ only once Paul agrees to it), the need, then the tools and the definition. The m
 skill in `packages/factory-builder-agent/skills/<step>/SKILL.md`, which the image installs in
 `/home/docker-agent/.agents/skills/` (`skills: true` in `factory-builder-agent.yaml`). The first one, `need`, writes
 `need.md` (who uses the agent, what it answers, what it must not do, its sources) with `write_workspace_file`, gives
-Paul the link and asks him to check it.
+Paul the link and asks him to check it. Two lines of the need are reused later, in any conversation: `Groups: everyone`
+(or the names of the groups) at publication, and `Requested tool: <name>: <what it must do>` once that tool is ready. A
+need without the `Groups:` line makes the assistant ask who the agent is published for.
 
 With the LLM mock, `build-support-rh` (the default script) plays this conversation turn by turn: name proposed, agent
 started, need written, tools offered, definition submitted. A message that changes the course selects its own
 script before Paul sends it (`rename-conges-rh`, `add-rtt-to-the-need`, `propose-tools`, `refuse-google-drive`). When Paul asks for payroll data,
 `offer-donnees-paie` offers to request the tool `donnees-paie` and records it once he agrees, `decline-donnees-paie`
-requests nothing, and `join-donnees-paie`, chosen when the factory already lists `donnees-paie`, adds the agent to
-that request.
+requests nothing, and `join-donnees-paie`, chosen when the factory already lists `donnees-paie`, offers to wait
+for it too and adds the agent to that request once he agrees.
 
 When Paul asks to change "support-rh", `change-support-rh` takes it up (`change_agent`), writes its need again and,
 on his next message, adds RTT to it; `change-conges-rh` relays the refusal for an agent the factory does not know.

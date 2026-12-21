@@ -13,8 +13,8 @@ packages: [factory-api, factory-builder-agent, iam-keycloak]
 
 Paul, agent creator, publishes the HR support agent for the people it is meant for, not for the whole company. When
 he describes it, he chooses who can use it among the company's groups the factory knows: none, one or several. The
-assistant reuses this choice when he publishes it, and he can change it at any time. The factory declares the
-agent for these groups; the agent registry offers it only to their members.
+assistant reuses this choice when he publishes it, and he can change it at any time: the change applies at the next
+publication. The factory declares the agent for these groups; the agent registry offers it only to their members.
 
 ## Out of scope
 

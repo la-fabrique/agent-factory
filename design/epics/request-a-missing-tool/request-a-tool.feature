@@ -46,7 +46,8 @@ Feature: Request a tool
       And Paul has agreed with the need of the HR support agent
       When Paul writes "It must also give each employee their leave balance from the payroll"
       Then the assistant tells Paul that the tool "donnees-paie" is already requested
-      And the factory shows that the agents "conges-paie" and "support-rh" need the requested tool "donnees-paie"
+      When Paul agrees to the tool request
+      Then the factory shows that the agents "conges-paie" and "support-rh" need the requested tool "donnees-paie"
 
   Rule: A request never reveals a tool the creator's team does not have
 
