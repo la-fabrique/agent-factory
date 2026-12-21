@@ -13,4 +13,5 @@ ENV TELEMETRY_ENABLED=false
 HEALTHCHECK --interval=1s --timeout=2s --retries=30 CMD ["bash", "-c", "exec 3<>/dev/tcp/localhost/8084"]
 # serve ag-ui has no native environment variable for its token, hence the shell and --auth-token; the registry draws
 # AGUI_TOKEN for each container. The container is the isolation, so native tools run without confirmation.
-ENTRYPOINT ["/bin/sh", "-c", "exec /docker-agent serve ag-ui \"/definitions/$AGENT_NAME.yaml\" --listen 0.0.0.0:8084 --safety autonomous --auth-token \"$AGUI_TOKEN\" --session-db /data/session.db --working-dir /work --data-dir /data --cache-dir /data/cache --config-dir /data/config"]
+# The endpoint alone exports nothing: Docker Agent sends its OpenTelemetry traces only with --otel.
+ENTRYPOINT ["/bin/sh", "-c", "exec /docker-agent serve ag-ui \"/definitions/$AGENT_NAME.yaml\" --listen 0.0.0.0:8084 --safety autonomous --auth-token \"$AGUI_TOKEN\" ${OTEL_EXPORTER_OTLP_ENDPOINT:+--otel} --session-db /data/session.db --working-dir /work --data-dir /data --cache-dir /data/cache --config-dir /data/config"]

@@ -116,6 +116,10 @@ services:
       - ANTHROPIC_API_KEY
       # The chat reads the same token in the vault, at agent-tokens/factory-builder-agent.
       - FACTORY_BUILDER_AGENT_TOKEN
+      # Address of an OpenTelemetry Collector; unset, the assistant sends no traces. What people say stays out of
+      # them unless the second is true.
+      - OTEL_EXPORTER_OTLP_ENDPOINT
+      - OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT
     read_only: true
     tmpfs:
       - /data:uid=1000,gid=1000

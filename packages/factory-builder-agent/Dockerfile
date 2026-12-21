@@ -14,4 +14,5 @@ USER docker-agent
 ENV TELEMETRY_ENABLED=false
 # serve ag-ui has no native environment variable for its token, hence the shell and --auth-token: the chat reads the
 # same token in the vault. The YAML cannot opt in to the autonomous safety, only --safety can.
-ENTRYPOINT ["/bin/sh", "-c", "exec /docker-agent serve ag-ui /agents/factory-builder-agent.yaml --listen 0.0.0.0:8084 --safety autonomous --auth-token \"$FACTORY_BUILDER_AGENT_TOKEN\" --session-db /data/session.db --working-dir /work --data-dir /data --cache-dir /data/cache --config-dir /data/config"]
+# The endpoint alone exports nothing: Docker Agent sends its OpenTelemetry traces only with --otel.
+ENTRYPOINT ["/bin/sh", "-c", "exec /docker-agent serve ag-ui /agents/factory-builder-agent.yaml --listen 0.0.0.0:8084 --safety autonomous --auth-token \"$FACTORY_BUILDER_AGENT_TOKEN\" ${OTEL_EXPORTER_OTLP_ENDPOINT:+--otel} --session-db /data/session.db --working-dir /work --data-dir /data --cache-dir /data/cache --config-dir /data/config"]

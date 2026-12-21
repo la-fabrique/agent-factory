@@ -127,6 +127,14 @@ such as `v0.4.0-rc.1`), then creates the GitHub release with the `docker pull` c
 git tag v0.4.0 && git push origin v0.4.0
 ```
 
+## Traces
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set on its container (for example `http://otel-collector:4318`, OTLP over HTTP), the
+assistant or a published agent sends its OpenTelemetry traces, each run with an `invoke_agent` span; without it, nothing
+is sent. `compose.yml` passes the variable to the assistant; a published agent gets its environment from the agent
+deployer. What people say stays out of the traces unless `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`.
+`TELEMETRY_ENABLED=false` in the images is another matter: Docker's own usage telemetry.
+
 ## Agent states
 
 | State | When |
