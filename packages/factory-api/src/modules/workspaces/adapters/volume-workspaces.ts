@@ -103,11 +103,12 @@ export class VolumeWorkspaces implements WorkspaceStorage {
     // Everything is read from a private copy, never from the workspace the assistant keeps writing: what is checked
     // and named is what the agent will mount. The copy is renamed into place whole, so the deployer never mounts a
     // half-copied version.
-    async freezeVersion(name: string, declared: DeclaredDefinition): Promise<string | undefined> {
+    async freezeVersion(name: string, declared: DeclaredDefinition, leftOut: string[]): Promise<string | undefined> {
         const versions = join(this.dir, VERSIONS_DIR, name);
         const copy = join(versions, `.${randomUUID()}`);
         try {
-            await cp(this.workspace(name), copy, { recursive: true });
+            const workspace = this.workspace(name);
+            await cp(workspace, copy, { recursive: true, filter: source => !leftOut.includes(relative(workspace, source)) });
             const definition = await readIfAny(join(copy, declared.path));
             if (definition === undefined || digestOf(definition) !== declared.digest) return undefined;
             const digest = await contentDigestOf(copy);

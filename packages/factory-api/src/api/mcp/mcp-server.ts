@@ -132,8 +132,8 @@ function registerWorkspaceTools(
         'change_agent',
         {
             description:
-                "Reprend, pour le modifier, un agent que la factory connaît déjà, sous son propre nom : rend son besoin et sa définition actuels. L'agent garde son nom et son workspace : ne pas proposer de nom ni appeler start_agent. Repartir de ce besoin, le compléter avec l'utilisateur et le lui faire vérifier. Un agent inconnu est refusé.",
-            inputSchema: { name: z.string().describe("Nom de l'agent à modifier (exemple : support-rh)") },
+                "Rend le besoin et la définition actuels d'un agent que la factory connaît déjà, sans rien changer : pour le modifier, ou seulement pour les relire (publication, outil prêt). L'agent garde son nom et son workspace : ne pas proposer de nom ni appeler start_agent. Un agent inconnu est refusé.",
+            inputSchema: { name: z.string().describe("Nom de l'agent à relire ou à modifier (exemple : support-rh)") },
             annotations: { readOnlyHint: true }
         },
         async ({ name }): Promise<CallToolResult> => toChangeResult(await changeAgent.execute(name), settings)
@@ -208,10 +208,7 @@ function toChangeResult(result: AgentChange, { factoryUiUrl }: AssistantToolsSet
         return { content: [{ type: 'text', text: `Agent non repris : ${result.reason}` }], structuredContent: result, isError: true };
     }
     const link = result.need === undefined || factoryUiUrl === undefined ? undefined : fileLinkOf(factoryUiUrl, result.name, NEED_PATH);
-    const need =
-        result.need === undefined
-            ? `Aucun besoin écrit : écrivez-le dans ${NEED_PATH} à partir de la définition, puis faites-le vérifier.`
-            : `Besoin actuel${link === undefined ? '' : ` (${link})`} :\n${result.need}`;
+    const need = result.need === undefined ? 'Aucun besoin écrit.' : `Besoin actuel${link === undefined ? '' : ` (${link})`} :\n${result.need}`;
     const definition = result.definition === undefined ? 'Aucune définition acceptée.' : `Définition actuelle :\n${result.definition}`;
     const text = [`Agent « ${result.name} » repris sous son nom.`, need, definition].join('\n\n');
     return { content: [{ type: 'text', text }], structuredContent: link === undefined ? result : { ...result, link } };

@@ -42,8 +42,8 @@ export function inMemoryStorage(): WorkspaceStorage & {
         eraseReady: async name => {
             marks.delete(name);
         },
-        freezeVersion: async (name, declared) => {
-            const copy = new Map(workspace(name));
+        freezeVersion: async (name, declared, leftOut) => {
+            const copy = new Map([...workspace(name)].filter(([path]) => !leftOut.includes(path)));
             const definition = copy.get(declared.path);
             if (definition === undefined || digestOf(definition) !== declared.digest) return undefined;
             const digest = digestOf(JSON.stringify([...copy].sort(([a], [b]) => a.localeCompare(b))));

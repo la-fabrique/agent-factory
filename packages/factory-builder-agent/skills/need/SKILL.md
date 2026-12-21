@@ -19,11 +19,19 @@ filesystem toolset: only that tool puts it where the user reads it.
 Under each heading, a few short sentences in the user's own words. Write only what the user said or agreed to; leave
 a heading empty rather than guess.
 
-Two answers are reused later, possibly in another conversation, so write them exactly:
+Two answers are reused later, possibly in another conversation, so write them exactly, each on its own line. The words
+`Groups:` and `Requested tool:` stay in English whatever the user's language:
 
-- Under "Who uses the agent": everyone, or the name of each group the user chose, as `list_agent_groups` gives it.
-- Under "Its sources": the name of each tool requested for this agent, once `request_tool` says it is requested. For
-  this addition, write the whole file again without asking the user to check the need again.
+- Under "Who uses the agent": `Groups: everyone`, or `Groups: ` and the name of each group the user chose, as
+  `list_agent_groups` gives it (for example `Groups: human-resources, it`). Write it only from the user's choice, never
+  from a description such as "all employees".
+- Under "Its sources", for each tool requested for this agent, once `request_tool` says it is requested:
+  `Requested tool: ` with its name, then what the user asked it to do, reading or writing included (for example
+  `Requested tool: donnees-paie: reads each employee's leave balance, changes nothing`).
+
+When you write the need again only to change its groups or to add a requested tool, keep all the rest of the current
+need word for word, and stop there: do not ask the user to check the need again. What follows is for every other
+writing of the need.
 
 Then give the user the link the tool returns, and ask them to read the need and tell you whether it is right.
 

@@ -1,4 +1,5 @@
 import { definitionPath, deletedAgentReason, isValidAgentName } from '../domain/agent-name.ts';
+import { NEED_PATH } from './change-agent.ts';
 import type { WorkspaceStorage } from './ports.ts';
 import { unstartedAgentReason } from './unstarted-agent.ts';
 
@@ -45,10 +46,11 @@ export class AgentWorkspaces {
     }
 
     /** Keeps the workspace as a published version and gives the digest of its files; refuses a workspace whose
-     * definition is no longer the one declared ready. */
+     * definition is no longer the one declared ready. The need stays out: the agent does not run it, and a change of
+     * its groups alone must not restart the agent. */
     async freezeVersion(name: string, readyDigest: string): Promise<string> {
         if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
-        const version = await this.storage.freezeVersion(name, { path: definitionPath(name), digest: readyDigest });
+        const version = await this.storage.freezeVersion(name, { path: definitionPath(name), digest: readyDigest }, [NEED_PATH]);
         if (version === undefined) throw new Error("sa définition a changé depuis qu'elle a été déclarée prête");
         return version;
     }
