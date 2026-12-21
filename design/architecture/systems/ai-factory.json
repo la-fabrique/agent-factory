@@ -147,6 +147,18 @@
                     "value": "src/modules/workspaces"
                   }
                 ]
+              },
+              {
+                "id": "appLinks",
+                "name": "Links to other apps",
+                "description": "Gives a person the links to the company's other apps meant for their groups",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/app-links"
+                  }
+                ]
               }
             ],
             "properties": [
@@ -240,6 +252,11 @@
         "from": "restApi",
         "to": "agentEvaluations",
         "description": "Gives agents to evaluate, records and reads results with"
+      },
+      {
+        "from": "restApi",
+        "to": "appLinks",
+        "description": "Reads the links to other apps for the person from"
       },
       {
         "from": "agentStates",

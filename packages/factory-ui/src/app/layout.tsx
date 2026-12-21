@@ -1,8 +1,10 @@
 import { AppShell, type ShellCrumb, type ShellNavItem } from 'core-ui/AppShell';
-import { Bot, ClipboardCheck, Library, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
+import { Bot, ClipboardCheck, Library, LinkIcon, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
+import { DynamicIcon, type IconName } from 'lucide-react/dynamic';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { workspaceLinkOf } from '../features/agents/index.ts';
+import type { AppLink } from '../shared/api/factory.ts';
 import { logout } from '../shared/model/auth.ts';
 import { useDeploymentConfig } from '../shared/model/deployment.ts';
 import { useMe } from '../shared/model/session.tsx';
@@ -20,7 +22,7 @@ function NavLink(props: ComponentProps<'a'>) {
 export function Layout({ page, menu, children }: { page: Page; menu: boolean; children: ReactNode }) {
     const { t } = useTranslation();
     const me = useMe();
-    const { chatUrl } = useSettings(menu);
+    const { chatUrl, appLinks = [] } = useSettings(menu);
     const { evaluatorUrl } = useDeploymentConfig();
     // The home page is reached by the logo, not by the menu.
     const pages: ShellNavItem[] = (menu ? PAGES : [])
@@ -38,7 +40,8 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
     const otherApps: ShellNavItem[] = [
         ...(chatUrl ? [{ label: t('openChat'), icon: <MessagesSquare />, link: <NavLink href={chatUrl} /> }] : []),
         // Only when the company installed an evaluator: the factory works without one.
-        ...(evaluatorUrl && menu ? [{ label: t('openEvaluator'), icon: <ClipboardCheck />, link: <NavLink href={evaluatorUrl} /> }] : [])
+        ...(evaluatorUrl && menu ? [{ label: t('openEvaluator'), icon: <ClipboardCheck />, link: <NavLink href={evaluatorUrl} /> }] : []),
+        ...appLinks.map(link => companyApp(link, t))
     ];
     return (
         <AppShell
@@ -57,6 +60,17 @@ export function Layout({ page, menu, children }: { page: Page; menu: boolean; ch
             {children}
         </AppShell>
     );
+}
+
+const genericIcon = () => <LinkIcon />;
+
+function companyApp({ label, url, icon, newTab }: AppLink, t: ReturnType<typeof useTranslation>['t']): ShellNavItem {
+    return {
+        // The key comes from the deployment, not from the code: it escapes the type check of the texts.
+        label: t(label.key as never, { defaultValue: label.fallback ?? label.key }) as string,
+        icon: icon ? <DynamicIcon name={icon as IconName} fallback={genericIcon} /> : <LinkIcon />,
+        link: <NavLink href={url} {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} />
+    };
 }
 
 // The page of one agent shows where it sits: Agents › hr-support › Evaluation.

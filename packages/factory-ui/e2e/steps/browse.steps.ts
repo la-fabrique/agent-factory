@@ -70,3 +70,19 @@ Then('the factory shows that the agent "{word}" has a new version "{word}"', asy
     await expect(paul.agent(agent).locator('[data-role="new-version"]')).toContainText('New version');
     await expect(paul.agent(agent).locator('[data-role="new-version-state"]')).toHaveText(state);
 });
+
+// Nothing answers at the app's address: the browser is shown an empty page there instead.
+When('Paul opens the app "{word}" from the factory', async ({ paul }, app: string) => {
+    await paul.page.context().route('http://intranet.example.com/**', route => route.fulfill({ contentType: 'text/html', body: '<title>App</title>' }));
+    await paul.page.getByRole('link', { name: app }).click();
+});
+
+Then('Paul arrives in the app "Intranet"', async ({ paul }) => {
+    await expect(paul.page).toHaveURL('http://intranet.example.com/');
+});
+
+Then('the factory does not offer to open the app "Agent monitoring"', async ({ paul }) => {
+    // The intranet comes with the same answer: once it shows, a missing link is not one still loading.
+    await expect(paul.page.getByRole('link', { name: 'Intranet' })).toBeVisible();
+    await expect(paul.page.getByRole('link', { name: 'Agent monitoring' })).toHaveCount(0);
+});

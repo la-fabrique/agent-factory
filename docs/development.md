@@ -144,6 +144,38 @@ The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
 
+### Links to other apps
+
+The bottom of the factory's menu shows links to the company's other apps, after the chat and the evaluator. Mount a
+JSON file in the factory-api container and point `APP_LINKS_FILE` to it; unset, no link. The format is the chat's
+([agent-chat, "Links to other apps"](https://github.com/la-fabrique/agent-chat/blob/main/docs/deployment.md)): one file
+can serve both.
+
+```json
+[
+    {
+        "label": { "key": "appLinks.agentMonitoring", "fallback": "Agent monitoring" },
+        "url": "https://monitoring.example.com/",
+        "icon": "activity",
+        "newTab": true,
+        "groups": ["it"]
+    }
+]
+```
+
+| Field | Default | |
+|---|---|---|
+| `label.key` | required | key of a text of `locales/<language>/factory.json`, which the company may add there |
+| `label.fallback` | the key | shown when no text has this key |
+| `url` | required | `http` or `https` address |
+| `icon` | `link` | [Lucide](https://lucide.dev/icons/) icon name |
+| `newTab` | `false` | `true` opens the app in a new tab |
+| `groups` | everyone | groups of the person's token (`groups` claim); a member of one of them sees the link. Never empty |
+
+factory-api reads the file at start (restart it after a change; a faulty link stops the start, naming it) and gives each
+person their links in `GET /api/settings`. A person without the factory's menu (tool requests alone, or the "reserved"
+page) gets none. The scenarios' list is `factory-app-links` in `compose.test.yml`.
+
 ## Company tools
 
 A person of the IT (realm role `resource-admin`) prepares each company tool outside the factory, as a `CompanyTool` of the agent registry (a kind Agent Registry adds to agentregistry): `spec.title`, `spec.description`,
