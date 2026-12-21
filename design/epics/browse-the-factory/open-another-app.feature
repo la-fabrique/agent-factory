@@ -31,3 +31,30 @@ Feature: Open another app
       Given the company gives the factory no other app
       When Paul is signed in to the factory
       Then the factory offers to open no other app
+
+  Rule: The factory names the company's other apps in the person's language
+
+    @e2e
+    Scenario: Paul reads the name of the intranet in French
+      Given the factory speaks French to Paul
+      When Paul is signed in to the factory
+      Then the factory names the app "Intranet" "Portail interne"
+
+    @e2e
+    Scenario: Paul reads the usual name of the intranet, which the company did not translate into English
+      Given the factory speaks English to Paul
+      When Paul is signed in to the factory
+      Then the factory names the app "Intranet" "Intranet"
+
+    @e2e
+    Scenario: Jean reads the usual name of an app the company did not translate into French
+      Given the factory speaks French to Jean
+      When Jean is signed in to the factory
+      Then the factory names the app "Agent monitoring" "Agent monitoring"
+
+    @e2e
+    Scenario: The company replaces one text of the factory's menu
+      Given the factory speaks French to Paul
+      When Paul is signed in to the factory
+      Then the menu of the factory gathers the other apps under "Nos applications"
+      And the menu of the factory keeps its own text "Navigation"

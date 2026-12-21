@@ -192,7 +192,7 @@ can serve both.
 
 | Field | Default | |
 |---|---|---|
-| `label.key` | required | key of a text of `locales/<language>/factory.json`, which the company may add there |
+| `label.key` | required | key of the company's texts (`company-locales/<language>.json`, below), shown in the person's language |
 | `label.fallback` | the key | shown when no text has this key |
 | `url` | required | `http` or `https` address |
 | `icon` | `link` | [Lucide](https://lucide.dev/icons/) icon name |
@@ -202,6 +202,17 @@ can serve both.
 factory-api reads the file at start (restart it after a change; a faulty link, an unknown field included, stops the
 start, naming it) and gives each person their links in `GET /api/settings`. A person who only has the tool requests sees
 them too; a person with the "reserved" page gets none. The scenarios' list is `factory-app-links` in `compose.test.yml`.
+
+The company's texts go in `/usr/share/nginx/html/company-locales/<language>.json` of the factory-ui container (mount
+that directory). They name the links and replace any text of the factory with the same key:
+
+```json
+{ "appLinks": { "agentMonitoring": "Supervision des agents" }, "shell": { "otherApps": "Nos applications" } }
+```
+
+A text missing in the person's language falls back on the factory's, then on `label.fallback`, then on the key; never
+on the company's text in another language. The format is the chat's: one directory can serve both. The scenarios' texts
+are in `packages/dev-test-agent/company-locales`.
 
 ## Company tools
 

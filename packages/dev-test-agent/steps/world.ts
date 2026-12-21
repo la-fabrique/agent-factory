@@ -25,6 +25,8 @@ export class ScenarioWorld extends World {
     stepRole: 'context' | 'outcome' = 'context';
     /** What Paul sees in the factory. */
     factory: Factory = 'with-chat';
+    /** The language of the person's browser. */
+    language = 'en';
     agents: FactoryAgent[] = [];
     mcpServers: { servers: CompanyToolSummary[] } | { unavailable: string } | undefined;
     settings: FactorySettings | undefined;

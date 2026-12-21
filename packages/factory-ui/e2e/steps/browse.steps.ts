@@ -45,10 +45,12 @@ Then('the factory shows the MCP servers "{word}" and "{word}"', async ({ paul },
     expect((await paul.mcpServerNames().evaluateAll(rows => rows.map(row => row.getAttribute('data-mcp-server')))).sort()).toEqual([first, second].sort());
 });
 
-Given('Paul is signed in to the factory', async ({ paul }) => {
-    await paul.cannotReachTheChat();
-    await paul.signsIn('/');
-});
+// A scenario on what the factory shows at sign-in has it as its When.
+for (const step of [Given, When])
+    step('Paul is signed in to the factory', async ({ paul }) => {
+        await paul.cannotReachTheChat();
+        await paul.signsIn('/');
+    });
 
 When('Paul opens the chat from the factory', async ({ paul }) => {
     await paul.page.getByRole('link', { name: 'Open the chat' }).click();

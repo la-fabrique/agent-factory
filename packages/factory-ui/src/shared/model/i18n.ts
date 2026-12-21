@@ -20,12 +20,22 @@ export async function startI18n(): Promise<void> {
             fallbackLng: languages.fallback,
             // fr-FR and fr-BE share one file.
             load: 'languageOnly',
-            ns: ['factory'],
-            defaultNS: 'factory',
-            backend: { loadPath: '/locales/{{lng}}/{{ns}}.json' },
+            // The company's texts, mounted by the deployment, come first: they name its own links to other apps and
+            // may replace any text of the factory.
+            ns: ['company', 'factory'],
+            defaultNS: 'company',
+            fallbackNS: 'factory',
+            backend: { loadPath: ([language]: string[], [ns]: string[]) => (ns === 'company' ? companyTextsPath(language) : '/locales/{{lng}}/{{ns}}.json') },
             // ?lng=de tries a language whatever the browser says; nothing is remembered between visits.
             detection: { order: ['querystring', 'navigator'], caches: [] },
             // React already escapes what it renders.
             interpolation: { escapeValue: false }
         });
+}
+
+// Only in the person's language: the company's texts in the fallback language would otherwise hide the factory's own
+// in theirs. Without a path, nothing is read.
+function companyTextsPath(language: string | undefined): string {
+    const personLanguage = i18n.services.languageUtils.getLanguagePartFromCode(i18n.language);
+    return language === personLanguage ? '/company-locales/{{lng}}.json' : '';
 }

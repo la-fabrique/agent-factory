@@ -29,6 +29,7 @@ this journey to him: first what he has to do, then his agents along their states
 - The factory leads to the company's chat
 - The factory leads to the assistant to describe a new agent
 - The factory leads to the company's other apps, each shown to the groups it is meant for
+- The factory names the company's other apps in the person's language
 - The factory lists the validated MCP servers
 - The factory lists all the agents, with their state
 - A published agent shows its new version, draft or ready
@@ -52,6 +53,9 @@ this journey to him: first what he has to do, then his agents along their states
 
 - The company's other apps come after the chat and the evaluator in the menu, in the order of the company's list. A
   link that is not a web address, or that has an unknown field, is refused when the factory starts.
+- The company gives its texts per language, only those it wants: the name of its apps, or any text of the factory it
+  replaces. A text missing in the person's language is the factory's own, then the link's fallback name; never the
+  company's text in another language.
 - Jean, of the IT, who only has the tool requests, sees the chat and the links to other apps: the assistant, the
   evaluator and the factory's other pages are for the agent creators. A person with the "reserved" page sees no link.
 
