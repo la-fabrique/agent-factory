@@ -5,11 +5,11 @@ elements: [agentPublication, workspaceVolume]
 supersedes: null
 superseded-by: null
 ---
-# 0021. The need is left out of the published version
+# 0019. The need is left out of the published version
 
 ## Context
 
-[ADR 19](0019-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md) copies the
+[ADR 17](0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md) copies the
 whole workspace on publication and names the version after all the files of the copy: any changed file replaces the
 container. The need (`need.md`) now also keeps who the agent is published for. Paul publishes support-rh for `it`
 instead of `human-resources`: only the need changed, yet the container would be replaced, its working files lost and
@@ -25,7 +25,7 @@ its conversations cut.
 ## Decision
 
 The copy made on publication leaves out `need.md`, at the root of the workspace. Every other file is copied and counts
-in the version's fingerprint; the rest of ADR 19 is unchanged.
+in the version's fingerprint; the rest of ADR 17 is unchanged.
 
 ```
 need.md: human-resources ──▶ it, same definition ──▶ same version ──▶ container kept, groups replaced
