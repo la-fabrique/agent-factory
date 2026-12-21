@@ -19,8 +19,8 @@ it needs. If the tool is refused, Paul sees at a glance that his agent is blocke
 
 - Writing the request: epic "Request a missing tool".
 - Following, changing or requesting again a tool: epic "Follow the tool requests".
-- Adding the validated tool to the definition: the assistant offers it as any validated MCP server (epic "Describe
-  an agent").
+- Adding the validated tool to the definition: the assistant does it once Paul says the tool is ready, without
+  asking again whether to use it (epic "Describe an agent").
 
 ## Business rules
 

@@ -19,6 +19,12 @@ filesystem toolset: only that tool puts it where the user reads it.
 Under each heading, a few short sentences in the user's own words. Write only what the user said or agreed to; leave
 a heading empty rather than guess.
 
+Two answers are reused later, possibly in another conversation, so write them exactly:
+
+- Under "Who uses the agent": everyone, or the name of each group the user chose, as `list_agent_groups` gives it.
+- Under "Its sources": the name of each tool requested for this agent, once `request_tool` says it is requested. For
+  this addition, write the whole file again without asking the user to check the need again.
+
 Then give the user the link the tool returns, and ask them to read the need and tell you whether it is right.
 
 When the user corrects or completes it, write the whole file again with the correction (it replaces the previous one),
