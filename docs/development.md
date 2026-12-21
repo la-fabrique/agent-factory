@@ -44,7 +44,8 @@ of its `la-fabrique.github.io/groups` annotation (to everyone without it) who ho
 `la-fabrique.github.io/roles` annotation (to any role without it). It shows the link to the factory (`chat-app-links`
 config, labels in `chat-company-locale-*`) to everyone, as it reserves a link by group only: the factory API answers
 403 to a person without the role `agent-editor`, and the factory shows that person one page saying it is reserved for
-the agent creators. A person of the IT (`resource-admin`) gets the tool requests alone.
+the agent creators. A person of the IT (`resource-admin`) gets the tool requests, with the links to the chat and to the
+other apps.
 
 | Person | Group | Role | Sees in the chat |
 |---|---|---|---|
@@ -74,8 +75,8 @@ Any change to these roles is reported here. Who reads them:
 | Where | Rule |
 |---|---|
 | agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-editor` applies and deletes every resource and sees every agent; a `resource-admin` does the same and reads the secrets. The roles are read in the claim `AGENT_REGISTRY_OIDC_ROLES_CLAIM` names (`realm_access.roles` behind Keycloak) |
-| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) also answer a token with `resource-admin` |
-| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests alone with `resource-admin`, a "reserved" page otherwise |
+| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) and the settings (`/api/settings`) also answer a token with `resource-admin` |
+| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests and the links to the chat and the other apps with `resource-admin`, a "reserved" page otherwise |
 | OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it |
 
 A person of the IT has no web app yet: in development, the public client `company-tools-cli` gives them a token
@@ -143,6 +144,38 @@ The factory shows it as a "New version" mark next to the state, and brings back 
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
 `GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
+
+### Links to other apps
+
+The bottom of the factory's menu shows links to the company's other apps, after the chat and the evaluator. Mount a
+JSON file in the factory-api container and point `APP_LINKS_FILE` to it; unset, no link. The format is the chat's
+([agent-chat, "Links to other apps"](https://github.com/la-fabrique/agent-chat/blob/main/docs/deployment.md)): one file
+can serve both.
+
+```json
+[
+    {
+        "label": { "key": "appLinks.agentMonitoring", "fallback": "Agent monitoring" },
+        "url": "https://monitoring.example.com/",
+        "icon": "activity",
+        "newTab": true,
+        "groups": ["it"]
+    }
+]
+```
+
+| Field | Default | |
+|---|---|---|
+| `label.key` | required | key of a text of `locales/<language>/factory.json`, which the company may add there |
+| `label.fallback` | the key | shown when no text has this key |
+| `url` | required | `http` or `https` address |
+| `icon` | `link` | [Lucide](https://lucide.dev/icons/) icon name |
+| `newTab` | `false` | `true` opens the app in a new tab |
+| `groups` | everyone | groups of the person's token (`groups` claim); a member of one of them sees the link. Never empty |
+
+factory-api reads the file at start (restart it after a change; a faulty link, an unknown field included, stops the
+start, naming it) and gives each person their links in `GET /api/settings`. A person who only has the tool requests sees
+them too; a person with the "reserved" page gets none. The scenarios' list is `factory-app-links` in `compose.test.yml`.
 
 ## Company tools
 

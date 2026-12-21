@@ -3,7 +3,7 @@ name: Browse the factory
 status: done
 milestone: F3
 priority: 3
-adr: [3, 5, 9]
+adr: [3, 5, 9, 20]
 packages: [factory-ui, factory-api]
 ---
 
@@ -28,6 +28,7 @@ this journey to him: first what he has to do, then his agents along their states
 
 - The factory leads to the company's chat
 - The factory leads to the assistant to describe a new agent
+- The factory leads to the company's other apps, each shown to the groups it is meant for
 - The factory lists the validated MCP servers
 - The factory lists all the agents, with their state
 - A published agent shows its new version, draft or ready
@@ -48,6 +49,11 @@ this journey to him: first what he has to do, then his agents along their states
   evaluation mark follows, since it judges the new version, and a draft new version brings back "Declare ready".
 - Requested tools are those requested or being built: a refused tool will never come, a validated one is counted
   with the validated MCP servers.
+
+- The company's other apps come after the chat and the evaluator in the menu, in the order of the company's list. A
+  link that is not a web address, or that has an unknown field, is refused when the factory starts.
+- Jean, of the IT, who only has the tool requests, sees the chat and the links to other apps: the assistant, the
+  evaluator and the factory's other pages are for the agent creators. A person with the "reserved" page sees no link.
 
 ## Open questions
 

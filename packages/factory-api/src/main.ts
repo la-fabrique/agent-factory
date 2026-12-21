@@ -9,6 +9,8 @@ import {
     createWorkspaceHandler
 } from './api/rest/index.ts';
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from './modules/agents/index.ts';
+import { readAppLinksFile } from './modules/app-links/adapters/app-links-file.ts';
+import { ListAppLinks } from './modules/app-links/index.ts';
 import { RegistryCompanyTools } from './modules/catalog/adapters/registry-company-tools.ts';
 import { ListCompanyTools } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
@@ -44,6 +46,8 @@ const dryRunTimeoutMs = Number(env.DRY_RUN_TIMEOUT_MS ?? 30_000);
 
 // Address of the company's chat, where a published agent opens; unset, the factory does not lead to the chat.
 const chatUrl = env.CHAT_URL || undefined;
+// The company's other apps, shown in the factory's menu; unset, none.
+const listAppLinks = new ListAppLinks(await readAppLinksFile(env.APP_LINKS_FILE));
 // Address of the factory UI, where Paul reads what the assistant wrote; unset, the assistant gets no link to give him.
 const factoryUiUrl = env.FACTORY_UI_URL || undefined;
 
@@ -204,7 +208,7 @@ const server = createHttpServer(
         }),
         createCompanyToolsHandler({ listCompanyTools, readAgentTools }),
         createToolRequestsHandler(followToolRequests),
-        createSettingsHandler({ chatUrl, evaluation: evaluatorAttached })
+        createSettingsHandler({ chatUrl, evaluation: evaluatorAttached }, listAppLinks)
     ],
     {
         // The factory UI signs Paul in, and the chat exchanges his token for the assistant: both name factory-api
@@ -212,8 +216,12 @@ const server = createHttpServer(
         checkAccessToken: keycloakAccessTokens({ issuer: keycloakIssuer, audience: env.FACTORY_API_AUDIENCE || 'factory-api' }),
         // The realm role of the agent creators: a person without it uses the published agents in the chat, not the factory.
         requiredRole: 'agent-editor',
-        // The IT builds the tools the agents wait for: it follows their requests without creating agents.
-        alsoOpenTo: [{ role: 'resource-admin', path: '/api/tool-requests' }]
+        // The IT builds the tools the agents wait for: it follows their requests without creating agents. The settings
+        // give it the links to the company's other apps.
+        alsoOpenTo: [
+            { role: 'resource-admin', path: '/api/tool-requests' },
+            { role: 'resource-admin', path: '/api/settings' }
+        ]
     }
 );
 

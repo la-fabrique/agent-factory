@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { listOfferedAgents } from './clients/agent-registry.ts';
 import { chatLinkTo, chatUrl } from './clients/chat.ts';
-import { listAgents, listMcpServersInFactory, readSettings, STATE_LABELS, submitAgentDefinition } from './clients/factory.ts';
+import { isRefusedTheAgents, listAgents, listMcpServersInFactory, readSettings, STATE_LABELS, submitAgentDefinition } from './clients/factory.ts';
 import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
 import type { ScenarioWorld } from './world.ts';
 
@@ -100,3 +100,46 @@ When('Paul chooses to describe a new agent from the factory', function (this: Sc
 Then('the factory does not offer to describe a new agent', function (this: ScenarioWorld) {
     assert.equal(this.settings?.chatUrl, undefined);
 });
+
+Given('the company gives the factory no other app', function (this: ScenarioWorld) {
+    // The factory variants of the test stack are given no list; this one still leads to the chat.
+    this.factory = 'without-evaluator';
+});
+
+When('Alice is signed in to the factory', async function (this: ScenarioWorld) {
+    this.settings = await readSettings(this.factory, 'alice');
+});
+
+When('Jean is signed in to the factory', async function (this: ScenarioWorld) {
+    this.settings = await readSettings(this.factory, 'jean');
+});
+
+Then('the factory keeps the pages of the agent creators from Jean', async () => {
+    assert.ok(await isRefusedTheAgents('jean'), 'the factory shows Jean the agents');
+});
+
+When('Paul opens the app {quoted} from the factory', function (this: ScenarioWorld, app: string) {
+    this.openedLink = offeredApp(this, app)?.url;
+});
+
+Then('Paul arrives in the app {quoted}', function (this: ScenarioWorld, app: string) {
+    assert.equal(this.openedLink, COMPANY_APPS[app]);
+});
+
+Then('the factory offers to open the app {quoted}', function (this: ScenarioWorld, app: string) {
+    assert.equal(offeredApp(this, app)?.url, COMPANY_APPS[app]);
+});
+
+Then('the factory does not offer to open the app {quoted}', function (this: ScenarioWorld, app: string) {
+    assert.ok(this.settings !== undefined, 'nobody is signed in to the factory');
+    assert.equal(offeredApp(this, app), undefined);
+});
+
+Then('the factory offers to open no other app', function (this: ScenarioWorld) {
+    assert.deepEqual(this.settings?.appLinks, []);
+});
+
+// The list the test stack gives the factory (factory-app-links in compose.test.yml).
+const COMPANY_APPS: Record<string, string> = { Intranet: 'http://intranet.example.com/', 'Agent monitoring': 'http://monitoring.example.com/' };
+
+const offeredApp = ({ settings }: ScenarioWorld, app: string) => settings?.appLinks.find(({ label }) => label.fallback === app);

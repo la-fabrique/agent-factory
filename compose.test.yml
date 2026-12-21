@@ -5,6 +5,10 @@ services:
   factory-api:
     environment:
       EVALUATION_REQUIRED: "true"
+      APP_LINKS_FILE: /etc/factory-api/app-links.json
+    configs:
+      - source: factory-app-links
+        target: /etc/factory-api/app-links.json
 
   # The same factory without a chat to lead to, for the scenarios where none is configured.
   factory-api-without-chat:
@@ -126,3 +130,22 @@ services:
     depends_on:
       factory-ui:
         condition: service_started
+
+configs:
+  # The company's other apps, one for everyone and one for the IT. Nothing answers at these addresses.
+  factory-app-links:
+    content: |
+      [
+        {
+          "label": { "key": "appLinks.intranet", "fallback": "Intranet" },
+          "url": "http://intranet.example.com/",
+          "icon": "house"
+        },
+        {
+          "label": { "key": "appLinks.agentMonitoring", "fallback": "Agent monitoring" },
+          "url": "http://monitoring.example.com/",
+          "icon": "activity",
+          "newTab": true,
+          "groups": ["it"]
+        }
+      ]

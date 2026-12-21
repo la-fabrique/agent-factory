@@ -32,6 +32,9 @@ services:
       - PUBLISHED_TOOLS_CHECK_INTERVAL_MS
       # Base address of the company's chat, where the factory leads: a published agent opens at <CHAT_URL>/?agent=<name>.
       - CHAT_URL
+      # Path of the JSON list of the company's other apps, mounted in this container: links at the bottom of the
+      # factory's menu, in the chat's format. Unset, no link.
+      - APP_LINKS_FILE
       # Base address of the factory UI: the assistant gives Paul <FACTORY_UI_URL>/agents/<name>?file=<path> to read a file.
       - FACTORY_UI_URL
       # "true" when an evaluator is attached to the factory: only then may it read the agents to evaluate and give their

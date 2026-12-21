@@ -45,9 +45,14 @@ export type ToolRequest = {
 /** A tool the IT prepared for one of Paul's teams: the factory never shows its access. */
 export type CompanyTool = { name: string; title: string; description: string };
 
-/** chatUrl: the company's chat, absent when none is configured. */
-/** evaluation: whether an evaluator is attached to the factory; absent until read. */
-export type FactorySettings = { chatUrl?: string; evaluation?: boolean };
+/** One of the company's other apps. icon is a Lucide icon name; label.key names a text the company may add. */
+export type AppLink = { label: { key: string; fallback?: string }; url: string; icon?: string; newTab?: boolean };
+
+/**
+ * chatUrl: the company's chat, absent when none is configured. evaluation: whether an evaluator is attached to the
+ * factory. appLinks: the other apps meant for the person. All absent until read.
+ */
+export type FactorySettings = { chatUrl?: string; evaluation?: boolean; appLinks?: AppLink[] };
 
 async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await call(path, init);
