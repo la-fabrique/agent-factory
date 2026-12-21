@@ -5,7 +5,7 @@ elements: [agentPublication, mcpToolsServer, assistant, agentDeployer, agentRegi
 supersedes: null
 superseded-by: null
 ---
-# 0015. Publication groups listed in the factory's configuration
+# 0013. Publication groups listed in the factory's configuration
 
 ## Context
 
@@ -25,7 +25,7 @@ meant for publication (the agent creators, technical groups).
 factory-api reads the groups from `AGENT_GROUPS`, comma-separated. The MCP tool `list_agent_groups` gives them to the
 assistant; `publish_agent` takes the groups Paul chose and refuses any other one, giving the possible ones. The
 factory gives them to the agent deployer
-([ADR 19](0019-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md)), which writes them in the
+([ADR 17](0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md)), which writes them in the
 `la-fabrique.github.io/groups` annotation of the `Agent`, and leaves it out when Paul chose none. Republishing replaces them.
 
 ```

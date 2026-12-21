@@ -5,7 +5,7 @@ elements: [vault, agentDeployer, agentPublication, producedAgent]
 supersedes: null
 superseded-by: null
 ---
-# 0014. The access of a company tool is kept in the vault and given to the agent at start
+# 0012. The access of a company tool is kept in the vault and given to the agent at start
 
 ## Context
 

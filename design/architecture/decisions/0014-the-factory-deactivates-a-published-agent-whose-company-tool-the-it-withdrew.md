@@ -5,7 +5,7 @@ elements: [agentPublication, validatedMcpCatalog, agentWorkspaces, agentDeployer
 supersedes: null
 superseded-by: null
 ---
-# 0016. The factory deactivates a published agent whose company tool the IT withdrew
+# 0014. The factory deactivates a published agent whose company tool the IT withdrew
 
 ## Context
 
@@ -13,7 +13,7 @@ The IT withdraws a company tool by removing its `CompanyTool` resource from the 
 ([ADR 3](0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)). Nothing reacts: a published agent
 that uses it keeps running and the chat keeps offering it. The factory checks the tools only when an agent is
 published. The deployer receives the names of the agent's company tools
-([ADR 14](0014-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)) but its status
+([ADR 12](0012-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)) but its status
 does not give them back, and the agent's last draft may differ from the definition it was published with.
 
 ## Options considered

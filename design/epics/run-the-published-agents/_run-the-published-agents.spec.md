@@ -3,7 +3,7 @@ name: Run the published agents
 status: done
 milestone: F2
 priority: 15
-adr: [19]
+adr: [17]
 packages: [factory-api]
 ---
 

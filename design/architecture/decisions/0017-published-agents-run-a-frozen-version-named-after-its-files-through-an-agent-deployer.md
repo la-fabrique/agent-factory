@@ -5,7 +5,7 @@ elements: [agentDeployer, agentPublication, agentRegistry, dockerProxy, dockerEn
 supersedes: null
 superseded-by: null
 ---
-# 0019. Published agents run a frozen version, named after its files, through an agent deployer, one per runtime
+# 0017. Published agents run a frozen version, named after its files, through an agent deployer, one per runtime
 
 ## Context
 
@@ -20,12 +20,10 @@ while his colleagues keep talking with the published version until he publishes 
 reach the running agent, not even when it starts again (crash, host restart). Each published version is kept, so
 that going back to a previous one becomes possible.
 
-A first version of this decision named a version
-after the fingerprint of the definition declared ready, and did not copy a version that existed. Paul publishes
-support-rh, the assistant rewrites a script without touching the definition, Paul publishes again: the folder exists,
-nothing is copied, the revision is the same and the agent keeps the old script. A definition submitted between the
-readiness check and the copy was also kept under the fingerprint of the one Paul approved. An agent published before
-versions existed kept its container, mounted on the live workspace, when republished unchanged.
+A version must follow every file the agent reads, not only its definition. Paul publishes support-rh, the
+assistant rewrites a script without touching the definition, Paul publishes again: his colleagues must get the new
+script. A definition submitted between the readiness check and the copy must not be kept under the name of the one
+Paul approved.
 
 ## Options considered
 
@@ -69,7 +67,7 @@ The deployer:
    refuses an agent whose required guarantees are missing.
 
 As run-side work kept out of the factory, the deployer draws the agent's token and LLM key, writes the token to the
-vault and declares the key's hash ([ADR 8](0008-llm-configured-in-docker-agent-one-key-per-agent.md)).
+vault and declares the key's hash ([ADR 7](0007-llm-configured-in-docker-agent-one-key-per-agent.md)).
 
 On publication, before it calls the deployer, the factory copies the agent's workspace into
 `.versions/<name>/<digest>/` on the workspaces volume, `<digest>` being the fingerprint of all the files of the copy
@@ -82,7 +80,7 @@ published definition, to tell a new version from the one that runs.
 The Docker deployer, through a proxy that opens only the Docker API's container and image endpoints:
 
 1. pulls the produced agent's image when it is missing, from the image registry, at the pinned tag;
-2. starts one hardened container per agent ([ADR 7](0007-native-tools-in-hardened-container.md)), with the
+2. starts one hardened container per agent ([ADR 6](0006-native-tools-in-hardened-container.md)), with the
    published version of the agent's workspace, `.versions/<reference>/<digest>`, read-only, and nothing else from the
    volume;
 3. on republication, replaces the container.
@@ -110,8 +108,7 @@ Docker deployer ──mounts .versions/support-rh/<digest>/ read-only──▶ s
   with its workspace. The volume grows with each new version published; nothing prunes old ones.
 - Republishing after a change of any file (`AGENTS.md`, a skill, a script) makes a new version, and the deployer
   replaces the container. Republishing the same files keeps the version and the running agent.
-- An agent published before versions existed, or under a version named after its definition, is replaced on its next
-  publication: its package digest changes.
+- An agent published before versions existed is replaced on its next publication: its package digest changes.
 - The ready mark still follows the definition only: a change of another file leaves the agent ready
   ([P13](../README.md#open-points)).
 - The registry's catalog is the list of published agents: when the company replaces its deployer, the factory reads

@@ -5,7 +5,7 @@ elements: [toolRequests, validatedMcpCatalog, mcpToolsServer, restApi, agentStat
 supersedes: null
 superseded-by: null
 ---
-# 0010. A requested company tool is a `CompanyTool` without a toolset
+# 0009. A requested company tool is a `CompanyTool` without a toolset
 
 ## Context
 

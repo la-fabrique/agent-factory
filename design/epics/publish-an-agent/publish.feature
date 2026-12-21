@@ -1,4 +1,4 @@
-@ADR-5 @ADR-19
+@ADR-5 @ADR-17
 Feature: Publish the agent
   Paul asks the assistant to publish the agent he has declared ready. The agent then runs
   on the platform and is offered in the chat.
@@ -59,7 +59,7 @@ Feature: Publish the agent
       And Paul sees why the agent is not published
       And no agent "support-rh" runs on the platform
 
-  @ADR-4 @ADR-7
+  @ADR-4 @ADR-6
   Rule: A published agent only reads its own definition
 
     Scenario: The HR support agent does not read another agent's definition

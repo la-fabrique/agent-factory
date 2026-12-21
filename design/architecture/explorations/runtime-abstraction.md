@@ -1,6 +1,6 @@
 # Exploration: one deployment contract, one deployer per runtime
 
-Status: settled by [ADR 19](../decisions/0019-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md); contract in
+Status: settled by [ADR 17](../decisions/0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md); contract in
 [agent-deployer.openapi.yaml](../contracts/agent-deployer.openapi.yaml). Kept for the reasoning.
 
 ## Question

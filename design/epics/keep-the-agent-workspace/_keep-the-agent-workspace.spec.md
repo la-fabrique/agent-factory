@@ -3,7 +3,7 @@ name: Keep the agent workspace
 status: done
 milestone: F4
 priority: 5
-adr: [2, 5, 9]
+adr: [2, 5, 8]
 packages: [factory-api, factory-ui]
 ---
 

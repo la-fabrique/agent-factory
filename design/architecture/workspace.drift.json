@@ -1,6 +1,6 @@
 {
   "model": "design/architecture/workspace.json",
-  "date": "2026-12-19",
+  "date": "2026-12-20",
   "scope": {
     "request": "containers assistant, factoryApi (with its components) and factoryUi",
     "elements": [
@@ -320,8 +320,8 @@
     {
       "status": "matched",
       "from": "agentPublication",
-      "to": "deployerApi",
-      "external": false,
+      "to": "agentDeployer",
+      "external": true,
       "code": "packages/factory-api/src/modules/publication/adapters/deployer-agents.ts:69",
       "model": "systems/ai-factory.json#/model/relationships/16",
       "summary": "HTTP calls to /agents/{name} of the deployer"
@@ -607,26 +607,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0006-published-agents-run-a-frozen-version-through-an-agent-deployer-one-per-runtime.md",
-      "elements": [
-        "agentDeployer",
-        "deployerApi",
-        "agentPublication",
-        "agentRegistry",
-        "dockerProxy",
-        "dockerEngine",
-        "imageRegistry",
-        "producedAgent",
-        "vault",
-        "llmKeyRegistry",
-        "workspaceVolume"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0007-native-tools-in-hardened-container.md",
+      "adr": "design/architecture/decisions/0006-native-tools-in-hardened-container.md",
       "elements": [
         "assistant",
         "producedAgent"
@@ -636,11 +617,11 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0008-llm-configured-in-docker-agent-one-key-per-agent.md",
+      "adr": "design/architecture/decisions/0007-llm-configured-in-docker-agent-one-key-per-agent.md",
       "elements": [
         "assistant",
         "producedAgent",
-        "deployerApi",
+        "agentDeployer",
         "llm",
         "llmKeyRegistry"
       ],
@@ -649,7 +630,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0009-factory-ui-without-conversation.md",
+      "adr": "design/architecture/decisions/0008-factory-ui-without-conversation.md",
       "elements": [
         "factoryUi",
         "keycloak",
@@ -663,7 +644,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0010-a-requested-company-tool-is-a-companytool-without-a-toolset.md",
+      "adr": "design/architecture/decisions/0009-a-requested-company-tool-is-a-companytool-without-a-toolset.md",
       "elements": [
         "toolRequests",
         "validatedMcpCatalog",
@@ -677,7 +658,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0011-the-assistant-reads-the-requested-tools.md",
+      "adr": "design/architecture/decisions/0010-the-assistant-reads-the-requested-tools.md",
       "elements": [
         "assistant",
         "mcpToolsServer",
@@ -688,7 +669,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0012-the-factory-api-and-the-assistant-s-tools-require-the-person-s-keycloak-token.md",
+      "adr": "design/architecture/decisions/0011-the-factory-api-and-the-assistant-s-tools-require-the-person-s-keycloak-token.md",
       "elements": [
         "agentChat",
         "assistant",
@@ -704,10 +685,10 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0014-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md",
+      "adr": "design/architecture/decisions/0012-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md",
       "elements": [
         "vault",
-        "deployerApi",
+        "agentDeployer",
         "agentPublication",
         "producedAgent"
       ],
@@ -716,12 +697,12 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0015-publication-groups-listed-in-the-factory-configuration.md",
+      "adr": "design/architecture/decisions/0013-publication-groups-listed-in-the-factory-configuration.md",
       "elements": [
         "agentPublication",
         "mcpToolsServer",
         "assistant",
-        "deployerApi",
+        "agentDeployer",
         "agentRegistry"
       ],
       "model": null,
@@ -729,12 +710,12 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0016-the-factory-deactivates-a-published-agent-whose-company-tool-the-it-withdrew.md",
+      "adr": "design/architecture/decisions/0014-the-factory-deactivates-a-published-agent-whose-company-tool-the-it-withdrew.md",
       "elements": [
         "agentPublication",
         "validatedMcpCatalog",
         "agentWorkspaces",
-        "deployerApi",
+        "agentDeployer",
         "agentRegistry",
         "restApi"
       ],
@@ -743,7 +724,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0017-a-tool-request-under-the-name-of-another-team-s-tool-is-refused-as-a-taken-name.md",
+      "adr": "design/architecture/decisions/0015-a-tool-request-under-the-name-of-another-team-s-tool-is-refused-as-a-taken-name.md",
       "elements": [
         "mcpToolsServer",
         "toolRequests",
@@ -754,7 +735,7 @@
     },
     {
       "status": "consistent",
-      "adr": "design/architecture/decisions/0018-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md",
+      "adr": "design/architecture/decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md",
       "elements": [
         "keycloak",
         "restApi",
@@ -766,6 +747,24 @@
         "agentCreator",
         "it",
         "platformAdmin"
+      ],
+      "model": null,
+      "summary": "the model matches the decision"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md",
+      "elements": [
+        "agentDeployer",
+        "agentPublication",
+        "agentRegistry",
+        "dockerProxy",
+        "dockerEngine",
+        "imageRegistry",
+        "producedAgent",
+        "vault",
+        "llmKeyRegistry",
+        "workspaceVolume"
       ],
       "model": null,
       "summary": "the model matches the decision"

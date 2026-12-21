@@ -1,4 +1,4 @@
-@ADR-9
+@ADR-8
 Feature: List the tool requests
   Paul sees the tools that agents are waiting for, next to the validated MCP servers: what each tool must do, where
   it stands, and which agents need it.

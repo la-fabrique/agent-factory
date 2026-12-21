@@ -3,7 +3,7 @@ name: Give their access to the tools of a published agent
 status: done
 milestone: F9
 priority: 14
-adr: [19]
+adr: [17]
 packages: [factory-api]
 ---
 

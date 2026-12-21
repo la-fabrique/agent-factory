@@ -3,7 +3,7 @@ name: Change an agent
 status: done
 milestone: B6
 priority: 10
-adr: [2, 4, 5, 19]
+adr: [2, 4, 5, 17]
 packages: [factory-builder-agent, factory-api]
 ---
 
