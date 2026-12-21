@@ -13,9 +13,10 @@ Then('the factory names the app {string} {string}', async ({ page }, app: string
 });
 
 Then('the menu of the factory gathers the other apps under {string}', async ({ page }, title: string) => {
-    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    const otherApps = page.getByRole('navigation', { name: title, exact: true });
+    await expect(otherApps.locator(`a[href="${APP_ADDRESSES.Intranet}"]`)).toBeVisible();
 });
 
 Then('the menu of the factory keeps its own text {string}', async ({ page }, text: string) => {
-    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: text, exact: true })).toBeVisible();
 });
