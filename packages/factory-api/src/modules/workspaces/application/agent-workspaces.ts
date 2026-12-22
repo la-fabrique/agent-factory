@@ -20,6 +20,27 @@ export class AgentWorkspaces {
         return isValidAgentName(name) ? this.storage.uidOf(name) : Promise.resolve(undefined);
     }
 
+    /** What read gives of the agent, with the uid it was read under, absent when the storage cannot give one; undefined
+     * for an agent without a workspace. */
+    async readUnderUid<T>(name: string, read: () => Promise<T>): Promise<{ uid?: string; value: T } | undefined> {
+        const before = await this.identityOf(name);
+        if (before === undefined) return undefined;
+        const value = await read();
+        // The agent may be deleted and its name given again meanwhile: what was read would pass for the new agent's.
+        const after = await this.identityOf(name);
+        return after !== undefined && after.uid === before.uid ? { ...after, value } : this.readUnderUid(name, read);
+    }
+
+    // Reading a uid may write a missing one: a full or read-only volume must not keep Paul from reading his agent.
+    private async identityOf(name: string): Promise<{ uid?: string } | undefined> {
+        try {
+            const uid = await this.uidOf(name);
+            return uid === undefined ? undefined : { uid };
+        } catch {
+            return {};
+        }
+    }
+
     /** The last checked definition of the agent, undefined without one. */
     draftOf(name: string): Promise<string | undefined> {
         return isValidAgentName(name) ? this.storage.read(name, definitionPath(name)) : Promise.resolve(undefined);

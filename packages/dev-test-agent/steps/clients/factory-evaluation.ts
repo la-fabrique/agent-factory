@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { CompanyToolSummary } from './factory.ts';
 import { personTokenFor } from './oidc.ts';
 
 /** What the factory gives an evaluator: the agent to evaluate, or why it may not be evaluated. */
@@ -32,6 +33,43 @@ export async function askAgentToEvaluate(agent: string): Promise<AgentToEvaluate
     if (response.status === 409) return { status: 'refused', reason: String(body.error), uid: String(body.uid) };
     if (response.status === 404 && body.unknown === true) return { status: 'unknown', reason: String(body.error) };
     throw new Error(`agent to evaluate: HTTP ${response.status} ${JSON.stringify(body)}`);
+}
+
+/** What an evaluator reads of an agent: the content of each file by its path, its tools, and the uid of every answer. */
+export type AgentReading =
+    | { status: 'read'; uids: string[]; files: Map<string, string>; tools: CompanyToolSummary[]; rawTools: string }
+    | { status: 'unknown' };
+
+type Answer<T> = { status: 'read'; body: T & { uid: string }; raw: string } | { status: 'missing' | 'unknown' };
+
+async function readFor<T>(agent: string, path: string): Promise<Answer<T>> {
+    const response = await fetch(agentUrl(agent, path), await asTheEvaluatorFor('paul'));
+    const raw = await response.text();
+    if (response.status === 200) return { status: 'read', body: JSON.parse(raw), raw };
+    if (response.status === 404) return { status: JSON.parse(raw).unknown === true ? 'unknown' : 'missing' };
+    throw new Error(`reading ${path} of ${agent}: HTTP ${response.status} ${raw}`);
+}
+
+const readFileFor = (agent: string, path: string) => readFor<{ content: string }>(agent, `files/${encodeURIComponent(path)}`);
+
+export async function readAgentAsEvaluator(agent: string): Promise<AgentReading> {
+    const [listed, tools] = await Promise.all([readFor<{ files: string[] }>(agent, 'files'), readFor<{ tools: CompanyToolSummary[] }>(agent, 'tools')]);
+    if (listed.status === 'unknown' && tools.status === 'unknown') return { status: 'unknown' };
+    if (listed.status !== 'read' || tools.status !== 'read') throw new Error(`reading ${agent}: files ${listed.status}, tools ${tools.status}`);
+    const files = new Map<string, string>();
+    const uids = [listed.body.uid, tools.body.uid];
+    for (const path of listed.body.files) {
+        const file = await readFileFor(agent, path);
+        if (file.status !== 'read') throw new Error(`reading ${path} of ${agent}: ${file.status}`);
+        files.set(path, file.body.content);
+        uids.push(file.body.uid);
+    }
+    return { status: 'read', uids, files, tools: tools.body.tools, rawTools: tools.raw };
+}
+
+/** Whether the agent has the file, or is not known at all. */
+export async function lookForFileAsEvaluator(agent: string, path: string): Promise<'read' | 'missing' | 'unknown'> {
+    return (await readFileFor(agent, path)).status;
 }
 
 /** outOfDate: an example changed since the evaluation, as the evaluator tells the factory. */

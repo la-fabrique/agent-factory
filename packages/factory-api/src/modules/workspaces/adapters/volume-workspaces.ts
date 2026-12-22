@@ -47,17 +47,22 @@ export class VolumeWorkspaces implements WorkspaceStorage {
     // whole in a temporary file then linked into place: link fails if the file exists, so two first reads at once
     // agree on one uid, and no reader ever sees a half-written one.
     async uidOf(name: string): Promise<string | undefined> {
-        if (!(await stat(this.workspace(name)).catch(() => undefined))?.isDirectory()) return undefined;
-        const known = await readIfAny(this.uidFile(name));
+        if (!(await stat(this.workspace(name)).catch(undefinedIfMissing))?.isDirectory()) return undefined;
+        const known = await this.keptUid(name);
         if (known) return known;
         await this.writeUid(name, (tmp, file) =>
             link(tmp, file).catch(async (error: NodeJS.ErrnoException) => {
                 if (error.code !== 'EEXIST') throw error;
                 // An empty file left by a crash is no uid: replace it.
-                if (!(await readIfAny(file))) await rename(tmp, file);
+                if (!(await this.keptUid(name))) await rename(tmp, file);
             })
         );
-        return readIfAny(this.uidFile(name));
+        return this.keptUid(name);
+    }
+
+    // A uid file that cannot be read now must neither pass for a deleted agent nor be replaced by a new uid.
+    private keptUid(name: string): Promise<string | undefined> {
+        return readFile(this.uidFile(name), 'utf8').catch(undefinedIfMissing);
     }
 
     private async writeUid(name: string, place: (tmp: string, file: string) => Promise<void>): Promise<void> {
@@ -168,6 +173,10 @@ export class VolumeWorkspaces implements WorkspaceStorage {
 
 // A folder at the file's path reads as no file, like a missing one.
 const readIfAny = (path: string): Promise<string | undefined> => readFile(path, 'utf8').catch(() => undefined);
+
+function undefinedIfMissing(error: NodeJS.ErrnoException): undefined {
+    if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+}
 
 // Each file counts by its path, its size and its bytes: two folders share a digest only with the same files.
 async function contentDigestOf(root: string): Promise<string> {

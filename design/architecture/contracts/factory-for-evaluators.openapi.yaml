@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Factory for evaluators — what the factory offers any evaluator
-  version: "0.1.0"
+  version: "0.2.0"
   description: |
-    An evaluator reads from the factory the agents and the agent to evaluate, then gives the factory
-    the result. The factory never calls an evaluator: any evaluator that honours this contract can be
-    attached to it.
+    An evaluator reads from the factory the agents, the files of an agent's workspace, what its company
+    tools do and the agent to evaluate, then gives the factory the result. It changes nothing else: it
+    never writes in a workspace. The factory never calls an evaluator: any evaluator that honours this
+    contract can be attached to it.
 
     - Every call carries the token of the person who asked, as the assistant or the evaluator's web
       app relays it: audience `factory-api`, realm role `agent-editor`. The factory reads the person's
@@ -13,8 +14,12 @@ info:
     - An evaluator keeps its data under the agent's uid, never its name: a name may be taken again by
       another agent once the first is deleted. It drops its data of an agent only when the factory
       answers `404` with `unknown: true`; any other refusal may be passing.
+    - The files and the tools of an agent come without `uid` when the factory's storage cannot give it
+      for now. The evaluator then cannot tell which agent they belong to: it keeps nothing of them and
+      asks again later.
     - A factory with no evaluator attached answers `404` without `unknown` to the two evaluation
-      routes, and takes no result.
+      routes (`to-evaluate` and `evaluation`), and takes no result. The other routes also serve the
+      factory's own web app: they answer the same with or without an evaluator.
 servers:
   - url: http://factory-api:8080
     description: default address on the platform network
@@ -47,6 +52,99 @@ paths:
                           description: Absent for an agent published without the factory, which cannot be evaluated.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/agents/{agent}/files:
+    parameters:
+      - $ref: "#/components/parameters/Agent"
+    get:
+      operationId: listAgentFiles
+      summary: The files of the agent's workspace
+      description: |
+        An agent without a definition yet can be read too. `need.md` holds what the agent is for and
+        `<agent>.yaml` its last accepted definition; each is listed only once written.
+      responses:
+        "200":
+          description: Every file of the workspace, folders included
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentFiles" }
+              examples:
+                supportRh:
+                  value:
+                    agent: support-rh
+                    uid: 0b6f6a1e-7f1c-4b1e-9a55-2d0f0c7b8e21
+                    files: [need.md, support-rh.yaml]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UnknownAgent" }
+        "503":
+          description: The files cannot be read now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/agents/{agent}/files/{path}:
+    parameters:
+      - $ref: "#/components/parameters/Agent"
+      - name: path
+        in: path
+        required: true
+        description: The file's path as listed; its slashes may be percent-encoded or not.
+        schema: { type: string }
+    get:
+      operationId: readAgentFile
+      summary: The content of a file of the agent's workspace
+      responses:
+        "200":
+          description: The file
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentFile" }
+              examples:
+                need:
+                  value:
+                    agent: support-rh
+                    uid: 0b6f6a1e-7f1c-4b1e-9a55-2d0f0c7b8e21
+                    path: need.md
+                    content: Answers about leave and RTT days
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: |
+            `unknown: true`: the factory no longer knows the agent, and the evaluator may drop its data.
+            Without it: the agent has no such file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFound" }
+  /api/agents/{agent}/tools:
+    parameters:
+      - $ref: "#/components/parameters/Agent"
+    get:
+      operationId: listAgentTools
+      summary: The company tools the agent uses and what each one does, never its access
+      description: |
+        Read from the agent's last accepted definition, empty without one. Unlike `to-evaluate`, it does
+        not check that the person's teams may still use them. A tool the company no longer has is left out.
+      responses:
+        "200":
+          description: The tools
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentTools" }
+              examples:
+                supportRh:
+                  value:
+                    uid: 0b6f6a1e-7f1c-4b1e-9a55-2d0f0c7b8e21
+                    tools:
+                      - name: rh-documents
+                        title: HR documents
+                        description: Searches the HR documents
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/UnknownAgent" }
+        "503":
+          description: The company tools or the agent's definition cannot be read now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/agents/{agent}/to-evaluate:
     parameters:
       - $ref: "#/components/parameters/Agent"
@@ -136,10 +234,53 @@ components:
       description: No valid token
     Forbidden:
       description: The person is not an agent creator
+    UnknownAgent:
+      description: |
+        `unknown: true`: the factory no longer knows the agent, and the evaluator may drop its data.
+        Without it: another refusal.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/NotFound" }
   schemas:
     AgentName:
       type: string
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+    ReadUid:
+      type: string
+      format: uuid
+      description: The agent the answer belongs to. Absent when the factory cannot give it for now; keep nothing of such an answer.
+    AgentFiles:
+      type: object
+      required: [agent, files]
+      properties:
+        agent: { $ref: "#/components/schemas/AgentName" }
+        uid: { $ref: "#/components/schemas/ReadUid" }
+        files:
+          type: array
+          description: Paths relative to the workspace
+          items: { type: string }
+    AgentFile:
+      type: object
+      required: [agent, path, content]
+      properties:
+        agent: { $ref: "#/components/schemas/AgentName" }
+        uid: { $ref: "#/components/schemas/ReadUid" }
+        path: { type: string }
+        content: { type: string }
+    AgentTools:
+      type: object
+      required: [tools]
+      properties:
+        uid: { $ref: "#/components/schemas/ReadUid" }
+        tools:
+          type: array
+          items:
+            type: object
+            required: [name, title, description]
+            properties:
+              name: { type: string }
+              title: { type: string }
+              description: { type: string }
     AgentToEvaluate:
       type: object
       required: [name, uid, digest, llm, tools]

@@ -93,6 +93,7 @@ Given('the IT has withdrawn the tool {quoted} from the HR team', async (title: s
 
 When('the evaluator asks the factory for the agent {quoted} to evaluate', async function (this: ScenarioWorld, agent: string) {
     this.agentToEvaluate = await askAgentToEvaluate(agent);
+    this.evaluatorAnswer = this.agentToEvaluate.status;
 });
 
 Then('the evaluator gets the last definition of the agent {quoted} and its identity', async function (this: ScenarioWorld, agent: string) {
@@ -113,7 +114,7 @@ Then('the evaluator is told why the agent {quoted} may not be evaluated', functi
 });
 
 Then('the evaluator is told that the factory no longer knows the agent {quoted}', function (this: ScenarioWorld, _agent: string) {
-    assert.equal(this.agentToEvaluate?.status, 'unknown', JSON.stringify(this.agentToEvaluate));
+    assert.equal(this.evaluatorAnswer, 'unknown');
 });
 
 // The factory's web app shows the evaluation, its page and its tab, only as the factory's settings say.

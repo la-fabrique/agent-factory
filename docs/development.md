@@ -322,8 +322,8 @@ declared ready. A new draft never reaches the agent; the versions stay until the
 
 Evaluation is optional: the factory works without an evaluator, and an agent is then declared ready and published
 without an evaluation. `EVALUATION_REQUIRED=true` on factory-api attaches an evaluator: only then does factory-api open
-its routes for evaluators, show the result, and refuse `declare_agent_ready` on a failing example. Otherwise
-(`false` or empty; `false` in the development stack; any other value stops factory-api at start) those routes answer `404` without `unknown`, and no result kept from before counts.
+its two evaluation routes (`to-evaluate` and `evaluation`), show the result, and refuse `declare_agent_ready` on a
+failing example. Otherwise (`false` or empty; `false` in the development stack; any other value stops factory-api at start) those routes answer `404` without `unknown`, and no result kept from before counts.
 The factory never calls the evaluator: the evaluator reads the agent from the factory and gives it the result. The
 scenarios (`compose.test.yml`) attach one and play it themselves, through those routes.
 
@@ -340,6 +340,12 @@ leads to the evaluator's screens.
 factory-api, for evaluators, with the person's token (audience `factory-api`, role `agent-editor`), as written in
 `design/architecture/contracts/factory-for-evaluators.openapi.yaml`:
 
+- `GET /api/agents/<name>/files[/<path>]` and `GET /api/agents/<name>/tools`: the files of the agent's workspace, and
+  the name, title and description of its company tools, never their access. The factory UI reads them too, so they
+  answer with or without an evaluator, and for an agent without a definition. Each answer carries the agent's `uid`,
+  absent only when the volume cannot give or keep it (full or read-only, for instance); `404` with `unknown: true` when
+  the factory does not know the agent, without it when only the file is missing; `503` when the list of files or the
+  tools cannot be read.
 - `GET /api/agents/<name>/to-evaluate`: the agent's uid, the digest of its last accepted definition, its LLM models and
   the names of its company tools, once checked as a publication does (still prepared, still for the creator's teams,
   access entered); `409` with the uid and the reason when it may not be evaluated, `404` when the factory does not know

@@ -1,10 +1,12 @@
 import type { IncomingMessage } from 'node:http';
 import { type ListCompanyTools, summaryOf } from '../../modules/catalog/index.ts';
 import type { ReadAgentTools } from '../../modules/definitions/index.ts';
+import type { AgentWorkspaces } from '../../modules/workspaces/index.ts';
 import { groupsOf } from '../../shared/keycloak-access-token.ts';
 import { pathOf, type RequestHandler, sendJson } from '../http/index.ts';
+import { sendUnknownAgent } from './unknown-agent.ts';
 
-export type CompanyToolsUseCases = { listCompanyTools: ListCompanyTools; readAgentTools: ReadAgentTools };
+export type CompanyToolsUseCases = { listCompanyTools: ListCompanyTools; readAgentTools: ReadAgentTools; workspaces: AgentWorkspaces };
 
 const COMPANY_TOOLS = '/api/company-tools';
 const COMPANY_TOOL = /^\/api\/company-tools\/([^/]+)$/;
@@ -39,7 +41,10 @@ async function sendTool(useCases: CompanyToolsUseCases, request: IncomingMessage
 }
 
 async function sendAgentTools(useCases: CompanyToolsUseCases, agent: string, response: Parameters<RequestHandler>[1]): Promise<void> {
-    const tools = await useCases.readAgentTools.toolsOf(agent);
-    if (tools === undefined) return sendJson(response, 404, { error: `no agent « ${agent} »` });
-    sendJson(response, 200, { tools });
+    const read = await useCases.workspaces.readUnderUid(agent, () => useCases.readAgentTools.toolsOf(agent));
+    if (read === undefined) return sendUnknownAgent(response, `no agent « ${agent} »`);
+    const { uid, value: tools } = read;
+    // The agent is known but its definition is not: an empty list would pass for an agent without tools.
+    if (tools === undefined) return sendJson(response, 503, { error: `the tools of the agent « ${agent} » cannot be read now` });
+    sendJson(response, 200, { uid, tools });
 }
