@@ -7,7 +7,8 @@ export interface WorkspaceStorage {
     names(): Promise<string[]>;
     /** Creates the workspace with a new uid; false when it already exists, so two starts never share one. A deleted name is free again. */
     create(name: string): Promise<boolean>;
-    /** The agent's uid, given once when missing; undefined without a workspace. Never given again, even to a new agent of the same name. */
+    /** The agent's uid, given once when missing; undefined without a workspace. Never given again, even to a new agent of the same name.
+     * Rejects when the storage cannot tell: undefined would pass for a deleted agent. */
     uidOf(name: string): Promise<string | undefined>;
     /** Every file of the workspace, by path relative to it; undefined when the workspace does not exist. */
     files(name: string): Promise<string[] | undefined>;

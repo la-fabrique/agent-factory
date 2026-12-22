@@ -43,5 +43,8 @@ async function sendTool(useCases: CompanyToolsUseCases, request: IncomingMessage
 async function sendAgentTools(useCases: CompanyToolsUseCases, agent: string, response: Parameters<RequestHandler>[1]): Promise<void> {
     const read = await useCases.workspaces.readUnderUid(agent, () => useCases.readAgentTools.toolsOf(agent));
     if (read === undefined) return sendUnknownAgent(response, `no agent « ${agent} »`);
-    sendJson(response, 200, { uid: read.uid, tools: read.value ?? [] });
+    const { uid, value: tools } = read;
+    // The agent is known but its definition is not: an empty list would pass for an agent without tools.
+    if (tools === undefined) return sendJson(response, 503, { error: `the tools of the agent « ${agent} » cannot be read now` });
+    sendJson(response, 200, { uid, tools });
 }

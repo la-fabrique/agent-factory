@@ -14,6 +14,9 @@ info:
     - An evaluator keeps its data under the agent's uid, never its name: a name may be taken again by
       another agent once the first is deleted. It drops its data of an agent only when the factory
       answers `404` with `unknown: true`; any other refusal may be passing.
+    - The files and the tools of an agent come without `uid` when the factory's storage cannot give it
+      for now. The evaluator then cannot tell which agent they belong to: it keeps nothing of them and
+      asks again later.
     - A factory with no evaluator attached answers `404` without `unknown` to the two evaluation
       routes (`to-evaluate` and `evaluation`), and takes no result. The other routes also serve the
       factory's own web app: they answer the same with or without an evaluator.
@@ -73,6 +76,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/UnknownAgent" }
+        "503":
+          description: The files cannot be read now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/agents/{agent}/files/{path}:
     parameters:
       - $ref: "#/components/parameters/Agent"
@@ -133,7 +141,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/UnknownAgent" }
         "503":
-          description: The company tools cannot be read now
+          description: The company tools or the agent's definition cannot be read now
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -237,29 +245,33 @@ components:
     AgentName:
       type: string
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+    ReadUid:
+      type: string
+      format: uuid
+      description: The agent the answer belongs to. Absent when the factory cannot give it for now; keep nothing of such an answer.
     AgentFiles:
       type: object
-      required: [agent, uid, files]
+      required: [agent, files]
       properties:
         agent: { $ref: "#/components/schemas/AgentName" }
-        uid: { type: string, format: uuid }
+        uid: { $ref: "#/components/schemas/ReadUid" }
         files:
           type: array
           description: Paths relative to the workspace
           items: { type: string }
     AgentFile:
       type: object
-      required: [agent, uid, path, content]
+      required: [agent, path, content]
       properties:
         agent: { $ref: "#/components/schemas/AgentName" }
-        uid: { type: string, format: uuid }
+        uid: { $ref: "#/components/schemas/ReadUid" }
         path: { type: string }
         content: { type: string }
     AgentTools:
       type: object
-      required: [uid, tools]
+      required: [tools]
       properties:
-        uid: { type: string, format: uuid }
+        uid: { $ref: "#/components/schemas/ReadUid" }
         tools:
           type: array
           items:

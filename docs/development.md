@@ -342,8 +342,10 @@ factory-api, for evaluators, with the person's token (audience `factory-api`, ro
 
 - `GET /api/agents/<name>/files[/<path>]` and `GET /api/agents/<name>/tools`: the files of the agent's workspace, and
   the name, title and description of its company tools, never their access. The factory UI reads them too, so they
-  answer with or without an evaluator, and for an agent without a definition. Each answer carries the agent's `uid`;
-  `404` with `unknown: true` when the factory does not know the agent, without it when only the file is missing.
+  answer with or without an evaluator, and for an agent without a definition. Each answer carries the agent's `uid`,
+  absent only when the volume cannot give or keep it (full or read-only, for instance); `404` with `unknown: true` when
+  the factory does not know the agent, without it when only the file is missing; `503` when the list of files or the
+  tools cannot be read.
 - `GET /api/agents/<name>/to-evaluate`: the agent's uid, the digest of its last accepted definition, its LLM models and
   the names of its company tools, once checked as a publication does (still prepared, still for the creator's teams,
   access entered); `409` with the uid and the reason when it may not be evaluated, `404` when the factory does not know

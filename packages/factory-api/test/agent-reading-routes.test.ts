@@ -89,6 +89,36 @@ describe('reading an agent as an evaluator does', () => {
     });
 });
 
+describe('reading an agent when the volume fails', () => {
+    const fail = () => Promise.reject(new Error('EIO'));
+
+    it('still gives the files and the tools, without a uid, when the uid cannot be kept', async () => {
+        const { storage, workspaces, read } = await factory();
+        await workspaces.saveDefinition('support-rh', DEFINITION);
+        storage.uidOf = fail;
+        assert.deepEqual(await read('support-rh/files'), { status: 200, body: { agent: 'support-rh', files: ['need.md', 'support-rh.yaml'] } });
+        assert.deepEqual(await read('support-rh/files/need.md'), { status: 200, body: { agent: 'support-rh', path: 'need.md', content: NEED } });
+        const { status, body } = await read('support-rh/tools');
+        assert.equal(status, 200);
+        assert.deepEqual(Object.keys(body), ['tools']);
+    });
+
+    for (const [uid, failures] of [
+        ['with its uid', {}],
+        ['without its uid', { uidOf: fail }]
+    ] as const) {
+        it(`does not pass an agent whose workspace cannot be read for an unknown or empty one, ${uid}`, async () => {
+            const { storage, read } = await factory();
+            Object.assign(storage, { names: async () => [], files: async () => undefined }, failures);
+            for (const path of ['files', 'tools']) {
+                const { status, body } = await read(`support-rh/${path}`);
+                assert.equal(status, 503, path);
+                assert.deepEqual(Object.keys(body), ['error'], path);
+            }
+        });
+    }
+});
+
 describe('reading an agent while another one takes its name', () => {
     it('never gives what it read of the first agent under the uid of the second', async () => {
         const { storage, workspaces } = await factory();

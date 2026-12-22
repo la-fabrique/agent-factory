@@ -18,7 +18,9 @@ export function createWorkspaceHandler(readWorkspace: ReadWorkspace, workspaces:
         if (!agent || path === '') return notFound(response);
         if (path === undefined) {
             const read = await workspaces.readUnderUid(agent, () => readWorkspace.files(agent));
-            return read === undefined ? unknownAgent(response, agent) : send(response, { agent, uid: read.uid, files: read.value ?? [] });
+            if (read === undefined) return unknownAgent(response, agent);
+            const { uid, value: files } = read;
+            return files === undefined ? unreadable(response, agent) : send(response, { agent, uid, files });
         }
         const read = await workspaces.readUnderUid(agent, () => readWorkspace.file(agent, path));
         if (read === undefined) return unknownAgent(response, agent);
@@ -44,6 +46,12 @@ function send(response: Parameters<RequestHandler>[1], body: object): true {
 
 function notFound(response: Parameters<RequestHandler>[1], error = 'introuvable'): true {
     sendJson(response, 404, { error });
+    return true;
+}
+
+// The agent is known but its files are not: an empty list would pass for an agent without files.
+function unreadable(response: Parameters<RequestHandler>[1], agent: string): true {
+    sendJson(response, 503, { error: `les fichiers de l'agent « ${agent} » ne peuvent pas être lus pour le moment` });
     return true;
 }
 

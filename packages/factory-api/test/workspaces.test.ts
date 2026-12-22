@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -194,6 +194,22 @@ describe('agent uid on the volume', () => {
             await mkdir(join(dir, '.uids'));
             await writeFile(join(dir, '.uids', 'support-rh'), '');
             assert.match((await storage.uidOf('support-rh')) ?? '', /^[0-9a-f-]{36}$/);
+        }));
+
+    it('does not take a workspace it cannot look at for a missing one', () =>
+        volume(async (storage, dir) => {
+            // A link to itself fails with ELOOP, whoever runs the test.
+            await symlink('support-rh', join(dir, 'support-rh'));
+            await assert.rejects(storage.uidOf('support-rh'), { code: 'ELOOP' });
+        }));
+
+    it('does not replace a uid it cannot read', () =>
+        volume(async (storage, dir) => {
+            await mkdir(join(dir, 'support-rh'));
+            await mkdir(join(dir, '.uids'));
+            await symlink('support-rh', join(dir, '.uids', 'support-rh'));
+            await assert.rejects(storage.uidOf('support-rh'), { code: 'ELOOP' });
+            assert.deepEqual(await readdir(join(dir, '.uids')), ['support-rh']);
         }));
 
     it('gives no uid to an agent without a workspace', () => volume(async storage => assert.equal(await storage.uidOf('support-rh'), undefined)));
