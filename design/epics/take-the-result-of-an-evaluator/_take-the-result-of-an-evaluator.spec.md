@@ -26,6 +26,8 @@ never calls the evaluator.
 ## Business rules
 
 - The factory gives an evaluator the agent to evaluate, or why it may not be evaluated
+- An evaluator reads what the agent is for, how it is built and what its tools do, without changing it
+- An evaluator never mixes two agents that had the same name
 - The factory shows the last result an evaluator gave next to the agent
 - A new definition makes the result out of date
 - Without an evaluator, the factory refuses a result
@@ -45,4 +47,7 @@ never calls the evaluator.
   keeps its own page of the last result, which leads to the evaluator's.
 - A result is taken from any call with the token of an agent creator (role `agent-editor`), the token the evaluator
   relays: every agent creator sees and works on every agent.
+- An evaluator reads an agent before it has a definition: its need may already be written, enough to prepare examples.
+- Reading an agent does not check the company rules, only giving it to evaluate does: a tool withdrawn from Paul's team
+  is still described, but the agent may not be evaluated with it.
 - The rule on failing examples moved from the epic "Evaluate an agent" (F7) to this epic.

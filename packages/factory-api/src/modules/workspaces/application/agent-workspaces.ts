@@ -20,6 +20,15 @@ export class AgentWorkspaces {
         return isValidAgentName(name) ? this.storage.uidOf(name) : Promise.resolve(undefined);
     }
 
+    /** What read gives of the agent, with the uid it was read under; undefined for an agent without a workspace. */
+    async readUnderUid<T>(name: string, read: () => Promise<T>): Promise<{ uid: string; value: T } | undefined> {
+        const uid = await this.uidOf(name);
+        if (uid === undefined) return undefined;
+        const value = await read();
+        // The agent may be deleted and its name given again meanwhile: what was read would pass for the new agent's.
+        return (await this.uidOf(name)) === uid ? { uid, value } : this.readUnderUid(name, read);
+    }
+
     /** The last checked definition of the agent, undefined without one. */
     draftOf(name: string): Promise<string | undefined> {
         return isValidAgentName(name) ? this.storage.read(name, definitionPath(name)) : Promise.resolve(undefined);

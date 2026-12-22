@@ -3,6 +3,7 @@ import type { AgentEvaluations, GiveAgentToEvaluate, TakeEvaluationResult } from
 import type { Json } from '../../shared/json.ts';
 import { groupsOf } from '../../shared/keycloak-access-token.ts';
 import { pathOf, type RequestHandler, readJsonWithin, sendJson, TOO_LARGE } from '../http/index.ts';
+import { sendUnknownAgent } from './unknown-agent.ts';
 
 // A result carries each example with the reason it fails: hundreds of them fit.
 const MAX_RESULT_BYTES = 1024 * 1024;
@@ -28,7 +29,7 @@ export function createEvaluationHandler(useCases: EvaluationUseCases): RequestHa
         const route = `${request.method} ${match[2]}`;
         const { evaluator } = useCases;
         if (route !== 'GET evaluation' && route !== 'GET to-evaluate' && route !== 'PUT evaluation') return false;
-        // Not the word an evaluator drops its data on: a factory without an evaluator never says an agent is gone.
+        // Not the word an evaluator drops its data on: the agent itself may still be there.
         if (evaluator === undefined) sendJson(response, 404, { error: 'aucun évaluateur n’est rattaché à la factory' });
         else if (route === 'GET evaluation') sendJson(response, 200, { agent, ...(await useCases.evaluations.viewOf(agent)) });
         else if (route === 'GET to-evaluate') await giveAgentToEvaluate(evaluator.giveAgentToEvaluate, agent, request, response);
@@ -39,8 +40,7 @@ export function createEvaluationHandler(useCases: EvaluationUseCases): RequestHa
 
 async function giveAgentToEvaluate(useCase: GiveAgentToEvaluate, agent: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
     const given = await useCase.execute({ agent, creatorTeams: groupsOf(request.headers.authorization) });
-    // unknown: an evaluator drops what it kept of the agent only on this word, never on any 404.
-    if (given.status === 'unknown') sendJson(response, 404, { error: given.reason, unknown: true });
+    if (given.status === 'unknown') sendUnknownAgent(response, given.reason);
     else if (given.status === 'refused') sendJson(response, 409, { error: given.reason, name: given.name, uid: given.uid });
     else sendJson(response, 200, { name: given.name, uid: given.uid, ...given.agent });
 }

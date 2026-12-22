@@ -139,11 +139,14 @@ Then('Paul reads what the tool {quoted} does', function (this: ScenarioWorld, ti
     assert.equal(shown?.description, toolOf(title).description);
 });
 
-Then('nothing the factory shows holds the access of the tool {quoted}', function (this: ScenarioWorld, title: string) {
-    const raw = this.companyTools?.raw ?? '';
+export function assertHoldsNoAccess(raw: string, title: string): void {
     for (const secret of [toolOf(title).variable, keyOf(title), PAYROLL, 'Authorization']) {
         assert.ok(!raw.includes(secret), `the factory shows "${secret}": ${raw}`);
     }
+}
+
+Then('nothing the factory shows holds the access of the tool {quoted}', function (this: ScenarioWorld, title: string) {
+    assertHoldsNoAccess(this.companyTools?.raw ?? '', title);
 });
 
 // On the page of a tool, the agents that use it; on the page of an agent, the tools it uses.

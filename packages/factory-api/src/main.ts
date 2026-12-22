@@ -201,12 +201,12 @@ const server = createHttpServer(
             },
             { chatUrl }
         ),
-        createWorkspaceHandler(new ReadWorkspace(storage)),
+        createWorkspaceHandler(new ReadWorkspace(storage), workspaces),
         createEvaluationHandler({
             evaluations,
             evaluator: evaluatorAttached ? { giveAgentToEvaluate, takeEvaluationResult: new TakeEvaluationResult(workspaces) } : undefined
         }),
-        createCompanyToolsHandler({ listCompanyTools, readAgentTools }),
+        createCompanyToolsHandler({ listCompanyTools, readAgentTools, workspaces }),
         createToolRequestsHandler(followToolRequests),
         createSettingsHandler({ chatUrl, evaluation: evaluatorAttached }, listAppLinks)
     ],

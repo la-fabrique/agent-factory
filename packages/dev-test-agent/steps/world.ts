@@ -3,7 +3,7 @@ import { removeDeployedAgent } from './clients/agent-deployer.ts';
 import { listFactoryPublishedAgents, SOMEONE as PAUL, sendToAgent } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
 import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
-import type { AgentToEvaluate } from './clients/factory-evaluation.ts';
+import type { AgentReading, AgentToEvaluate } from './clients/factory-evaluation.ts';
 import { removeScenarioTools } from './clients/it.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
 import { selectLlmKeyRegistryScenario } from './clients/llm-key-registry.ts';
@@ -44,6 +44,10 @@ export class ScenarioWorld extends World {
     resultTaken: boolean | undefined;
     /** What the factory gave an evaluator that asked for an agent to evaluate. */
     agentToEvaluate: AgentToEvaluate | undefined;
+    /** What an evaluator read of an agent in the factory. */
+    agentReading: AgentReading | undefined;
+    /** How the factory answered the last thing an evaluator asked, whatever it was. */
+    evaluatorAnswer: (AgentToEvaluate | AgentReading)['status'] | 'missing' | undefined;
     /** Why the factory refused to declare the agent ready. */
     readyRefusal: string | undefined;
     /** Why the factory did not delete the agent. */
