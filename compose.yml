@@ -82,7 +82,7 @@ services:
   # runtime) with its own Keycloak client. Only a token with the agent-publisher role, for the agent-deployer audience,
   # may call it.
   agent-deployer:
-    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.2
+    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.3
     environment:
       - KEYCLOAK_ISSUER
       - DEPLOYER_CLIENT_ID
@@ -104,11 +104,7 @@ services:
       - AGENTS_PROJECT=${COMPOSE_PROJECT_NAME}
       # The factory's database, where the deployer reads the published versions with its own role.
       - FACTORY_DATABASE_URL
-      # Asked by this release, which reads the versions on a volume the factory no longer writes: it starts, but
-      # publishes no agent before a release that reads the database.
-      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
-      # For that next release: the volume below, by the name Docker knows. Each agent mounts only its own folder of it,
-      # read-only.
+      # The volume below, by the name Docker knows. Each agent mounts only its own folder of it, read-only.
       - AGENT_FILES_VOLUME=${COMPOSE_PROJECT_NAME}_deployer-agent-files
     volumes:
       - deployer-agent-files:/agent-files
