@@ -106,6 +106,7 @@ Paul's token.
 | `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
 | `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; the assistant, the published agents and factory-api take their binary from it |
 | `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up` before Compose; the scenarios run no published agent |
+| `npm run produced-agent:check` | build that image, then start one agent on it until it is healthy, without the agent deployer (CI `scenarios` job) |
 | `npm run images:build [-- [--push] <repository> <tag>...]` | build Docker Agent if needed, then the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |

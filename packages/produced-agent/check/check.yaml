@@ -1,0 +1,11 @@
+agents:
+  root:
+    model: haiku
+    description: Checks the image
+    instruction: Reply to the person.
+    toolsets:
+      - type: shell
+models:
+  haiku:
+    provider: anthropic
+    model: claude-haiku-5-5

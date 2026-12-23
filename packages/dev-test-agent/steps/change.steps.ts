@@ -3,6 +3,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import { namesIn } from './check-the-build.steps.ts';
 import { requestedDeployments, servedDeployment } from './clients/agent-deployer.ts';
 import { readVersion } from './clients/definitions-volume.ts';
+import { readWorkspaceFile } from './clients/factory.ts';
 import { expectReplies } from './clients/llm.ts';
 import { finishNewDefinition } from './prepare.steps.ts';
 import type { ScenarioWorld } from './world.ts';
@@ -46,7 +47,11 @@ Then('the deployer still runs the previous version of the agent {quoted}', async
     assert.equal((await requestedDeployments(agent)).length, 1, 'the factory asked for another version');
 });
 
+// Compared with what Paul declared ready rather than with a sentence: a real LLM words the change its own way.
 Then('the deployer runs the new version of the agent {quoted}', async (agent: string) => {
-    const definition = await readVersion((await servedDeployment(agent)).package, agent);
-    assert.ok(definition.includes(NEW_INSTRUCTION), definition);
+    const served = await readVersion((await servedDeployment(agent)).package, agent);
+    const [first] = await requestedDeployments(agent);
+    assert.ok(first !== undefined, `the factory never asked for ${agent}`);
+    assert.notEqual(served, await readVersion(first.package, agent), 'the deployer still runs the previous version');
+    assert.equal(served, await readWorkspaceFile(agent, `${agent}.yaml`));
 });

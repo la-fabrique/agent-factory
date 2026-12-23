@@ -13,6 +13,7 @@
     "stack:up:dev-llm-proxy": "scripts/agent-runtime.sh up && npm run --silent produced-agent:build && docker compose -f compose.yml -f compose.dev.yml up -d --build --wait factory-api factory-builder-agent keycloak agent-registry factory-ui chat-ui && scripts/agent-runtime.sh apply && echo 'UI (mock du LLM) : http://localhost:8081, chat : http://localhost:5175'",
     "docker-agent:build": "scripts/docker-agent-build.sh",
     "produced-agent:build": "scripts/docker-agent-build.sh && docker build --quiet -t ai-build-produced-agent:dev packages/produced-agent",
+    "produced-agent:check": "scripts/produced-agent-check.sh",
     "images:build": "scripts/images-build.sh",
     "stack:down": "scripts/remove-published-agents.sh && docker compose -f compose.yml -f compose.dev.yml -f compose.test.yml --profile chat down --remove-orphans && scripts/agent-runtime.sh down",
     "ci:check": "scripts/stack-verify.sh --check",
