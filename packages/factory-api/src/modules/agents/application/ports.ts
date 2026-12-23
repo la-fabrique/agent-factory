@@ -56,6 +56,12 @@ export interface RequestedToolNeeds {
 }
 
 export interface WorkspaceRemoval {
-    /** Removes the workspace and the ready mark, and remembers the agent was deleted. */
+    /** Removes all the factory keeps of the agent, and remembers it was deleted: all of it, or nothing when it fails. */
     delete(name: string): Promise<void>;
+}
+
+export interface AgentLock {
+    /** Runs the task once no other publication, deletion or deactivation of the agent runs. held aborts when the lock is
+     * lost: the task checks it before each change, and one it stops starts over from the beginning. */
+    run<T>(name: string, task: (held: AbortSignal) => Promise<T>): Promise<T>;
 }

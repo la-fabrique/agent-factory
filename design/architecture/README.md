@@ -19,6 +19,9 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
   ([ADR 3](decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)); a definition is checked
   against those of its creator's teams, then by `docker agent run --dry-run`, before it is saved in the agent's workspace, one per agent, behind a
   storage port ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md)).
+- The factory keeps the agents in its own PostgreSQL database; the agent deployer and the evaluator read the files of
+  the agent they run there, through a versioned contract, and create them
+  ([ADR 20](decisions/0020-the-agents-are-kept-in-postgresql-and-each-component-that-runs-one-creates-its-files.md)).
 - The factory UI shows each agent's workspace read-only; only the assistant writes it
   ([ADR 8](decisions/0008-factory-ui-without-conversation.md)).
 - In progress, draft, ready, published: only a definition a human declared ready is published
@@ -57,9 +60,9 @@ This walkthrough has no dynamic view in the C4 model: it stays here.
 
 ## Hypotheses to confirm
 
-- **H1.** A few dozen published agents after one year: a single Docker host, one volume and one database are enough. Beyond a hundred, production (one running container per agent) and evaluation campaigns (LLM cost and quotas) need to be spread out.
+- **H1.** A few dozen published agents after one year: a single Docker host and one database are enough. Beyond a hundred, production (one running container per agent) and evaluation campaigns (LLM cost and quotas) need to be spread out.
 - **H2.** Docker Sandboxes can host a long-lived AG-UI agent on a Linux server: `serve ag-ui` inside a sandbox ([P2](#open-points)), with no server API found (CLI only) and secrets kept in a user's keychain or config file.
-- **H3.** The agent's whole workspace (definition, `AGENTS.md`, skills) travels as one OCI artifact of our own, which every deployer pulls: `docker agent share push` carries the YAML only, while `serve ag-ui` runs from an OCI reference.
+- **H3.** The agent's whole workspace (definition, `AGENTS.md`, skills) travels as one OCI artifact of our own, which every deployer pulls: `docker agent share push` carries the YAML only, while `serve ag-ui` runs from an OCI reference. Until then, a deployer reads the version in the factory's database ([ADR 20](decisions/0020-the-agents-are-kept-in-postgresql-and-each-component-that-runs-one-creates-its-files.md)).
 - **H4.** The IT enters and replaces the access of a company tool in OpenBao's web interface, signed in through Keycloak: rights were checked through the CLI only ([ADR 12](decisions/0012-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)).
 
 ## Out of scope
@@ -79,7 +82,6 @@ None for now.
 - **P1.** Docker Agent's `--models-gateway`: is it enough to set the path to the LLM for all agents, instead of one `base_url` per model ([ADR 7](decisions/0007-llm-configured-in-docker-agent-one-key-per-agent.md))?
 - **P2.** Move to Docker Sandboxes when `serve` supports them ([ADR 6](decisions/0006-native-tools-in-hardened-container.md)).
 - **P3.** What Paul sees: the prompt, the YAML, or both.
-- **P4.** Workspace storage: volume only, object storage, or database; published versions are kept on the volume for now ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md), [ADR 17](decisions/0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md)).
 - **P5.** The management API of the LLM key registry has no authentication, while the agent registry's requires a Keycloak token: how to expose it to the agent registry outside development ([ADR 7](decisions/0007-llm-configured-in-docker-agent-one-key-per-agent.md), [Agent Registry, ADR 2](https://github.com/la-fabrique/agent-registry/blob/main/design/architecture/decisions/0002-who-reads-and-changes-the-agent-registry.md))?
 - **P8.** Paul's access to the evaluation assistant: in the builder's conversation (a Docker Agent sub-agent), or in a separate conversation opened on a published agent? To be settled on technical capabilities and UX.
 - **P9.** The chat reaches each agent at the address of its deployment, plain http on the runtime network, while outside development only https is allowed. How does the chat get an https address for the agent ([Agent Registry, ADR 2](https://github.com/la-fabrique/agent-registry/blob/main/design/architecture/decisions/0002-who-reads-and-changes-the-agent-registry.md))?

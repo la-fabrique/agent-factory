@@ -173,10 +173,10 @@
             ]
           },
           {
-            "id": "workspaceVolume",
-            "name": "Agent workspaces volume",
-            "description": "Holds one workspace per agent, its published versions, ready mark and evaluation mark",
-            "technology": "Docker volume",
+            "id": "factoryDatabase",
+            "name": "Factory database",
+            "description": "Keeps the agents, their files and their published versions",
+            "technology": "PostgreSQL",
             "tags": [
               "Database"
             ]
@@ -322,9 +322,9 @@
       },
       {
         "from": "agentWorkspaces",
-        "to": "workspaceVolume",
+        "to": "factoryDatabase",
         "description": "Stores the workspaces in",
-        "technology": "Files"
+        "technology": "SQL"
       },
       {
         "from": "mcpToolsServer",
@@ -478,7 +478,7 @@
         },
         {
           "from": "factoryApi",
-          "to": "workspaceVolume",
+          "to": "factoryDatabase",
           "description": "Saves the checked definition as a draft"
         },
         {
@@ -547,7 +547,7 @@
         },
         {
           "from": "agentWorkspaces",
-          "to": "workspaceVolume",
+          "to": "factoryDatabase",
           "description": "Writes the definition; the agent is a draft again"
         }
       ]
@@ -620,7 +620,7 @@
         },
         {
           "from": "factoryApi",
-          "to": "workspaceVolume",
+          "to": "factoryDatabase",
           "description": "Erases the agent's ready mark: it waits"
         },
         {

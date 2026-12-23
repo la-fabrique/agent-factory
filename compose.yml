@@ -5,6 +5,12 @@ services:
     build: packages/factory-api
     image: ai-build-factory-api:dev
     environment:
+      # The factory's own PostgreSQL database, where it keeps the agents and creates its tables. The agent deployer and
+      # the evaluator read the agents' files there, each with its own role, which the factory lets read its part only.
+      # The evaluator's is required only when one is attached (EVALUATION_REQUIRED).
+      - DATABASE_URL
+      - AGENT_DEPLOYER_DATABASE_ROLE
+      - EVALUATOR_DATABASE_ROLE
       # Publication: the agent deployer runs each published agent from the produced-agent image at a pinned tag,
       # with the agent's own workspace; the factory reads the published agents in the agent registry.
       - AGENT_DEPLOYER_URL
@@ -40,8 +46,6 @@ services:
       # "true" when an evaluator is attached to the factory: only then may it read the agents to evaluate and give their
       # results, and does a failing example keep an agent from being ready. Unset, nothing is evaluated.
       - EVALUATION_REQUIRED
-    volumes:
-      - definitions:/definitions
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
       interval: 2s
@@ -78,7 +82,7 @@ services:
   # runtime) with its own Keycloak client. Only a token with the agent-publisher role, for the agent-deployer audience,
   # may call it.
   agent-deployer:
-    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.2
+    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.3
     environment:
       - KEYCLOAK_ISSUER
       - DEPLOYER_CLIENT_ID
@@ -98,8 +102,12 @@ services:
       - AGENTS_NETWORK=${COMPOSE_PROJECT_NAME}-runtime_agents
       # Labels the agents' containers: scripts/remove-published-agents.sh removes them by this label.
       - AGENTS_PROJECT=${COMPOSE_PROJECT_NAME}
-      # Until the workspace travels as an OCI artifact, each agent mounts its own folder of factory-api's volume.
-      - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
+      # The factory's database, where the deployer reads the published versions with its own role.
+      - FACTORY_DATABASE_URL
+      # The volume below, by the name Docker knows. Each agent mounts only its own folder of it, read-only.
+      - AGENT_FILES_VOLUME=${COMPOSE_PROJECT_NAME}_deployer-agent-files
+    volumes:
+      - deployer-agent-files:/agent-files
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -162,6 +170,12 @@ services:
       factory-api:
         condition: service_healthy
 
+# The files the published agents start from, created by the agent deployer. Docker restarts an agent from them: they
+# outlive the deployer's container. Not shared with the evaluator, whose containers run as another user.
+volumes:
+  deployer-agent-files:
+    name: ${COMPOSE_PROJECT_NAME}_deployer-agent-files
+
 # Created by the runtime (scripts/agent-runtime.sh up), named after this project so that worktrees stay apart.
 networks:
   agents:
@@ -171,7 +185,3 @@ networks:
   control:
     external: true
     name: ${COMPOSE_PROJECT_NAME}-runtime_control
-
-volumes:
-  # Only factory-api writes here, so every definition in it has passed the checks.
-  definitions:

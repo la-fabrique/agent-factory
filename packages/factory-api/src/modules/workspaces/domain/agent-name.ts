@@ -1,6 +1,6 @@
 import { slugOf } from '../../../shared/slug.ts';
 
-// Used as a folder name in the storage and as the agent's name in the registry: no path or special character may get
+// Used as a folder name where the agent runs and as the agent's name in the registry: no path or special character may get
 // through.
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const MAX_LENGTH = 63;
@@ -28,12 +28,5 @@ export function freeNameFor(name: string, isTaken: (candidate: string) => boolea
     }
 }
 
-// One folder per agent: a published agent mounts only its own, never the workspaces of the others.
-export const workspaceDir = (name: string): string => name;
-
 /** The definition's path inside the agent's workspace: Docker Agent runs it under this name. */
 export const definitionPath = (name: string): string => `${name}.yaml`;
-
-// Beside the workspaces, never in them: a published or evaluated agent mounts only its own folder, so it cannot read
-// what its answers had to say. No agent name starts with a dot.
-export const EVALUATIONS_DIR = '.evaluations';

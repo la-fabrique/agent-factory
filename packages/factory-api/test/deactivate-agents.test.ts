@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { DeactivateAgents, type PublishedTool } from '../src/modules/publication/index.ts';
-import { VolumePublicationRecords } from '../src/modules/workspaces/adapters/volume-publication-records.ts';
-import { AgentLocks } from '../src/shared/agent-locks.ts';
+import { DeactivateAgents, type PublicationRecords, type PublishedTool } from '../src/modules/publication/index.ts';
+import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 
 const LEAVE: PublishedTool = { name: 'leave-balances', title: 'Leave balances' };
 const PAYROLL: PublishedTool = { name: 'payroll-data', title: 'Payroll data' };
@@ -17,23 +13,45 @@ type Options = {
     /** Agents the deployer cannot withdraw. */
     stuck?: string[];
     /** Runs while the round withdraws the agent, as a publication or deletion arriving at that moment would. */
-    meanwhile?: (records: VolumePublicationRecords, locks: AgentLocks) => Promise<void>;
+    meanwhile?: (platform: { records: PublicationRecords; forget: (name: string) => void; lock: InMemoryLocks }) => Promise<void>;
 };
 
-// Records kept on a temporary volume; deployer and ready marks in memory.
+// Everything in memory: an agent is a draft again once its deactivation is recorded.
 async function platform(options: Options) {
-    const dir = await mkdtemp(join(tmpdir(), 'publication-records-'));
-    const records = new VolumePublicationRecords(dir);
+    const kept = new Map<string, { tools: PublishedTool[] } | { deactivation: string }>();
+    const ready = new Set(Object.keys(options.published));
+    const toolsOf = (name: string) => {
+        const record = kept.get(name);
+        return record !== undefined && 'tools' in record ? record.tools : undefined;
+    };
+    const records: PublicationRecords = {
+        recordPublished: async (name, tools) => {
+            kept.set(name, { tools });
+        },
+        published: async () => new Map([...kept.keys()].flatMap(name => (toolsOf(name) === undefined ? [] : [[name, toolsOf(name) ?? []]]))),
+        toolsOf: async name => toolsOf(name),
+        recordDeactivated: async (name, reason) => {
+            ready.delete(name);
+            kept.set(name, { deactivation: reason });
+        },
+        deactivationOf: async name => {
+            const record = kept.get(name);
+            return record !== undefined && 'deactivation' in record ? record.deactivation : undefined;
+        },
+        isKept: async name => kept.has(name)
+    };
+    const forget = (name: string) => {
+        kept.delete(name);
+    };
     for (const [name, tools] of Object.entries(options.published)) await records.recordPublished(name, tools);
     const running = new Set(Object.keys(options.published));
-    const ready = new Set(Object.keys(options.published));
-    const lock = new AgentLocks();
+    const lock = new InMemoryLocks();
     const deactivate = new DeactivateAgents({
         records,
         declared: {
             names: async () => {
                 const names = new Set(options.declared.map(tool => tool.name));
-                await options.meanwhile?.(records, lock);
+                await options.meanwhile?.({ records, forget, lock });
                 return names;
             }
         },
@@ -44,113 +62,76 @@ async function platform(options: Options) {
                 running.delete(name);
             }
         },
-        readyMarks: {
-            erase: async name => {
-                ready.delete(name);
-            }
-        },
         lock
     });
-    return { deactivate, records, running, ready, lock, cleanUp: () => rm(dir, { recursive: true, force: true }) };
+    return { deactivate, records, running, ready };
 }
 
 describe('deactivate the agents whose tool the IT withdrew', () => {
     it('withdraws the agent from the chat, makes it a draft and keeps why', async () => {
-        const { deactivate, records, running, ready, cleanUp } = await platform({ published: { conges: [LEAVE] }, declared: [PAYROLL] });
-        try {
-            assert.deepEqual(await deactivate.execute(), { deactivated: ['conges'], failures: [] });
-            assert.equal(running.has('conges'), false);
-            assert.equal(ready.has('conges'), false);
-            assert.match((await records.deactivationOf('conges')) ?? '', /« Leave balances »/);
-        } finally {
-            await cleanUp();
-        }
+        const { deactivate, records, running, ready } = await platform({ published: { conges: [LEAVE] }, declared: [PAYROLL] });
+        assert.deepEqual(await deactivate.execute(), { deactivated: ['conges'], failures: [] });
+        assert.equal(running.has('conges'), false);
+        assert.equal(ready.has('conges'), false);
+        assert.match((await records.deactivationOf('conges')) ?? '', /« Leave balances »/);
     });
 
     it('keeps the agent whose tools the registry still holds', async () => {
-        const { deactivate, records, running, cleanUp } = await platform({ published: { conges: [LEAVE] }, declared: [LEAVE] });
-        try {
-            assert.deepEqual(await deactivate.execute(), { deactivated: [], failures: [] });
-            assert.equal(running.has('conges'), true);
-            assert.equal(await records.deactivationOf('conges'), undefined);
-        } finally {
-            await cleanUp();
-        }
+        const { deactivate, records, running } = await platform({ published: { conges: [LEAVE] }, declared: [LEAVE] });
+        assert.deepEqual(await deactivate.execute(), { deactivated: [], failures: [] });
+        assert.equal(running.has('conges'), true);
+        assert.equal(await records.deactivationOf('conges'), undefined);
     });
 
     it('deactivates an agent only once', async () => {
-        const { deactivate, cleanUp } = await platform({ published: { conges: [LEAVE] }, declared: [] });
-        try {
-            await deactivate.execute();
-            assert.deepEqual((await deactivate.execute()).deactivated, []);
-        } finally {
-            await cleanUp();
-        }
+        const { deactivate } = await platform({ published: { conges: [LEAVE] }, declared: [] });
+        await deactivate.execute();
+        assert.deepEqual((await deactivate.execute()).deactivated, []);
     });
 
     it('keeps no reason when the deployer cannot withdraw the agent, to try again', async () => {
-        const { deactivate, records, cleanUp } = await platform({ published: { conges: [LEAVE] }, declared: [], stuck: ['conges'] });
-        try {
-            assert.deepEqual(await deactivate.execute(), { deactivated: [], failures: [{ name: 'conges', reason: "deployer d'agents injoignable" }] });
-            assert.equal(await records.deactivationOf('conges'), undefined);
-            assert.deepEqual([...(await records.published()).keys()], ['conges']);
-        } finally {
-            await cleanUp();
-        }
+        const { deactivate, records } = await platform({ published: { conges: [LEAVE] }, declared: [], stuck: ['conges'] });
+        assert.deepEqual(await deactivate.execute(), { deactivated: [], failures: [{ name: 'conges', reason: "deployer d'agents injoignable" }] });
+        assert.equal(await records.deactivationOf('conges'), undefined);
+        assert.deepEqual([...(await records.published()).keys()], ['conges']);
     });
 
     it('withdraws the other agents when the deployer cannot withdraw one', async () => {
-        const { deactivate, running, cleanUp } = await platform({ published: { aaa: [LEAVE], conges: [LEAVE] }, declared: [], stuck: ['aaa'] });
-        try {
-            const round = await deactivate.execute();
-            assert.deepEqual(round.deactivated, ['conges']);
-            assert.deepEqual(
-                round.failures.map(failure => failure.name),
-                ['aaa']
-            );
-            assert.equal(running.has('conges'), false);
-        } finally {
-            await cleanUp();
-        }
+        const { deactivate, running } = await platform({ published: { aaa: [LEAVE], conges: [LEAVE] }, declared: [], stuck: ['aaa'] });
+        const round = await deactivate.execute();
+        assert.deepEqual(round.deactivated, ['conges']);
+        assert.deepEqual(
+            round.failures.map(failure => failure.name),
+            ['aaa']
+        );
+        assert.equal(running.has('conges'), false);
     });
 
     it('keeps an agent republished without the withdrawn tool while the round ran', async () => {
-        const { deactivate, records, running, cleanUp } = await platform({
+        const { deactivate, records, running } = await platform({
             published: { conges: [LEAVE] },
             declared: [PAYROLL],
-            meanwhile: (records, lock) => lock.run('conges', () => records.recordPublished('conges', [PAYROLL]))
+            meanwhile: ({ records, lock }) => lock.run('conges', () => records.recordPublished('conges', [PAYROLL]))
         });
-        try {
-            assert.deepEqual((await deactivate.execute()).deactivated, []);
-            assert.equal(running.has('conges'), true);
-            assert.deepEqual(await records.toolsOf('conges'), [PAYROLL]);
-        } finally {
-            await cleanUp();
-        }
+        assert.deepEqual((await deactivate.execute()).deactivated, []);
+        assert.equal(running.has('conges'), true);
+        assert.deepEqual(await records.toolsOf('conges'), [PAYROLL]);
     });
 
     it('writes nothing back for an agent deleted while the round ran', async () => {
-        const { deactivate, records, cleanUp } = await platform({
+        const { deactivate, records } = await platform({
             published: { conges: [LEAVE] },
             declared: [],
-            meanwhile: (records, lock) => lock.run('conges', () => records.forget('conges'))
+            meanwhile: ({ forget, lock }) => lock.run('conges', async () => forget('conges'))
         });
-        try {
-            assert.deepEqual((await deactivate.execute()).deactivated, []);
-            assert.equal(await records.isKept('conges'), false);
-        } finally {
-            await cleanUp();
-        }
+        assert.deepEqual((await deactivate.execute()).deactivated, []);
+        assert.equal(await records.isKept('conges'), false);
     });
 
     it('forgets the reason once the agent is published again', async () => {
-        const { deactivate, records, cleanUp } = await platform({ published: { conges: [LEAVE] }, declared: [] });
-        try {
-            await deactivate.execute();
-            await records.recordPublished('conges', []);
-            assert.equal(await records.deactivationOf('conges'), undefined);
-        } finally {
-            await cleanUp();
-        }
+        const { deactivate, records } = await platform({ published: { conges: [LEAVE] }, declared: [] });
+        await deactivate.execute();
+        await records.recordPublished('conges', []);
+        assert.equal(await records.deactivationOf('conges'), undefined);
     });
 });

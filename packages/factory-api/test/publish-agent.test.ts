@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CompanyTool } from '../src/modules/catalog/index.ts';
-import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness, PublishedTool } from '../src/modules/publication/index.ts';
+import type {
+    AgentDefinitions,
+    AgentDeployer,
+    AgentDeployment,
+    AgentLock,
+    AgentOwners,
+    AgentReadiness,
+    PublishedTool
+} from '../src/modules/publication/index.ts';
 import { PublishAgent } from '../src/modules/publication/index.ts';
-import { AgentLocks } from '../src/shared/agent-locks.ts';
+import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import type { Json } from '../src/shared/json.ts';
 
 const HAIKU: Json = { agents: { root: { model: 'haiku' } }, models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } } };
@@ -45,8 +53,9 @@ function platform(
         neverAnswers?: boolean;
         tools?: CompanyTool[];
         entered?: Record<string, string[]>;
-        volumeFull?: boolean;
-        versionsFull?: boolean;
+        recordsFail?: boolean;
+        lock?: AgentLock;
+        versionsFail?: boolean;
     } = {}
 ) {
     const deployed = new Map<string, AgentDeployment>();
@@ -54,7 +63,7 @@ function platform(
     const frozen: string[] = [];
     const versions = {
         freeze: async (name: string, readyDigest: string) => {
-            if (options.versionsFull) throw new Error('ENOSPC: no space left on device');
+            if (options.versionsFail) throw new Error('Connection terminated unexpectedly');
             frozen.push(`${name}/${readyDigest}`);
             return V1;
         }
@@ -82,15 +91,14 @@ function platform(
     const access = { enteredVariablesOf: async (name: string) => options.entered?.[name] ?? [] };
     const records = {
         recordPublished: async (name: string, tools: PublishedTool[]) => {
-            if (options.volumeFull) throw new Error('ENOSPC: no space left on device');
+            if (options.recordsFail) throw new Error('Connection terminated unexpectedly');
             recorded.set(name, tools);
         },
         published: async () => recorded,
         toolsOf: async (name: string) => recorded.get(name),
         recordDeactivated: async () => {},
         deactivationOf: async () => undefined,
-        isKept: async (name: string) => recorded.has(name),
-        forget: async () => {}
+        isKept: async (name: string) => recorded.has(name)
     };
     return {
         deployed,
@@ -105,7 +113,7 @@ function platform(
             catalog,
             access,
             records,
-            lock: new AgentLocks(),
+            lock: options.lock ?? new InMemoryLocks(),
             knownGroups: ['human-resources', 'it', 'executive-committee']
         })
     };
@@ -120,7 +128,7 @@ describe('publier un agent', () => {
     });
 
     it('ne fait rien tourner quand la version ne peut pas être gardée', async () => {
-        const { publish, deployed } = platform({ versionsFull: true });
+        const { publish, deployed } = platform({ versionsFail: true });
         const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
         assert.equal(result.status, 'refused');
         assert.match(result.status === 'refused' ? result.reason : '', /version publiée/);
@@ -280,10 +288,26 @@ describe('name to the deployer the company tools of the published agent', () => 
     });
 
     it('withdraws the agent and refuses the publication when its company tools cannot be kept', async () => {
-        const { publish, deployed } = platform({ volumeFull: true });
+        const { publish, deployed } = platform({ recordsFail: true });
         const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
-        assert.ok(result.status === 'refused' && result.reason.includes("l'agent a été retiré") && result.reason.includes('ENOSPC'), JSON.stringify(result));
+        assert.ok(
+            result.status === 'refused' && result.reason.includes("l'agent a été retiré") && result.reason.includes('Connection terminated'),
+            JSON.stringify(result)
+        );
         assert.equal(deployed.size, 0);
+    });
+
+    it('records nothing, and leaves the agent to whoever acts on it now, when the lock is lost while it starts', async () => {
+        const lost = new AbortController();
+        // Checked before the deployment, then after it.
+        let checks = 0;
+        lost.signal.throwIfAborted = () => {
+            if (++checks === 2) throw new Error('lock lost');
+        };
+        const { publish, recorded, deployed } = platform({ lock: { run: (_name, task) => task(lost.signal) } });
+        await assert.rejects(publish.execute({ name: 'support-rh', creatorTeams: HR }), /lock lost/);
+        assert.equal(recorded.size, 0);
+        assert.ok(deployed.has('support-rh'));
     });
 
     it('publishes an agent once the IT entered the access of its tool', async () => {

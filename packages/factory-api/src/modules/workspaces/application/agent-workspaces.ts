@@ -1,7 +1,7 @@
-import { definitionPath, deletedAgentReason, isValidAgentName } from '../domain/agent-name.ts';
+import { definitionPath, isValidAgentName } from '../domain/agent-name.ts';
 import { NEED_PATH } from './change-agent.ts';
 import type { WorkspaceStorage } from './ports.ts';
-import { unstartedAgentReason } from './unstarted-agent.ts';
+import { unsavedReason, unstartedAgentReason } from './unstarted-agent.ts';
 
 // What the other modules keep in the workspaces: the agents, their checked definition, the ready marks and the
 // published versions.
@@ -31,7 +31,7 @@ export class AgentWorkspaces {
         return after !== undefined && after.uid === before.uid ? { ...after, value } : this.readUnderUid(name, read);
     }
 
-    // Reading a uid may write a missing one: a full or read-only volume must not keep Paul from reading his agent.
+    // A uid that cannot be read must not keep Paul from reading his agent.
     private async identityOf(name: string): Promise<{ uid?: string } | undefined> {
         try {
             const uid = await this.uidOf(name);
@@ -49,8 +49,8 @@ export class AgentWorkspaces {
     // Only a checked definition reaches this point. An agent the assistant never started gets its workspace here.
     async saveDefinition(name: string, yaml: string): Promise<void> {
         if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
-        if (await this.storage.isDeleted(name)) throw new Error(deletedAgentReason(name));
-        await this.storage.write(name, definitionPath(name), yaml);
+        const saving = await this.storage.write(name, definitionPath(name), yaml);
+        if (saving.status !== 'written') throw new Error(unsavedReason(name, definitionPath(name), saving));
     }
 
     readyDigestOf(name: string): Promise<string | undefined> {

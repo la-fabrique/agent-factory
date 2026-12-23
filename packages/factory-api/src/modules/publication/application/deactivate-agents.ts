@@ -1,7 +1,7 @@
 import { deactivationReason, withdrawnToolsOf } from '../domain/withdrawn-tools.ts';
-import type { AgentDeployer, AgentLock, DeclaredCompanyTools, PublicationRecords, ReadyMarks } from './ports.ts';
+import type { AgentDeployer, AgentLock, DeclaredCompanyTools, PublicationRecords } from './ports.ts';
 
-type Dependencies = { records: PublicationRecords; declared: DeclaredCompanyTools; deployer: AgentDeployer; readyMarks: ReadyMarks; lock: AgentLock };
+type Dependencies = { records: PublicationRecords; declared: DeclaredCompanyTools; deployer: AgentDeployer; lock: AgentLock };
 
 /** The agents a round withdrew, and why each agent it could not withdraw is still published. */
 export type DeactivationRound = { deactivated: string[]; failures: { name: string; reason: string }[] };
@@ -23,7 +23,7 @@ export class DeactivateAgents {
         for (const [name, tools] of published) {
             if (withdrawnToolsOf(tools, declared).length === 0) continue;
             try {
-                if (await this.deps.lock.run(name, () => this.deactivateIfWithdrawn(name, declared))) round.deactivated.push(name);
+                if (await this.deps.lock.run(name, held => this.deactivateIfWithdrawn(name, declared, held))) round.deactivated.push(name);
             } catch (error) {
                 round.failures.push({ name, reason: error instanceof Error ? error.message : String(error) });
             }
@@ -32,18 +32,19 @@ export class DeactivateAgents {
     }
 
     // Read again under the lock: the agent may have been republished without the tool, or deleted, since the round began.
-    private async deactivateIfWithdrawn(name: string, declared: Set<string>): Promise<boolean> {
+    private async deactivateIfWithdrawn(name: string, declared: Set<string>, held: AbortSignal): Promise<boolean> {
         const tools = await this.deps.records.toolsOf(name);
         const withdrawn = tools === undefined ? [] : withdrawnToolsOf(tools, declared);
         if (withdrawn.length === 0) return false;
-        await this.deactivate(name, deactivationReason(withdrawn));
+        await this.deactivate(name, deactivationReason(withdrawn), held);
         return true;
     }
 
     // The reason is kept last: an agent still running is checked again at the next round.
-    private async deactivate(name: string, reason: string): Promise<void> {
+    private async deactivate(name: string, reason: string, held: AbortSignal): Promise<void> {
+        held.throwIfAborted();
         await this.deps.deployer.withdraw(name);
-        await this.deps.readyMarks.erase(name);
+        held.throwIfAborted();
         await this.deps.records.recordDeactivated(name, reason);
     }
 }

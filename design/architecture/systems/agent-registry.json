@@ -48,12 +48,6 @@
         "technology": "Container"
       },
       {
-        "from": "producedAgent",
-        "to": "workspaceVolume",
-        "description": "Reads its published version, its only mounted folder",
-        "technology": "Files, read-only"
-      },
-      {
         "from": "agentRegistry",
         "to": "keycloak",
         "description": "Checks callers' tokens, groups and roles against",

@@ -2,6 +2,11 @@ import { definitionPath } from './agent-name.ts';
 
 export type PathOutcome = { ok: true; path: string } | { ok: false; reason: string };
 
+// The components that run the agent create its files: a path no file system holds would keep it from starting. The
+// whole path leaves room for the folder they create it in.
+const MAX_SEGMENT_BYTES = 255;
+const MAX_PATH_BYTES = 1024;
+
 /** "evals/./leave.md" becomes "evals/leave.md"; a path that leaves the workspace or names nothing is refused. */
 export function workspacePathOf(requested: string): PathOutcome {
     if (requested.startsWith('/') || requested.includes('\\')) return outside(requested);
@@ -15,7 +20,14 @@ export function workspacePathOf(requested: string): PathOutcome {
         segments.push(segment);
     }
     if (segments.length === 0) return { ok: false, reason: `chemin de fichier vide ou invalide : « ${requested} »` };
-    return { ok: true, path: segments.join('/') };
+    const path = segments.join('/');
+    if (segments.some(segment => Buffer.byteLength(segment) > MAX_SEGMENT_BYTES) || Buffer.byteLength(path) > MAX_PATH_BYTES) {
+        return {
+            ok: false,
+            reason: `chemin de fichier trop long : ${MAX_SEGMENT_BYTES} octets au plus par nom de fichier ou de dossier, ${MAX_PATH_BYTES} au total`
+        };
+    }
+    return { ok: true, path };
 }
 
 // The definition is checked before it is kept: written as a plain file, it would bypass the checks.

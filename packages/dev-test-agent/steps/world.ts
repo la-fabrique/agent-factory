@@ -1,8 +1,8 @@
 import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
 import { removeDeployedAgent, selectDeployerScenario } from './clients/agent-deployer.ts';
 import { listFactoryPublishedAgents, SOMEONE as PAUL, sendToAgent } from './clients/agent-registry.ts';
-import { emptyDefinitions } from './clients/definitions-volume.ts';
 import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
+import { emptyFactory } from './clients/factory-database.ts';
 import type { AgentReading, AgentToEvaluate } from './clients/factory-evaluation.ts';
 import { removeScenarioTools } from './clients/it.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
@@ -111,5 +111,5 @@ Before(async () => {
     for (const agent of await listFactoryPublishedAgents()) await removeDeployedAgent(agent);
     await removeScenarioTools();
     await selectDeployerScenario('dev');
-    await emptyDefinitions();
+    await emptyFactory();
 });

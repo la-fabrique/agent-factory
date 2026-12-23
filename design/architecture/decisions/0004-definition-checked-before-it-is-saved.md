@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-03
-elements: [definitionCheck, dockerAgentCli, agentWorkspaces, workspaceVolume]
+elements: [definitionCheck, dockerAgentCli, agentWorkspaces, factoryDatabase]
 supersedes: null
 superseded-by: null
 ---
@@ -61,5 +61,5 @@ submit_agent_definition(yaml)        ──▶ rules ──▶ dry-run ──▶
 - Moving to another storage changes one adapter, not the rules.
 - A new Docker Agent rule is enforced as soon as the factory's image carries it.
 - The workspace keeps no history: the last file written replaces the previous one; only published versions are kept
-  ([P4](../README.md#open-points)).
+  ([ADR 20](0020-the-agents-are-kept-in-postgresql-and-each-component-that-runs-one-creates-its-files.md)).
 - Data a published agent produces for a task is not in its workspace: it needs its own place.

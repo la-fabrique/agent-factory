@@ -16,6 +16,15 @@ export function createWorkspaceHandler(readWorkspace: ReadWorkspace, workspaces:
         const agent = decoded(match[1]);
         const path = match[2] === undefined ? undefined : decoded(match[2]);
         if (!agent || path === '') return notFound(response);
+        try {
+            return await sendWorkspace(response, agent, path);
+        } catch (error) {
+            console.error(`factory-api : lecture des fichiers de l'agent ${agent} : ${error instanceof Error ? error.message : error}`);
+            return unreadable(response, agent);
+        }
+    };
+
+    async function sendWorkspace(response: Parameters<RequestHandler>[1], agent: string, path: string | undefined): Promise<true> {
         if (path === undefined) {
             const read = await workspaces.readUnderUid(agent, () => readWorkspace.files(agent));
             if (read === undefined) return unknownAgent(response, agent);
@@ -28,7 +37,7 @@ export function createWorkspaceHandler(readWorkspace: ReadWorkspace, workspaces:
         return content === undefined
             ? notFound(response, `aucun fichier « ${path} » pour l'agent « ${agent} »`)
             : send(response, { agent, uid, path, content });
-    };
+    }
 }
 
 function decoded(part: string | undefined): string | undefined {

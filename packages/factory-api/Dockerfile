@@ -7,8 +7,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src ./src
-RUN mkdir /definitions && chown node /definitions
 USER node
-ENV DOCKER_AGENT_BINARY=/usr/local/bin/docker-agent DEFINITIONS_DIR=/definitions PORT=8080
+ENV DOCKER_AGENT_BINARY=/usr/local/bin/docker-agent PORT=8080
 EXPOSE 8080
 CMD ["node", "src/main.ts"]

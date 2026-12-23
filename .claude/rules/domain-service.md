@@ -53,7 +53,7 @@ src/
 - `infrastructure-in-adapters` : les bibliothèques de la liste `INFRA` (base, HTTP, OIDC, client LLM, MCP, YAML, OpenTelemetry) et les modules Node d'entrée-sortie (`child_process`, `fs`, `http`, `net`, `os`…) seulement dans `modules/<module>/adapters/`, `api/` et `main.ts`.
 - `configuration-in-main` : seul `src/main.ts` importe `src/config.ts`.
 
-Tests : chaque règle du domaine et chaque cas d'usage a un test `node --test` qui tourne sans base, avec des adapters en mémoire. Les parcours HTTP et base de données sont couverts par les scénarios Cucumber de `dev-test-agent`.
+Tests : chaque règle du domaine et chaque cas d'usage a un test `node --test` qui tourne sans base, avec des adapters en mémoire. Les parcours HTTP et base de données sont couverts par les scénarios Cucumber de `dev-test-agent`. Ce qu'un scénario ne peut pas provoquer (transaction coupée, deux services en même temps, contrat de vues) se teste sur un PostgreSQL jetable : `test/postgres-*.test.ts`, sautés sans `TEST_DATABASE_URL`, lancés par `npm run factory-api:db-test`.
 
 ## Modèle C4
 

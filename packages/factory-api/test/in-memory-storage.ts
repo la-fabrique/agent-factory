@@ -27,13 +27,15 @@ export function inMemoryStorage(): WorkspaceStorage & {
         },
         uidOf: async name => {
             if (!workspaces.has(name)) return undefined;
-            if (!uids.has(name)) uids.set(name, `uid-${++lastUid}`);
             return uids.get(name);
         },
         files: async name => (workspaces.has(name) ? [...workspace(name).keys()] : undefined),
         read: async (name, path) => workspaces.get(name)?.get(path),
         write: async (name, path, content) => {
+            if (deleted.has(name)) return { status: 'deleted' };
+            if (!uids.has(name)) uids.set(name, `uid-${++lastUid}`);
             workspace(name).set(path, content);
+            return { status: 'written' };
         },
         readyDigestOf: async name => marks.get(name),
         markReady: async (name, digest) => {

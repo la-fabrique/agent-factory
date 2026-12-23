@@ -1,0 +1,364 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { type AddressInfo, connect, createServer } from 'node:net';
+import { after, before, describe, it } from 'node:test';
+import { Pool } from 'pg';
+import { PostgresAgentLocks } from '../src/modules/workspaces/adapters/postgres-agent-locks.ts';
+import { openDatabase } from '../src/modules/workspaces/adapters/postgres-database.ts';
+import { PostgresPublicationRecords } from '../src/modules/workspaces/adapters/postgres-publication-records.ts';
+import { PostgresWorkspaces } from '../src/modules/workspaces/adapters/postgres-workspaces.ts';
+import { AgentWorkspaces } from '../src/modules/workspaces/index.ts';
+import { digestOf } from '../src/shared/digest.ts';
+
+// Given by scripts/factory-database-test.sh, which starts an empty database; without it these tests are skipped.
+const databaseUrl = process.env.TEST_DATABASE_URL ?? '';
+const CONTRACT = new URL('../../../design/architecture/contracts/agent-files.v1.sql', import.meta.url);
+const READERS = { deployer: 'agent_deployer', evaluator: 'agent-evaluator' };
+
+const urlOf = (changes: Partial<Pick<URL, 'username' | 'pathname' | 'host'>>): string => Object.assign(new URL(databaseUrl), changes).href;
+
+type Factory = { pool: Pool; storage: PostgresWorkspaces; workspaces: AgentWorkspaces; records: PostgresPublicationRecords; locks: PostgresAgentLocks };
+
+async function startFactory(): Promise<Factory> {
+    const pool = await openDatabase(databaseUrl, READERS);
+    const storage = new PostgresWorkspaces(pool);
+    return {
+        pool,
+        storage,
+        workspaces: new AgentWorkspaces(storage),
+        records: new PostgresPublicationRecords(pool),
+        locks: new PostgresAgentLocks(databaseUrl)
+    };
+}
+
+describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
+    let admin: Pool;
+    let factory: Factory;
+    let other: Factory;
+    let agents = 0;
+    const newAgent = () => `agent-${++agents}`;
+
+    before(async () => {
+        admin = new Pool({ connectionString: databaseUrl });
+        await admin.query('CREATE ROLE agent_deployer LOGIN');
+        await admin.query('CREATE ROLE "agent-evaluator" LOGIN');
+        // Two factories start at once on the empty database.
+        [factory, other] = await Promise.all([startFactory(), startFactory()]);
+    });
+
+    after(async () => {
+        await Promise.all([factory, other].flatMap(({ pool, locks }) => [pool.end(), locks.close()]));
+        await admin.end();
+    });
+
+    /** An agent with a draft, a published version, a ready mark, an evaluation and a publication. */
+    async function publishedAgent(): Promise<string> {
+        const name = newAgent();
+        await factory.workspaces.saveDefinition(name, 'v1');
+        await factory.workspaces.markReady(name, digestOf('v1'));
+        await factory.workspaces.freezeVersion(name, digestOf('v1'));
+        await factory.workspaces.writeEvaluation(name, '{}');
+        await factory.records.recordPublished(name, [{ name: 'leave', title: 'Leave' }], digestOf('v1'));
+        return name;
+    }
+
+    const versionsOf = async (name: string) =>
+        (
+            await admin.query<{ digest: string; path: string }>(
+                'SELECT digest, path FROM agent_files_v1.published_version_files WHERE agent = $1 ORDER BY path',
+                [name]
+            )
+        ).rows;
+
+    async function keptOf(name: string) {
+        return {
+            uid: await factory.storage.uidOf(name),
+            files: await factory.storage.files(name),
+            ready: await factory.storage.readyDigestOf(name),
+            evaluation: await factory.storage.lastEvaluation(name),
+            tools: await factory.records.toolsOf(name),
+            versions: await versionsOf(name),
+            deleted: await factory.storage.isDeleted(name)
+        };
+    }
+
+    describe('deleting an agent', () => {
+        it('removes all that is kept of it', async () => {
+            const name = await publishedAgent();
+            await factory.workspaces.delete(name);
+            assert.deepEqual(await keptOf(name), {
+                uid: undefined,
+                files: undefined,
+                ready: undefined,
+                evaluation: undefined,
+                tools: undefined,
+                versions: [],
+                deleted: true
+            });
+        });
+
+        it('keeps all of it when the deletion stops in the middle', async () => {
+            const name = await publishedAgent();
+            const whole = await keptOf(name);
+            // The connection is cut once the agent's row and its draft are gone, as a stop of the factory would.
+            await admin.query(`CREATE FUNCTION public.cut() RETURNS trigger LANGUAGE plpgsql AS
+                $$ BEGIN PERFORM pg_terminate_backend(pg_backend_pid()); RETURN OLD; END $$`);
+            await admin.query('CREATE TRIGGER cut BEFORE DELETE ON factory.published_version_files FOR EACH ROW EXECUTE FUNCTION public.cut()');
+            try {
+                await assert.rejects(factory.workspaces.delete(name));
+            } finally {
+                await admin.query('DROP FUNCTION public.cut CASCADE');
+            }
+            assert.deepEqual(await keptOf(name), whole);
+            await factory.workspaces.delete(name);
+            assert.equal(await factory.storage.uidOf(name), undefined);
+        });
+
+        it('gives a new uid to an agent started again under the same name', async () => {
+            const name = newAgent();
+            await factory.storage.create(name);
+            const uid = await factory.storage.uidOf(name);
+            await factory.storage.delete(name);
+            assert.equal(await factory.storage.create(name), true);
+            assert.notEqual(await factory.storage.uidOf(name), uid);
+            assert.equal(await factory.storage.isDeleted(name), false);
+        });
+    });
+
+    describe('two factories at once', () => {
+        it('start only one agent under a name', async () => {
+            const name = newAgent();
+            const started = await Promise.all([factory.storage.create(name), other.storage.create(name), factory.storage.create(name)]);
+            assert.equal(started.filter(Boolean).length, 1);
+        });
+
+        it('never bring back an agent deleted while its files are written', async () => {
+            const name = newAgent();
+            await factory.storage.create(name);
+            const writes = Array.from({ length: 20 }, (_, index) => other.storage.write(name, `${index}.md`, 'x'));
+            await Promise.all([factory.storage.delete(name), ...writes]);
+            assert.equal(await factory.storage.uidOf(name), undefined);
+            assert.deepEqual(await other.storage.write(name, 'late.md', 'x'), { status: 'deleted' });
+        });
+
+        it('run the tasks on one agent one after the other, more of them than there are connections', async () => {
+            const name = newAgent();
+            let running = 0;
+            const task = async () => {
+                assert.equal(++running, 1);
+                await factory.storage.names();
+                await new Promise(resolve => setTimeout(resolve, 5));
+                running--;
+            };
+            await Promise.all(Array.from({ length: 30 }, (_, index) => (index % 2 === 0 ? factory : other).locks.run(name, task)));
+        });
+
+        it('free the agent when its task fails', async () => {
+            const name = newAgent();
+            await assert.rejects(
+                factory.locks.run(name, () => Promise.reject(new Error('refused'))),
+                /refused/
+            );
+            assert.equal(await other.locks.run(name, async () => 'free'), 'free');
+        });
+    });
+
+    describe('the lock of an agent', () => {
+        const cutLockOf = (name: string) =>
+            admin.query("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND classid = 3 AND objid = hashtext($1)::oid", [name]);
+
+        it('leaves the other agents free, however many tasks wait for it', async () => {
+            const locks = new PostgresAgentLocks(databaseUrl, { max: 2 });
+            const [busy, free] = [newAgent(), newAgent()];
+            const { promise: published, resolve: publish } = Promise.withResolvers<void>();
+            try {
+                const waiting = Array.from({ length: 10 }, () => locks.run(busy, () => published));
+                assert.equal(await locks.run(free, async () => 'free'), 'free');
+                publish();
+                await Promise.all(waiting);
+            } finally {
+                publish();
+                await locks.close();
+            }
+        });
+
+        it('starts over, under a new lock, the task that lost it', async () => {
+            const name = newAgent();
+            let attempts = 0;
+            const written = await factory.locks.run(name, async held => {
+                if (++attempts === 1) {
+                    await cutLockOf(name);
+                    if (!held.aborted) await new Promise(resolve => held.addEventListener('abort', resolve, { once: true }));
+                }
+                held.throwIfAborted();
+                return 'written';
+            });
+            assert.deepEqual([written, attempts], ['written', 2]);
+        });
+
+        it('is still held after several heartbeats, then given back', async () => {
+            const locks = new PostgresAgentLocks(databaseUrl, { heartbeatMs: 5 });
+            const name = newAgent();
+            try {
+                await locks.run(name, async held => {
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    held.throwIfAborted();
+                });
+                assert.equal(await other.locks.run(name, async () => 'free'), 'free');
+            } finally {
+                await locks.close();
+            }
+        });
+    });
+
+    describe('opening the database', () => {
+        it('waits for a database that is not reachable yet', async () => {
+            const { hostname, port } = new URL(databaseUrl);
+            const relay = createServer(socket => {
+                const upstream = connect(Number(port), hostname);
+                for (const end of [socket, upstream]) end.on('error', () => {});
+                socket.pipe(upstream).pipe(socket);
+            });
+            const listen = (on: number) => new Promise<void>(resolve => relay.listen(on, '127.0.0.1', resolve));
+            await listen(0);
+            const relayPort = (relay.address() as AddressInfo).port;
+            await new Promise(resolve => relay.close(resolve));
+            const opening = openDatabase(urlOf({ host: `127.0.0.1:${relayPort}` }), READERS);
+            await new Promise(resolve => setTimeout(resolve, 300));
+            await listen(relayPort);
+            await (await opening).end();
+            await new Promise(resolve => relay.close(resolve));
+        });
+
+        it('fails when the database stays unreachable', async () => {
+            await assert.rejects(openDatabase(urlOf({ host: '127.0.0.1:1' }), READERS, 0), /ECONNREFUSED/);
+        });
+
+        it('fails at once when the database refuses the factory', async () => {
+            await assert.rejects(openDatabase(urlOf({ pathname: '/missing' }), READERS), /does not exist/);
+        });
+    });
+
+    describe('files', () => {
+        it('gives back the text written, and replaces it', async () => {
+            const name = newAgent();
+            const text = 'Congés \u{1F334}\0\n';
+            await factory.storage.write(name, 'scripts/leave.sh', 'echo');
+            await factory.storage.write(name, 'scripts/leave.sh', text);
+            assert.equal(await factory.storage.read(name, 'scripts/leave.sh'), text);
+            assert.deepEqual(await factory.storage.files(name), ['scripts/leave.sh']);
+        });
+
+        it('tells an agent without a file from an unknown one', async () => {
+            const name = newAgent();
+            assert.equal(await factory.storage.files(name), undefined);
+            await factory.storage.create(name);
+            assert.deepEqual(await factory.storage.files(name), []);
+        });
+
+        it('refuses a path that would be both a file and a folder', async () => {
+            const name = newAgent();
+            await factory.storage.write(name, 'skills/leave.md', 'x');
+            assert.deepEqual(await factory.storage.write(name, 'skills', 'x'), { status: 'clash', path: 'skills/leave.md' });
+            assert.deepEqual(await factory.storage.write(name, 'skills/leave.md/more', 'x'), { status: 'clash', path: 'skills/leave.md' });
+            assert.deepEqual(await factory.storage.write(name, 'skills-2', 'x'), { status: 'written' });
+        });
+    });
+
+    describe('published versions', () => {
+        it('keeps one version per set of files, without the need', async () => {
+            const name = newAgent();
+            await factory.workspaces.saveDefinition(name, 'v1');
+            await factory.storage.write(name, 'need.md', 'Groups: human-resources');
+            const first = await factory.workspaces.freezeVersion(name, digestOf('v1'));
+            await factory.storage.write(name, 'need.md', 'Groups: it');
+            assert.equal(await factory.workspaces.freezeVersion(name, digestOf('v1')), first);
+            assert.deepEqual(await versionsOf(name), [{ digest: first, path: `${name}.yaml` }]);
+        });
+
+        it('keeps a new version when a file other than the definition changed', async () => {
+            const name = newAgent();
+            await factory.workspaces.saveDefinition(name, 'v1');
+            const first = await factory.workspaces.freezeVersion(name, digestOf('v1'));
+            await factory.storage.write(name, 'scripts/leave.sh', 'echo');
+            assert.notEqual(await factory.workspaces.freezeVersion(name, digestOf('v1')), first);
+            assert.equal((await versionsOf(name)).length, 3);
+        });
+
+        it('keeps nothing when the definition is no longer the one declared ready', async () => {
+            const name = newAgent();
+            await factory.workspaces.saveDefinition(name, 'v2');
+            await assert.rejects(factory.workspaces.freezeVersion(name, digestOf('v1')), /définition a changé/);
+            assert.deepEqual(await versionsOf(name), []);
+        });
+    });
+
+    describe('publications', () => {
+        it('makes a deactivated agent a draft again, with the reason, until it is published again', async () => {
+            const name = await publishedAgent();
+            await factory.records.recordDeactivated(name, 'withdrawn');
+            assert.equal(await factory.records.deactivationOf(name), 'withdrawn');
+            assert.equal(await factory.records.toolsOf(name), undefined);
+            assert.equal(await factory.storage.readyDigestOf(name), undefined);
+            assert.equal((await factory.records.published()).has(name), false);
+            await factory.records.recordPublished(name, []);
+            assert.equal(await factory.records.deactivationOf(name), undefined);
+            assert.deepEqual((await factory.records.published()).get(name), []);
+            assert.equal(await factory.records.publishedDigestOf(name), undefined);
+        });
+    });
+
+    describe('the contract with the agent deployer and the evaluator', () => {
+        const COLUMNS = `SELECT table_name, column_name, data_type FROM information_schema.columns
+            WHERE table_schema = 'agent_files_v1' ORDER BY table_name, column_name`;
+
+        it('is kept by the views', async () => {
+            await admin.query('CREATE DATABASE contract');
+            const contract = new Pool({ connectionString: urlOf({ pathname: '/contract' }) });
+            try {
+                await contract.query(await readFile(CONTRACT, 'utf8'));
+                const expected = (await contract.query(COLUMNS)).rows;
+                assert.ok(expected.length > 0);
+                const served = (await admin.query(COLUMNS)).rows.map(row => JSON.stringify(row));
+                for (const column of expected) assert.ok(served.includes(JSON.stringify(column)), JSON.stringify(column));
+            } finally {
+                await contract.end();
+            }
+        });
+
+        it('no longer lets a detached or replaced reader read the agents', async () => {
+            await admin.query('CREATE ROLE former_deployer LOGIN');
+            const canRead = async (role: string, view: string) =>
+                (await admin.query<{ can: boolean }>('SELECT has_table_privilege($1, $2, $3) AS can', [role, `agent_files_v1.${view}`, 'SELECT'])).rows[0]?.can;
+            try {
+                await (await openDatabase(databaseUrl, { deployer: 'former_deployer' })).end();
+                assert.equal(await canRead('former_deployer', 'published_version_files'), true);
+                assert.equal(await canRead(READERS.evaluator, 'draft_files'), false);
+            } finally {
+                await (await openDatabase(databaseUrl, READERS)).end();
+            }
+            assert.equal(await canRead('former_deployer', 'published_version_files'), false);
+            assert.equal(await canRead(READERS.deployer, 'published_version_files'), true);
+            assert.equal(await canRead(READERS.evaluator, 'draft_files'), true);
+        });
+
+        for (const [username, own, others] of [
+            [READERS.deployer, 'published_version_files', 'draft_files'],
+            [READERS.evaluator, 'draft_files', 'published_version_files']
+        ] as const) {
+            it(`lets ${username} read ${own} and nothing else`, async () => {
+                const reader = new Pool({ connectionString: urlOf({ username }) });
+                const can = async (table: string, right: string) =>
+                    (await reader.query<{ can: boolean }>('SELECT has_table_privilege($1, $2) AS can', [table, right])).rows[0]?.can;
+                try {
+                    assert.equal(await can(`agent_files_v1.${own}`, 'SELECT'), true);
+                    for (const right of ['INSERT', 'UPDATE', 'DELETE']) assert.equal(await can(`agent_files_v1.${own}`, right), false, right);
+                    assert.equal(await can(`agent_files_v1.${others}`, 'SELECT'), false);
+                    await assert.rejects(reader.query('SELECT FROM factory.agents'), /permission denied/);
+                } finally {
+                    await reader.end();
+                }
+            });
+        }
+    });
+});

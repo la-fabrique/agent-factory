@@ -2,7 +2,10 @@ import { type AgentRegistry, hostOf } from './agent-registry.ts';
 import { DEFAULT_SCENARIO, SCENARIOS } from './scenarios.ts';
 
 /** The part of the contract's AgentDeployment this mock reads. */
-export type Deployment = { revision: string; entry: { protocol: string; port: number; path: string }; groups?: string[] };
+export type Deployment = { revision: string; groups?: string[] };
+
+// Where the produced-agent image serves AG-UI: the deployer knows it, whatever the request says.
+const ENTRY = { protocol: 'ag-ui', port: 8084, path: '/ag-ui' };
 
 export type Status = {
     name: string;
@@ -56,7 +59,7 @@ export class Agents {
     }
 
     // The previous version, if any, stays the one served when the new one fails.
-    private async start(name: string, { revision, entry, groups = [] }: Deployment): Promise<void> {
+    private async start(name: string, { revision, groups = [] }: Deployment): Promise<void> {
         const previous = this.statuses.get(name);
         const failed = (reason: string) => this.statuses.set(name, { ...previous, name, state: 'failed', reason });
         const failure = SCENARIOS[this.scenario]?.startFailure;
@@ -65,8 +68,8 @@ export class Agents {
             return;
         }
         try {
-            await this.registry.declare({ name, port: entry.port, path: entry.path, groups });
-            const endpoint = { protocol: entry.protocol, url: `http://${hostOf(name)}:${entry.port}${entry.path}` };
+            await this.registry.declare({ name, port: ENTRY.port, path: ENTRY.path, groups });
+            const endpoint = { protocol: ENTRY.protocol, url: `http://${hostOf(name)}:${ENTRY.port}${ENTRY.path}` };
             this.statuses.set(name, { name, state: 'ready', servedRevision: revision, endpoint });
         } catch (error) {
             failed(error instanceof Error ? error.message : String(error));

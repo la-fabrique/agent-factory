@@ -23,10 +23,11 @@ import { RegistryPublishedAgents } from './modules/publication/adapters/registry
 import { DeactivateAgents, llmAccessOf, PublishAgent, TrackPublishedAgents, UsableCompanyTools } from './modules/publication/index.ts';
 import { RegistryToolRequests } from './modules/tool-requests/adapters/registry-tool-requests.ts';
 import { FollowToolRequests, ForgetDeletedAgent, RequestTool } from './modules/tool-requests/index.ts';
-import { VolumePublicationRecords } from './modules/workspaces/adapters/volume-publication-records.ts';
-import { VolumeWorkspaces } from './modules/workspaces/adapters/volume-workspaces.ts';
+import { PostgresAgentLocks } from './modules/workspaces/adapters/postgres-agent-locks.ts';
+import { openDatabase } from './modules/workspaces/adapters/postgres-database.ts';
+import { PostgresPublicationRecords } from './modules/workspaces/adapters/postgres-publication-records.ts';
+import { PostgresWorkspaces } from './modules/workspaces/adapters/postgres-workspaces.ts';
 import { AgentWorkspaces, ChangeAgent, isValidAgentName, ReadWorkspace, StartAgent, WriteWorkspaceFile } from './modules/workspaces/index.ts';
-import { AgentLocks } from './shared/agent-locks.ts';
 import { digestOf } from './shared/digest.ts';
 import { keycloakAccessTokens } from './shared/keycloak-access-token.ts';
 import { clientCredentialsToken } from './shared/keycloak-client-credentials.ts';
@@ -40,7 +41,7 @@ function required(name: string): string {
 }
 
 const port = Number(env.PORT ?? 8080);
-const definitionsDir = required('DEFINITIONS_DIR');
+const databaseUrl = required('DATABASE_URL');
 const dockerAgentBinary = required('DOCKER_AGENT_BINARY');
 const dryRunTimeoutMs = Number(env.DRY_RUN_TIMEOUT_MS ?? 30_000);
 
@@ -73,18 +74,23 @@ const companyToolAccess = new OpenBaoCompanyToolAccess({
 });
 
 const listCompanyTools = new ListCompanyTools(catalog);
-const storage = new VolumeWorkspaces(definitionsDir);
+// An evaluator is optional: only when one is attached do its results show and block an agent from being ready.
+// A mistyped value stops the start: read as "no evaluator", it would let an agent be ready on failing examples.
+const evaluationRequired = env.EVALUATION_REQUIRED ?? '';
+if (!['true', 'false', ''].includes(evaluationRequired)) throw new Error(`EVALUATION_REQUIRED must be true, false or empty, not "${evaluationRequired}"`);
+const evaluatorAttached = evaluationRequired === 'true';
+// The deployer and the evaluator create the agents' files from this database, each with a role that reads its part only.
+const database = await openDatabase(databaseUrl, {
+    deployer: required('AGENT_DEPLOYER_DATABASE_ROLE'),
+    evaluator: evaluatorAttached ? required('EVALUATOR_DATABASE_ROLE') : undefined
+});
+const storage = new PostgresWorkspaces(database);
 const workspaces = new AgentWorkspaces(storage);
 const readiness = new AgentReadiness(workspaces);
 const toolRegistry = new RegistryToolRequests(agentRegistryAccess);
 const followToolRequests = new FollowToolRequests(toolRegistry);
 const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
-// An evaluator is optional: only when one is attached do its results show and block an agent from being ready.
-// A mistyped value stops the start: read as "no evaluator", it would let an agent be ready on failing examples.
-const evaluationRequired = env.EVALUATION_REQUIRED ?? '';
-if (!['true', 'false', ''].includes(evaluationRequired)) throw new Error(`EVALUATION_REQUIRED must be true, false or empty, not "${evaluationRequired}"`);
-const evaluatorAttached = evaluationRequired === 'true';
 const evaluations = new AgentEvaluations(workspaces, evaluatorAttached);
 const parser = new YamlDefinitionParser();
 const usableCompanyTools = new UsableCompanyTools({ catalog, access: companyToolAccess });
@@ -116,8 +122,8 @@ const agentDeployer = new DeployerAgents({
     // Above the deployer's own start timeout, plus the pull of the image on a first publication.
     readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 180_000)
 });
-const publicationRecords = new VolumePublicationRecords(definitionsDir);
-const agentLocks = new AgentLocks();
+const publicationRecords = new PostgresPublicationRecords(database);
+const agentLocks = new PostgresAgentLocks(databaseUrl);
 const readyMarks = { erase: (name: string) => workspaces.eraseReady(name) };
 const listAgents = new ListAgents({
     workspaces,
@@ -189,14 +195,11 @@ const server = createHttpServer(
                 deleteAgent: new DeleteAgent({
                     platform: {
                         ownerOf: name => publishedAgents.ownerOf(name),
-                        withdraw: name =>
-                            agentLocks.run(name, async () => {
-                                await agentDeployer.withdraw(name);
-                                await publicationRecords.forget(name);
-                            })
+                        withdraw: name => agentDeployer.withdraw(name)
                     },
                     requestedTools: { forget: agent => forgetDeletedAgent.execute(agent) },
-                    workspaces
+                    workspaces,
+                    lock: agentLocks
                 })
             },
             { chatUrl }
@@ -245,19 +248,23 @@ const deactivateAgents = new DeactivateAgents({
     records: publicationRecords,
     declared: catalog,
     deployer: agentDeployer,
-    readyMarks,
     lock: agentLocks
 });
 const toolsCheckIntervalMs = Number(env.PUBLISHED_TOOLS_CHECK_INTERVAL_MS ?? 60_000);
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-// Once is enough: every later publication records its agent's company tools.
+// Once is enough while the rounds succeed: every later publication records its agent's company tools.
 let publishedAgentsTracked = false;
 async function trackPublishedAgentsOnce(): Promise<void> {
     if (publishedAgentsTracked) return;
     try {
-        const tracked = await trackPublishedAgents.execute();
+        const { tracked, unknown } = await trackPublishedAgents.execute();
         publishedAgentsTracked = true;
         if (tracked.length > 0) console.log(`factory-api : outils retenus pour les agents déjà publiés : ${tracked.join(', ')}`);
+        if (unknown.length > 0) {
+            console.error(
+                `factory-api : agents publiés dont la factory n'a pas la définition, à supprimer ou à recréer : ${unknown.join(', ')}. Ils resteront publiés même si la DSI retire un de leurs outils.`
+            );
+        }
     } catch (error) {
         console.error(`factory-api : relevé des outils des agents déjà publiés : ${reasonOf(error)}`);
     }
@@ -270,6 +277,8 @@ async function checkPublishedTools(): Promise<void> {
         for (const { name, reason } of failures) console.error(`factory-api : retrait de l'agent ${name} : ${reason}`);
     } catch (error) {
         console.error(`factory-api : vérification des outils des agents publiés : ${reasonOf(error)}`);
+        // A publication may have failed to record its agent while the database was unreachable.
+        publishedAgentsTracked = false;
     }
     setTimeout(checkPublishedTools, toolsCheckIntervalMs);
 }

@@ -9,6 +9,9 @@ services:
     environment:
       # The development stack runs no evaluator.
       EVALUATION_REQUIRED: "false"
+      DATABASE_URL: postgres://factory:factory@postgres:5432/factory
+      AGENT_DEPLOYER_DATABASE_ROLE: factory_agent_deployer
+      EVALUATOR_DATABASE_ROLE: factory_evaluator
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
       KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
@@ -34,6 +37,8 @@ services:
       keycloak:
         condition: service_healthy
       openbao:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
 
   factory-builder-agent:
@@ -113,8 +118,8 @@ services:
       chat-api:
         condition: service_healthy
 
-  # The company's PostgreSQL engine: one database and one owner per application, none reading another's. In memory:
-  # every start begins empty.
+  # The company's PostgreSQL engine: one database and one owner per application. None reads another's, except the agent
+  # deployer and the evaluator, which read the agents' files in the factory's. In memory: every start begins empty.
   postgres:
     image: postgres:17.6-alpine
     environment:
@@ -190,6 +195,7 @@ services:
       OPENBAO_TOKEN: dev-agent-deployer-vault-token
       LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
       LLM_BASE_URL: http://dev-llm-proxy:8080
+      FACTORY_DATABASE_URL: postgres://factory_agent_deployer:factory_agent_deployer@postgres:5432/factory
     depends_on:
       agent-registry:
         condition: service_healthy
@@ -306,4 +312,9 @@ configs:
       CREATE DATABASE agentregistry OWNER agentregistry;
       CREATE ROLE openbao LOGIN PASSWORD 'openbao';
       CREATE DATABASE openbao OWNER openbao;
-      REVOKE CONNECT ON DATABASE chat, agentregistry, openbao FROM PUBLIC;
+      CREATE ROLE factory LOGIN PASSWORD 'factory';
+      CREATE DATABASE factory OWNER factory;
+      REVOKE CONNECT ON DATABASE chat, agentregistry, openbao, factory FROM PUBLIC;
+      CREATE ROLE factory_agent_deployer LOGIN PASSWORD 'factory_agent_deployer';
+      CREATE ROLE factory_evaluator LOGIN PASSWORD 'factory_evaluator';
+      GRANT CONNECT ON DATABASE factory TO factory_agent_deployer, factory_evaluator;

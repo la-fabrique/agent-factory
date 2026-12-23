@@ -136,7 +136,7 @@ factory-api ──names──▶ agent deployer ──value of?──▶ setting
   "definition from the volume") and `describe-an-agent` ("hardened container"). Their scenarios do not; the
   decision moves to the ADR.
 - The scenarios name no runtime: they replay unchanged on each deployer.
-- Test tooling bound to Docker (`remove-published-agents.sh`, the definitions volume read by the steps) moves behind
+- Test tooling bound to Docker (`remove-published-agents.sh`) moves behind
   the contract.
 - Missing need, to add to the roadmap with the user's agreement: "When the company changes runtime, Marie's agents
   keep answering in the chat."

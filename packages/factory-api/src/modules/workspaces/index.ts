@@ -4,4 +4,4 @@ export type { WorkspaceStorage } from './application/ports.ts';
 export { ReadWorkspace } from './application/read-workspace.ts';
 export { type AgentStart, StartAgent } from './application/start-agent.ts';
 export { type FileWrite, type WorkspaceFile, WriteWorkspaceFile } from './application/write-workspace-file.ts';
-export { AGENT_NAME_RULE, definitionPath, deletedAgentReason, isValidAgentName, workspaceDir } from './domain/agent-name.ts';
+export { AGENT_NAME_RULE, definitionPath, deletedAgentReason, isValidAgentName } from './domain/agent-name.ts';

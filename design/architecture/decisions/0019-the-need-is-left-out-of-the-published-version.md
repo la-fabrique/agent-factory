@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-21
-elements: [agentPublication, workspaceVolume]
+elements: [agentPublication, factoryDatabase]
 supersedes: null
 superseded-by: null
 ---

@@ -23,7 +23,7 @@ a container. Scope: `design/vision.md`.
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
 | `dev-agent-deployer` | simulated agent deployer, contract `design/architecture/contracts/agent-deployer.openapi.yaml`: declares the published agents in the agent registry and runs none; refuses a request that breaks the contract, and tells what the factory asked for (`GET /requests`); scenarios only (`compose.test.yml`), `stack:up` runs the real one |
-| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the definitions volume |
+| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the factory's database |
 
 The agent registry is Agent Registry, a product of its own (https://github.com/la-fabrique/agent-registry): the stack
 runs its released image (`agent-registry` service of `compose.yml`, version pinned there), a catalog that runs no agent
@@ -112,7 +112,8 @@ Paul's token.
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
 | `npm run landing:serve` | preview the public website on http://localhost:8090 |
 | `npm run factory-ui:e2e` | `@e2e` scenarios of the factory UI in a browser (`scripts/web-app-e2e.sh`), fresh stack with the LLM mock; an epic's features must be listed in `features` of the web app's `playwright.config.ts` (and in `paths` of `packages/dev-test-agent/cucumber.mjs` for `stack:verify`); each run replaces the browser evidence `playwright-report/epics.ndjson`, so `--grep` leaves the other scenarios without evidence |
-| `npm run ci:check` | dependencies and `npm run check`, without the stack (CI `check` job) |
+| `npm run ci:check` | dependencies, `npm run check` and `npm run factory-api:db-test`, without the stack (CI `check` job) |
+| `npm run factory-api:db-test` | tests of factory-api's storage on an empty PostgreSQL |
 | `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job); a failed run leaves the containers' logs in `packages/dev-test-agent/reports/stack.log` |
 | `npm run spec:status` | progress of the epics (`design/status.md`) |
 | `npm run docs:review` | review one unit of the documentation with the agent `.github/agents/docs-reviewer.yaml` and print the issues it would file, without filing any (`ANTHROPIC_API_KEY` in `.env`); the `docs-review` workflow, started by hand (`gh workflow run docs-review`), files them, one unit per run, with the repository secret `ANTHROPIC_API_KEY`; its `dry-run` input only reports them |
@@ -159,13 +160,13 @@ reachable from the agents network. An agent already running gets it at its next 
 
 | State | When |
 |---|---|
-| In progress | the assistant has started the agent (tool `start_agent`): its workspace `<name>/` exists in the `definitions` volume, without a definition |
-| Draft | the assistant has submitted a valid definition (`<name>/<name>.yaml` in its workspace; submitting starts the agent when needed) |
-| Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; `.ready/<name>` keeps the fingerprint of the declared draft: a new draft puts it back to draft |
+| In progress | the assistant has started the agent (tool `start_agent`): its workspace exists in the factory's database, without a definition |
+| Draft | the assistant has submitted a valid definition (`<name>.yaml` in its workspace; submitting starts the agent when needed) |
+| Ready | Paul declared it ready, to the assistant (tool `declare_agent_ready`) or in the factory; the factory keeps the fingerprint of the declared draft: a new draft puts it back to draft |
 | Published | the agent registry offers a Ready deployment of it, whether the factory published it or not |
 
 A published agent stays Published while Paul changes it: `GET /api/agents` gives its `newVersion`, `draft` or
-`ready`, when its last definition differs from the one it was published with (digest kept in `.published/<name>`).
+`ready`, when its last definition differs from the one it was published with (its digest is kept).
 The factory shows it as a "New version" mark next to the state, and brings back "Declare ready" for a draft one.
 
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
@@ -239,15 +240,16 @@ definitions. The scenarios stand in for the IT as `jean`: his Keycloak token sig
 never reads).
 
 The IT withdraws a tool by deleting its `CompanyTool`. On each publication, factory-api records the agent's company
-tools and the digest of the published definition in `.published/<agent>` of the definitions volume, outside every
-workspace. Every
+tools and the digest of the published definition in its database. Every
 `PUBLISHED_TOOLS_CHECK_INTERVAL_MS` (60 s by default, 2 s in the dev and test stacks), it compares them with the
 `CompanyTool` names the registry still holds, whatever their state. An agent that lost one is withdrawn through the
 deployer, loses its ready mark (it is a draft again) and keeps the reason, shown in `GET /api/agents` (`deactivation`)
 until it is published again. An agent the deployer cannot withdraw is logged and tried again at the next round,
 without holding back the others; a failed round (registry unreachable) is tried again as a whole. Publication, deletion
-and deactivation of one agent run one after the other. At its first round, factory-api records the company tools of
-each agent it published before it kept them, read from the agent's last accepted definition.
+and deactivation of one agent run one after the other, even with several factory-api. At its first round, factory-api records the company tools of
+each agent it published before it kept them, read from the agent's last accepted definition. An agent it published but
+has no definition of (published before the factory kept the agents in PostgreSQL) is named in its log: it stays
+published even when the IT withdraws one of its tools. Delete such agents, or create and publish them again.
 
 ## Requested tools
 
@@ -290,15 +292,15 @@ agent was deleted rather than restarting it; `start_agent` under that name clear
 ### Agent uid
 
 The factory names an agent by its name, but a name comes back once its agent is deleted. Each agent with a
-workspace therefore has a `uid` (random UUID) in `.uids/<name>`, given by `start_agent`, or on first read for an
-agent saved without a start or kept from before uids existed. Deleting the agent removes it; a new agent under the
+workspace therefore has a `uid` (random UUID), given by `start_agent`, or with its first definition for an
+agent saved without a start. Deleting the agent removes it; a new agent under the
 same name gets another one. `start_agent` and `GET /api/agents` return it: a brick that keeps data about an agent
 outside the factory (the evaluator first) keeps it under the `uid`, not the name. An agent published on the
 platform that the factory never prepared has none.
 
 ## Agent workspace
 
-Each agent has one folder, its workspace, in the `definitions` volume: the files the assistant writes for it
+Each agent has one workspace in the factory's database (see [Factory database](#factory-database)): the files the assistant writes for it
 (need, scripts…) and its definition. The assistant acts on it through three MCP tools of factory-api:
 
 - `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
@@ -307,17 +309,43 @@ Each agent has one folder, its workspace, in the `definitions` volume: the files
   need: gives its `need.md` and its definition, and starts nothing. An unknown agent is refused, a
   deleted one too, with the reason.
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
-  workspace is refused, and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
+  workspace is refused, one too long for a file system too (255 bytes per name, 1024 in all), and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
   checks it.
 
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
 answers 405 to any method other than GET on `/api/agents/<name>/files`. `FACTORY_UI_URL` (factory-api,
 `http://localhost:8081` by default) is the factory's address: the assistant gets the link of each file it writes, to
-give it to Paul; when empty, it gets no link. A published agent never mounts its live workspace: on each publication,
-factory-api copies the workspace into `.versions/<name>/<digest>/` (`<digest>`: SHA-256 of all the files of the
-copy), and the agent mounts that version, read-only. `need.md` is left out of the copy: the agent does not run it, and
+give it to Paul; when empty, it gets no link. A published agent never reads its live workspace: on each publication,
+factory-api copies the workspace as a version named after the SHA-256 of all its files, and the deployer runs the
+agent on that version, read-only. `need.md` is left out of the copy: the agent does not run it, and
 changing its groups alone does not restart the agent. The copy is refused when its definition is no longer the one
 declared ready. A new draft never reaches the agent; the versions stay until the agent is deleted.
+
+## Factory database
+
+factory-api keeps everything it knows of the agents in its own PostgreSQL database (`DATABASE_URL`), schema `factory`:
+workspaces, published versions, ready marks, evaluations, publications. It creates its tables at start, in an empty
+database, and alone writes in it. Several factory-api may share the database: it holds the locks that keep two actions
+on one agent apart. These locks last as long as a session: a connection pooler in transaction mode does not suit. An
+action whose lock is lost with its connection starts over under a new one. At start, factory-api waits up to 60 s for the
+database, then stops.
+
+The agent deployer and the evaluator create the files of the agents they run themselves, from two views of the schema
+`agent_files_v1`. The contract is `design/architecture/contracts/agent-files.v1.sql`: a change is made here first, then
+carried over to their repositories.
+
+| Reader | View | Role, given to factory-api | In development |
+|---|---|---|---|
+| agent deployer | `published_version_files` | `AGENT_DEPLOYER_DATABASE_ROLE` | `factory_agent_deployer` |
+| evaluator | `draft_files` | `EVALUATOR_DATABASE_ROLE`, required with `EVALUATION_REQUIRED=true` | `factory_evaluator` |
+
+Whoever installs the platform creates the database and the login roles, and lets them connect; factory-api grants each
+one its view at start, and takes the views back from every other role: a detached evaluator reads nothing once
+factory-api has restarted. All the factory-api of one database therefore take the same roles and `EVALUATION_REQUIRED`. In development, `compose.dev.yml` creates them, and the database is in memory: `stack:down`
+loses the agents.
+
+`npm run factory-api:db-test` runs the tests of this storage (interrupted deletion, two factories at once, contract) on
+a PostgreSQL started for them; `stack:verify` and `ci:check` run it too. `npm run check` skips them.
 
 ## Evaluating an agent
 
@@ -344,15 +372,15 @@ factory-api, for evaluators, with the person's token (audience `factory-api`, ro
 - `GET /api/agents/<name>/files[/<path>]` and `GET /api/agents/<name>/tools`: the files of the agent's workspace, and
   the name, title and description of its company tools, never their access. The factory UI reads them too, so they
   answer with or without an evaluator, and for an agent without a definition. Each answer carries the agent's `uid`,
-  absent only when the volume cannot give or keep it (full or read-only, for instance); `404` with `unknown: true` when
-  the factory does not know the agent, without it when only the file is missing; `503` when the list of files or the
+  absent only when the database cannot give it; `404` with `unknown: true` when
+  the factory does not know the agent, without it when only the file is missing; `503` when the files or the
   tools cannot be read.
 - `GET /api/agents/<name>/to-evaluate`: the agent's uid, the digest of its last accepted definition, its LLM models and
   the names of its company tools, once checked as a publication does (still prepared, still for the creator's teams,
   access entered); `409` with the uid and the reason when it may not be evaluated, `404` when the factory does not know
   it.
 - `PUT /api/agents/<name>/evaluation`: the result `{uid, definitionDigest, outOfDate, examples: [{question, expected,
-  passed, reason}]}`, kept in `.evaluations/<agent>/result.json` of the definitions volume; `404` when the uid is no
+  passed, reason}]}`, kept with the agent; `404` when the uid is no
   longer the agent's.
 
 Paul reads the last result at `/agents/<name>/evaluation` (`GET /api/agents/<name>/evaluation`); the agent list shows

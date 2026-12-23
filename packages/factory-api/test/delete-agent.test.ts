@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DeleteAgent } from '../src/modules/agents/index.ts';
 import { ForgetDeletedAgent, type RequestedTool, type ToolRegistry } from '../src/modules/tool-requests/index.ts';
+import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import { AgentWorkspaces, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
@@ -22,6 +23,7 @@ function factory(options: { platform?: Record<string, 'factory' | 'other'>; reac
         if (options.reachable === false) throw new Error("registre d'agents injoignable");
     };
     const withdrawn: string[] = [];
+    const lock = new InMemoryLocks();
     const forget = new ForgetDeletedAgent(registry);
     const deleteAgent = new DeleteAgent({
         platform: {
@@ -35,9 +37,10 @@ function factory(options: { platform?: Record<string, 'factory' | 'other'>; reac
             }
         },
         requestedTools: { forget: agent => forget.execute(agent) },
-        workspaces: new AgentWorkspaces(storage)
+        workspaces: new AgentWorkspaces(storage),
+        lock
     });
-    return { platform, storage, tools, withdrawn, deleteAgent };
+    return { platform, storage, tools, withdrawn, lock, deleteAgent };
 }
 
 const requested = (name: string, neededBy: string[]): RequestedTool => ({ name, description: 'x', state: 'requested', neededBy });
@@ -79,6 +82,17 @@ describe('deleting an agent', () => {
         const { deleteAgent, tools } = factory({ tools: [requested('donnees-paie', ['conges-paie', 'support-rh'])] });
         await deleteAgent.execute('conges-paie');
         assert.deepEqual(tools.get('donnees-paie'), requested('donnees-paie', ['support-rh']));
+    });
+
+    it('waits for the publication in progress, then withdraws the agent it started', async () => {
+        const { deleteAgent, platform, lock, storage } = factory({ started: ['support-rh'] });
+        const publication = lock.run('support-rh', async () => {
+            await new Promise(resolve => setTimeout(resolve, 10));
+            platform.set('support-rh', 'factory');
+        });
+        await Promise.all([publication, deleteAgent.execute('support-rh')]);
+        assert.equal(platform.has('support-rh'), false);
+        assert.equal(storage.workspaces.has('support-rh'), false);
     });
 
     it('refuses an invalid name', async () => {

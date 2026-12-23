@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { Given, Then } from '@cucumber/cucumber';
 import { requestedDeployments, servedDeployment } from './clients/agent-deployer.ts';
-import { readAllFactoryFiles } from './clients/definitions-volume.ts';
 import { findAgentState, listAgents } from './clients/factory.ts';
+import { readAllTheFactoryKeeps } from './clients/factory-database.ts';
 import { askToPublish } from './publish.steps.ts';
 import { keyOf, LEAVE_AGENT, prepareLeaveAgent, toolOf } from './team-tools.steps.ts';
 import type { ScenarioWorld } from './world.ts';
@@ -24,9 +24,9 @@ Then('the factory names only the tool {quoted} to the deployer for the agent {qu
 });
 
 Then('nothing the factory writes or sends to the deployer holds the key of the tool {quoted}', async (title: string) => {
-    const files = await readAllFactoryFiles();
-    assert.ok(files.length > 0, 'the factory wrote no file');
+    const kept = await readAllTheFactoryKeeps();
+    assert.ok(kept.length > 0, 'the factory kept nothing');
     const requests = await requestedDeployments(LEAVE_AGENT);
     assert.ok(requests.length > 0, 'the factory asked the deployer for nothing');
-    for (const content of [...files, JSON.stringify(requests)]) assert.ok(!content.includes(keyOf(title)), `the factory holds the key of "${title}"`);
+    for (const content of [...kept, JSON.stringify(requests)]) assert.ok(!content.includes(keyOf(title)), `the factory holds the key of "${title}"`);
 });
