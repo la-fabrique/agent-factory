@@ -107,6 +107,11 @@ services:
       # Asked by this release, which reads the versions on a volume the factory no longer writes: it starts, but
       # publishes no agent before a release that reads the database.
       - DEFINITIONS_VOLUME=${COMPOSE_PROJECT_NAME}_definitions
+      # For that next release: the volume below, by the name Docker knows. Each agent mounts only its own folder of it,
+      # read-only.
+      - AGENT_FILES_VOLUME=${COMPOSE_PROJECT_NAME}_deployer-agent-files
+    volumes:
+      - deployer-agent-files:/agent-files
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -168,6 +173,12 @@ services:
     depends_on:
       factory-api:
         condition: service_healthy
+
+# The files the published agents start from, created by the agent deployer. Docker restarts an agent from them: they
+# outlive the deployer's container. Not shared with the evaluator, whose containers run as another user.
+volumes:
+  deployer-agent-files:
+    name: ${COMPOSE_PROJECT_NAME}_deployer-agent-files
 
 # Created by the runtime (scripts/agent-runtime.sh up), named after this project so that worktrees stay apart.
 networks:
