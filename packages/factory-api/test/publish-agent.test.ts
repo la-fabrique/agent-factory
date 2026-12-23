@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CompanyTool } from '../src/modules/catalog/index.ts';
-import type { AgentDefinitions, AgentDeployer, AgentDeployment, AgentOwners, AgentReadiness, PublishedTool } from '../src/modules/publication/index.ts';
+import type {
+    AgentDefinitions,
+    AgentDeployer,
+    AgentDeployment,
+    AgentLock,
+    AgentOwners,
+    AgentReadiness,
+    PublishedTool
+} from '../src/modules/publication/index.ts';
 import { PublishAgent } from '../src/modules/publication/index.ts';
+import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import type { Json } from '../src/shared/json.ts';
-import { InMemoryLocks } from './in-memory-locks.ts';
 
 const HAIKU: Json = { agents: { root: { model: 'haiku' } }, models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } } };
 const RH_DOCUMENTS = 'http://rh-documents.internal/mcp';
@@ -46,6 +54,7 @@ function platform(
         tools?: CompanyTool[];
         entered?: Record<string, string[]>;
         recordsFail?: boolean;
+        lock?: AgentLock;
         versionsFail?: boolean;
     } = {}
 ) {
@@ -104,7 +113,7 @@ function platform(
             catalog,
             access,
             records,
-            lock: new InMemoryLocks(),
+            lock: options.lock ?? new InMemoryLocks(),
             knownGroups: ['human-resources', 'it', 'executive-committee']
         })
     };
@@ -286,6 +295,19 @@ describe('name to the deployer the company tools of the published agent', () => 
             JSON.stringify(result)
         );
         assert.equal(deployed.size, 0);
+    });
+
+    it('records nothing, and leaves the agent to whoever acts on it now, when the lock is lost while it starts', async () => {
+        const lost = new AbortController();
+        // Checked before the deployment, then after it.
+        let checks = 0;
+        lost.signal.throwIfAborted = () => {
+            if (++checks === 2) throw new Error('lock lost');
+        };
+        const { publish, recorded, deployed } = platform({ lock: { run: (_name, task) => task(lost.signal) } });
+        await assert.rejects(publish.execute({ name: 'support-rh', creatorTeams: HR }), /lock lost/);
+        assert.equal(recorded.size, 0);
+        assert.ok(deployed.has('support-rh'));
     });
 
     it('publishes an agent once the IT entered the access of its tool', async () => {

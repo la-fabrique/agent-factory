@@ -5,7 +5,8 @@
 --
 -- What the factory guarantees
 --   * One row per file. path is relative to the agent's folder, with / as separator, without an empty, . or .. segment;
---     no path is both a file and a folder. content holds the exact bytes. Modes, links and empty folders are not kept.
+--     no path is both a file and a folder. A segment takes 255 bytes at most, a path 1024.
+--     content holds the exact bytes. Modes, links and empty folders are not kept.
 --   * The definition is the file <agent>.yaml.
 --   * A published version is complete and committed before the deployer is asked to run it, and never changes. It is
 --     removed only with its agent. need.md is not in it.
@@ -27,7 +28,8 @@
 --   published version: 7f600b245ae718e4965e4d1627a57f8354d4e27dc4b4169fc0edfd317389f7a5
 --   draft:             81499a7fe1c9e6cf76d123db44f387469ab643f8cbfbd28bb2ca44f2acb976ca
 --
--- Access: one login role per reader, created by whoever installs the platform. The factory grants each its view only.
+-- Access: one login role per reader, created by whoever installs the platform. The factory grants each its view only,
+-- and takes it back from any other role when it starts.
 --
 -- Changing it: a new view or a new column stays in version 1. Anything else (a column renamed, removed or given another
 -- type or meaning, another digest) is a new schema, agent_files_v2, with its own contract file, served beside this one

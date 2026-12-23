@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DeactivateAgents, type PublicationRecords, type PublishedTool } from '../src/modules/publication/index.ts';
-import { InMemoryLocks } from './in-memory-locks.ts';
+import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 
 const LEAVE: PublishedTool = { name: 'leave-balances', title: 'Leave balances' };
 const PAYROLL: PublishedTool = { name: 'payroll-data', title: 'Payroll data' };

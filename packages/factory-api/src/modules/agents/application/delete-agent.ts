@@ -18,15 +18,18 @@ export class DeleteAgent {
         const invalid = invalidNameReason(name);
         if (invalid !== undefined) return { status: 'refused', reason: invalid };
         // Held to the end: published again in between, the agent would keep running once deleted.
-        return this.deps.lock.run(name, () => this.delete(name));
+        return this.deps.lock.run(name, held => this.delete(name, held));
     }
 
-    private async delete(name: string): Promise<AgentDeletion> {
+    private async delete(name: string, held: AbortSignal): Promise<AgentDeletion> {
         const owner = await this.deps.platform.ownerOf(name);
         if (owner === 'other') return { status: 'refused', reason: `l'agent « ${name} » n'a pas été publié par la factory : elle ne le supprime pas` };
         // Even when no one declared it: an agent still starting is not declared yet, and would come up after its deletion.
+        held.throwIfAborted();
         await this.deps.platform.withdraw(name);
+        held.throwIfAborted();
         await this.deps.requestedTools.forget(name);
+        held.throwIfAborted();
         await this.deps.workspaces.delete(name);
         return { status: 'deleted', name };
     }

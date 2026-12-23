@@ -252,14 +252,19 @@ const deactivateAgents = new DeactivateAgents({
 });
 const toolsCheckIntervalMs = Number(env.PUBLISHED_TOOLS_CHECK_INTERVAL_MS ?? 60_000);
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-// Once is enough: every later publication records its agent's company tools.
+// Once is enough while the rounds succeed: every later publication records its agent's company tools.
 let publishedAgentsTracked = false;
 async function trackPublishedAgentsOnce(): Promise<void> {
     if (publishedAgentsTracked) return;
     try {
-        const tracked = await trackPublishedAgents.execute();
+        const { tracked, unknown } = await trackPublishedAgents.execute();
         publishedAgentsTracked = true;
         if (tracked.length > 0) console.log(`factory-api : outils retenus pour les agents déjà publiés : ${tracked.join(', ')}`);
+        if (unknown.length > 0) {
+            console.error(
+                `factory-api : agents publiés dont la factory n'a pas la définition, à supprimer ou à recréer : ${unknown.join(', ')}. Ils resteront publiés même si la DSI retire un de leurs outils.`
+            );
+        }
     } catch (error) {
         console.error(`factory-api : relevé des outils des agents déjà publiés : ${reasonOf(error)}`);
     }
@@ -272,6 +277,8 @@ async function checkPublishedTools(): Promise<void> {
         for (const { name, reason } of failures) console.error(`factory-api : retrait de l'agent ${name} : ${reason}`);
     } catch (error) {
         console.error(`factory-api : vérification des outils des agents publiés : ${reasonOf(error)}`);
+        // A publication may have failed to record its agent while the database was unreachable.
+        publishedAgentsTracked = false;
     }
     setTimeout(checkPublishedTools, toolsCheckIntervalMs);
 }

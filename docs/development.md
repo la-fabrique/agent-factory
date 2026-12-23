@@ -247,7 +247,9 @@ deployer, loses its ready mark (it is a draft again) and keeps the reason, shown
 until it is published again. An agent the deployer cannot withdraw is logged and tried again at the next round,
 without holding back the others; a failed round (registry unreachable) is tried again as a whole. Publication, deletion
 and deactivation of one agent run one after the other, even with several factory-api. At its first round, factory-api records the company tools of
-each agent it published before it kept them, read from the agent's last accepted definition.
+each agent it published before it kept them, read from the agent's last accepted definition. An agent it published but
+has no definition of (published before the factory kept the agents in PostgreSQL) is named in its log: it stays
+published even when the IT withdraws one of its tools. Delete such agents, or create and publish them again.
 
 ## Requested tools
 
@@ -307,7 +309,7 @@ Each agent has one workspace in the factory's database (see [Factory database](#
   need: gives its `need.md` and its definition, and starts nothing. An unknown agent is refused, a
   deleted one too, with the reason.
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
-  workspace is refused, and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
+  workspace is refused, one too long for a file system too (255 bytes per name, 1024 in all), and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
   checks it.
 
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
@@ -324,7 +326,9 @@ declared ready. A new draft never reaches the agent; the versions stay until the
 factory-api keeps everything it knows of the agents in its own PostgreSQL database (`DATABASE_URL`), schema `factory`:
 workspaces, published versions, ready marks, evaluations, publications. It creates its tables at start, in an empty
 database, and alone writes in it. Several factory-api may share the database: it holds the locks that keep two actions
-on one agent apart. These locks last as long as a session: a connection pooler in transaction mode does not suit.
+on one agent apart. These locks last as long as a session: a connection pooler in transaction mode does not suit. An
+action whose lock is lost with its connection starts over under a new one. At start, factory-api waits up to 60 s for the
+database, then stops.
 
 The agent deployer and the evaluator create the files of the agents they run themselves, from two views of the schema
 `agent_files_v1`. The contract, `design/architecture/contracts/agent-files.v1.sql`, is copied in their repositories:
@@ -335,7 +339,8 @@ The agent deployer and the evaluator create the files of the agents they run the
 | evaluator | `draft_files` | `EVALUATOR_DATABASE_ROLE`, required with `EVALUATION_REQUIRED=true` | `factory_evaluator` |
 
 Whoever installs the platform creates the database and the login roles, and lets them connect; factory-api grants each
-one its view at start. In development, `compose.dev.yml` creates them, and the database is in memory: `stack:down`
+one its view at start, and takes the views back from every other role: a detached evaluator reads nothing once
+factory-api has restarted. All the factory-api of one database therefore take the same roles and `EVALUATION_REQUIRED`. In development, `compose.dev.yml` creates them, and the database is in memory: `stack:down`
 loses the agents.
 
 `npm run factory-api:db-test` runs the tests of this storage (interrupted deletion, two factories at once, contract) on
@@ -367,7 +372,7 @@ factory-api, for evaluators, with the person's token (audience `factory-api`, ro
   the name, title and description of its company tools, never their access. The factory UI reads them too, so they
   answer with or without an evaluator, and for an agent without a definition. Each answer carries the agent's `uid`,
   absent only when the database cannot give it; `404` with `unknown: true` when
-  the factory does not know the agent, without it when only the file is missing; `503` when the list of files or the
+  the factory does not know the agent, without it when only the file is missing; `503` when the files or the
   tools cannot be read.
 - `GET /api/agents/<name>/to-evaluate`: the agent's uid, the digest of its last accepted definition, its LLM models and
   the names of its company tools, once checked as a publication does (still prepared, still for the creator's teams,

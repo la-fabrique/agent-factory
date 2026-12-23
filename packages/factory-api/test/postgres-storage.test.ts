@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { type AddressInfo, connect, createServer } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { Pool } from 'pg';
 import { PostgresAgentLocks } from '../src/modules/workspaces/adapters/postgres-agent-locks.ts';
@@ -14,7 +15,7 @@ const databaseUrl = process.env.TEST_DATABASE_URL ?? '';
 const CONTRACT = new URL('../../../design/architecture/contracts/agent-files.v1.sql', import.meta.url);
 const READERS = { deployer: 'agent_deployer', evaluator: 'agent-evaluator' };
 
-const urlOf = (changes: Partial<Pick<URL, 'username' | 'pathname'>>): string => Object.assign(new URL(databaseUrl), changes).href;
+const urlOf = (changes: Partial<Pick<URL, 'username' | 'pathname' | 'host'>>): string => Object.assign(new URL(databaseUrl), changes).href;
 
 type Factory = { pool: Pool; storage: PostgresWorkspaces; workspaces: AgentWorkspaces; records: PostgresPublicationRecords; locks: PostgresAgentLocks };
 
@@ -162,6 +163,82 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
         });
     });
 
+    describe('the lock of an agent', () => {
+        const cutLockOf = (name: string) =>
+            admin.query("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND classid = 3 AND objid = hashtext($1)::oid", [name]);
+
+        it('leaves the other agents free, however many tasks wait for it', async () => {
+            const locks = new PostgresAgentLocks(databaseUrl, { max: 2 });
+            const [busy, free] = [newAgent(), newAgent()];
+            const { promise: published, resolve: publish } = Promise.withResolvers<void>();
+            try {
+                const waiting = Array.from({ length: 10 }, () => locks.run(busy, () => published));
+                assert.equal(await locks.run(free, async () => 'free'), 'free');
+                publish();
+                await Promise.all(waiting);
+            } finally {
+                publish();
+                await locks.close();
+            }
+        });
+
+        it('starts over, under a new lock, the task that lost it', async () => {
+            const name = newAgent();
+            let attempts = 0;
+            const written = await factory.locks.run(name, async held => {
+                if (++attempts === 1) {
+                    await cutLockOf(name);
+                    if (!held.aborted) await new Promise(resolve => held.addEventListener('abort', resolve, { once: true }));
+                }
+                held.throwIfAborted();
+                return 'written';
+            });
+            assert.deepEqual([written, attempts], ['written', 2]);
+        });
+
+        it('is still held after several heartbeats, then given back', async () => {
+            const locks = new PostgresAgentLocks(databaseUrl, { heartbeatMs: 5 });
+            const name = newAgent();
+            try {
+                await locks.run(name, async held => {
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    held.throwIfAborted();
+                });
+                assert.equal(await other.locks.run(name, async () => 'free'), 'free');
+            } finally {
+                await locks.close();
+            }
+        });
+    });
+
+    describe('opening the database', () => {
+        it('waits for a database that is not reachable yet', async () => {
+            const { hostname, port } = new URL(databaseUrl);
+            const relay = createServer(socket => {
+                const upstream = connect(Number(port), hostname);
+                for (const end of [socket, upstream]) end.on('error', () => {});
+                socket.pipe(upstream).pipe(socket);
+            });
+            const listen = (on: number) => new Promise<void>(resolve => relay.listen(on, '127.0.0.1', resolve));
+            await listen(0);
+            const relayPort = (relay.address() as AddressInfo).port;
+            await new Promise(resolve => relay.close(resolve));
+            const opening = openDatabase(urlOf({ host: `127.0.0.1:${relayPort}` }), READERS);
+            await new Promise(resolve => setTimeout(resolve, 300));
+            await listen(relayPort);
+            await (await opening).end();
+            await new Promise(resolve => relay.close(resolve));
+        });
+
+        it('fails when the database stays unreachable', async () => {
+            await assert.rejects(openDatabase(urlOf({ host: '127.0.0.1:1' }), READERS, 0), /ECONNREFUSED/);
+        });
+
+        it('fails at once when the database refuses the factory', async () => {
+            await assert.rejects(openDatabase(urlOf({ pathname: '/missing' }), READERS), /does not exist/);
+        });
+    });
+
     describe('files', () => {
         it('gives back the text written, and replaces it', async () => {
             const name = newAgent();
@@ -247,6 +324,22 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             } finally {
                 await contract.end();
             }
+        });
+
+        it('no longer lets a detached or replaced reader read the agents', async () => {
+            await admin.query('CREATE ROLE former_deployer LOGIN');
+            const canRead = async (role: string, view: string) =>
+                (await admin.query<{ can: boolean }>('SELECT has_table_privilege($1, $2, $3) AS can', [role, `agent_files_v1.${view}`, 'SELECT'])).rows[0]?.can;
+            try {
+                await (await openDatabase(databaseUrl, { deployer: 'former_deployer' })).end();
+                assert.equal(await canRead('former_deployer', 'published_version_files'), true);
+                assert.equal(await canRead(READERS.evaluator, 'draft_files'), false);
+            } finally {
+                await (await openDatabase(databaseUrl, READERS)).end();
+            }
+            assert.equal(await canRead('former_deployer', 'published_version_files'), false);
+            assert.equal(await canRead(READERS.deployer, 'published_version_files'), true);
+            assert.equal(await canRead(READERS.evaluator, 'draft_files'), true);
         });
 
         for (const [username, own, others] of [

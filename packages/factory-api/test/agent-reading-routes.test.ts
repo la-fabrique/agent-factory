@@ -119,6 +119,20 @@ describe('reading an agent when the storage fails', () => {
     }
 });
 
+describe('reading the files of an agent when the database is unreachable', () => {
+    it('answers 503 with a reason, and says nothing of the database', async () => {
+        const { storage, read } = await factory();
+        const refused = () => Promise.reject(new Error('connect ECONNREFUSED 10.0.0.1:5432'));
+        Object.assign(storage, { uidOf: refused, files: refused, read: refused });
+        for (const path of ['files', 'files/need.md']) {
+            const { status, body } = await read(`support-rh/${path}`);
+            assert.equal(status, 503, path);
+            assert.deepEqual(Object.keys(body), ['error'], path);
+            assert.doesNotMatch(String(body.error), /ECONNREFUSED/);
+        }
+    });
+});
+
 describe('reading an agent while another one takes its name', () => {
     it('never gives what it read of the first agent under the uid of the second', async () => {
         const { storage, workspaces } = await factory();

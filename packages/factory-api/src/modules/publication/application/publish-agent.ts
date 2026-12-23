@@ -51,10 +51,10 @@ export class PublishAgent {
 
     /** Republishing replaces the agent's groups. */
     execute(publication: Publication): Promise<PublicationResult> {
-        return this.deps.lock.run(publication.name, () => this.publish(publication));
+        return this.deps.lock.run(publication.name, held => this.publish(publication, held));
     }
 
-    private async publish({ name, groups = [], creatorTeams }: Publication): Promise<PublicationResult> {
+    private async publish({ name, groups = [], creatorTeams }: Publication, held: AbortSignal): Promise<PublicationResult> {
         const refusal = this.groupsRefusal(groups) ?? (await this.readinessRefusal(name)) ?? (await this.registryRefusal(name));
         if (refusal !== undefined) return { status: 'refused', reason: refusal };
         const ready = await this.readyAgentOf(name, creatorTeams);
@@ -62,11 +62,14 @@ export class PublishAgent {
         const frozen = await this.freezeVersion(name, ready.digest);
         if ('refusal' in frozen) return { status: 'refused', reason: frozen.refusal };
         const { llm, tools } = ready;
+        held.throwIfAborted();
         try {
             await this.deps.deployer.deploy({ name, version: frozen.version, llm, tools: tools.map(tool => tool.name), groups: [...new Set(groups)] });
         } catch (error) {
             return { status: 'refused', reason: `l'agent n'a pas démarré : ${reasonOf(error)}` };
         }
+        // Another action may have deleted or withdrawn the agent since: started over, the publication checks it all again.
+        held.throwIfAborted();
         return this.recordPublished(name, tools, ready.digest);
     }
 

@@ -7,8 +7,8 @@ import { newVersionOf } from '../src/modules/agents/domain/agent-state.ts';
 import type { Evaluations, PublishedAgents, RequestedTools, Workspaces } from '../src/modules/agents/index.ts';
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from '../src/modules/agents/index.ts';
 import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
+import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import { digestOf } from '../src/shared/digest.ts';
-import { InMemoryLocks } from './in-memory-locks.ts';
 
 // Stockage en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
 function factory(

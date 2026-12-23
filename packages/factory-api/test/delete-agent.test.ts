@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DeleteAgent } from '../src/modules/agents/index.ts';
 import { ForgetDeletedAgent, type RequestedTool, type ToolRegistry } from '../src/modules/tool-requests/index.ts';
+import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import { AgentWorkspaces, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
-import { InMemoryLocks } from './in-memory-locks.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
 // Platform: the agents declared, by whom; tools: the agents each requested tool is needed by.

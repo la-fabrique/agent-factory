@@ -93,6 +93,17 @@ describe('agent workspaces', () => {
         assert.equal(storage.workspaces.get('.ready')?.size, 0);
     });
 
+    it('refuses a path that no file system can hold', async () => {
+        const storage = inMemoryStorage();
+        await new StartAgent(storage).execute('support-rh');
+        const write = (path: string) => new WriteWorkspaceFile(storage).execute({ agent: 'support-rh', path, content: '' });
+        assert.equal((await write(`docs/${'a'.repeat(255)}`)).status, 'written');
+        for (const path of [`docs/${'a'.repeat(256)}`, 'é'.repeat(128), 'folder/'.repeat(200) + 'a.md']) {
+            const result = await write(path);
+            assert.ok(result.status === 'refused' && result.reason.includes('trop long'), path);
+        }
+    });
+
     it('reads nothing outside an agent workspace', async () => {
         const storage = inMemoryStorage();
         storage.workspaces.set('.ready', new Map([['support-rh', 'digest']]));

@@ -61,6 +61,7 @@ export interface WorkspaceRemoval {
 }
 
 export interface AgentLock {
-    /** Runs the task once no other publication, deletion or deactivation of the agent runs. */
-    run<T>(name: string, task: () => Promise<T>): Promise<T>;
+    /** Runs the task once no other publication, deletion or deactivation of the agent runs. held aborts when the lock is
+     * lost: the task checks it before each change, and one it stops starts over from the beginning. */
+    run<T>(name: string, task: (held: AbortSignal) => Promise<T>): Promise<T>;
 }
