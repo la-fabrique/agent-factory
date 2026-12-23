@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
+import { Client } from 'pg';
 import { test as base, createBdd } from 'playwright-bdd';
 
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
@@ -75,7 +74,18 @@ async function paulTokenFrom(clientId: string, redirect: string): Promise<string
     return access_token;
 }
 // The volume factory-api keeps the drafts and the ready marks in, mounted in the test container.
-const definitionsDir = process.env.DEFINITIONS_DIR;
+const factoryDatabaseUrl = process.env.FACTORY_DATABASE_URL;
+async function emptyFactory(): Promise<void> {
+    if (factoryDatabaseUrl === undefined) throw new Error("FACTORY_DATABASE_URL missing: the scenarios empty the factory's database");
+    const client = new Client({ connectionString: factoryDatabaseUrl });
+    await client.connect();
+    try {
+        await client.query('TRUNCATE factory.agents, factory.deleted_agents CASCADE');
+    } finally {
+        await client.end();
+    }
+}
+
 /** The company's chat the factory leads to; the test container cannot reach it, only see the browser leave for it. */
 export const chatUrl = process.env.CHAT_URL ?? 'http://localhost:5175';
 
@@ -235,9 +245,7 @@ export class Stack {
 
     /** No draft nor ready agent, no requested tool, and the registry's own agents only, whatever the previous scenario left. */
     async reset(): Promise<void> {
-        if (definitionsDir === undefined) throw new Error('DEFINITIONS_DIR missing: the definitions volume must be mounted to reset the factory');
-        const entries = await readdir(definitionsDir);
-        await Promise.all(entries.map(entry => rm(join(definitionsDir, entry), { recursive: true, force: true })));
+        await emptyFactory();
         await this.withdrawPublishedAgents();
         await this.removeToolRequests();
     }

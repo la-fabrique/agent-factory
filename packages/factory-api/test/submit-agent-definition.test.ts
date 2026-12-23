@@ -106,7 +106,7 @@ describe('soumission d’une définition par l’assistant', () => {
         assert.equal(result.status, 'refused');
     });
 
-    it('refuse un nom qui sortirait du volume', async () => {
+    it('refuse un nom qui sortirait du workspace', async () => {
         const { submit, loader } = setUp();
         const result = await submit.execute({ name: '../etc/passwd', yaml: definitionUsing(RH_DOCUMENTS), creatorTeams: HR });
         assert.equal(result.status, 'refused');

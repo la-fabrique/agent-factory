@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CompanyTool } from '../src/modules/catalog/index.ts';
 import { type PublicationRecords, type PublishedTool, TrackPublishedAgents } from '../src/modules/publication/index.ts';
-import { AgentLocks } from '../src/shared/agent-locks.ts';
 import type { Json } from '../src/shared/json.ts';
+import { InMemoryLocks } from './in-memory-locks.ts';
 
 const LEAVE_TOOLSET = { type: 'mcp', remote: { url: 'http://payroll/mcp', headers: { Authorization: 'Bearer ${env.PAYROLL_KEY_RO}' } } };
 const LEAVE_BALANCES: CompanyTool = { name: 'leave-balances', title: 'Leave balances', description: '', toolset: LEAVE_TOOLSET, teams: [] };
@@ -20,8 +20,7 @@ function platform(options: { published: string[]; owners: Record<string, 'factor
         toolsOf: async name => recorded.get(name),
         recordDeactivated: async () => {},
         deactivationOf: async () => undefined,
-        isKept: async name => recorded.has(name),
-        forget: async () => {}
+        isKept: async name => recorded.has(name)
     };
     const track = new TrackPublishedAgents({
         published: { listPublished: async () => options.published.map(name => ({ name })) },
@@ -29,7 +28,7 @@ function platform(options: { published: string[]; owners: Record<string, 'factor
         definitions: { of: async () => WITH_LEAVE_BALANCES },
         catalog: { list: async () => [LEAVE_BALANCES] },
         records,
-        lock: new AgentLocks()
+        lock: new InMemoryLocks()
     });
     return { track, recorded };
 }

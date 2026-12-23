@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-19
-elements: [agentDeployer, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, workspaceVolume]
+elements: [agentDeployer, agentPublication, agentRegistry, dockerProxy, dockerEngine, imageRegistry, producedAgent, vault, llmKeyRegistry, factoryDatabase]
 supersedes: null
 superseded-by: null
 ---

@@ -22,6 +22,7 @@
     "stack:verify:failed": "scripts/stack-verify.sh --failed",
     "stack:verify:slow": "scripts/stack-verify.sh --slow",
     "stack:verify:real-llm": "scripts/stack-verify.sh --real-llm",
+    "factory-api:db-test": "scripts/factory-database-test.sh",
     "factory-ui:e2e": "scripts/web-app-e2e.sh factory-ui",
     "worktree:merge": ".claude/skills/merge-worktree/scripts/worktree-merge.sh",
     "core-ui:update": ".claude/skills/update-core-ui/scripts/update-core-ui.sh",

@@ -18,7 +18,7 @@ agent registry. The agent is then offered in the chat, where any signed-in perso
 ## Out of scope
 
 - "Publish" button in the interface: the assistant stays the interface, Paul asks it.
-- Kept versions of an agent and going back to a previous version: republishing replaces (P4).
+- Kept versions of an agent and going back to a previous version: republishing replaces.
 - Withdrawing or suspending a published agent: upcoming epic.
 - Rights on a published agent (who can republish it): Paul is not identified by the assistant.
 - What the published agent replies and what it can read: the agent-deployer repository, which runs it.
@@ -34,7 +34,7 @@ agent registry. The agent is then offered in the chat, where any signed-in perso
 ## Decisions
 
 - Publish = declare the agent and its deployment to the agent registry, which runs it in a hardened container
-  (`docker agent serve ag-ui`, definition from the volume, read-only). A deployment that does not become ready
+  (`docker agent serve ag-ui`, files of its published version, read-only). A deployment that does not become ready
   is removed.
 - The agent's name is the one of its accepted definition (`support-rh`): it is also its name in the agent
   registry, hence the name shown in the chat.

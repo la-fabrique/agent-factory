@@ -53,7 +53,7 @@ export interface CompanyToolAccess {
     enteredVariablesOf(tool: string): Promise<string[]>;
 }
 
-// Kept by the factory beside the workspaces: the registry tells which agents run, not with which company tools.
+// Kept by the factory with the workspaces, and deleted with them: the registry tells which agents run, not with which company tools.
 export interface PublicationRecords {
     /** Replaces what was kept of the agent, a deactivation included. The digest is unknown for an agent tracked after
      * its publication. */
@@ -62,13 +62,12 @@ export interface PublicationRecords {
     published(): Promise<Map<string, PublishedTool[]>>;
     /** The company tools the agent was published with, undefined when it is not recorded as published. */
     toolsOf(name: string): Promise<PublishedTool[] | undefined>;
-    /** Replaces the agent's company tools with why the factory withdrew it. */
+    /** Replaces the agent's company tools with why the factory withdrew it, and makes it a draft again. */
     recordDeactivated(name: string, reason: string): Promise<void>;
     /** Why the factory withdrew the agent, undefined when it did not. */
     deactivationOf(name: string): Promise<string | undefined>;
     /** Whether anything is kept of the agent, its company tools or a deactivation. */
     isKept(name: string): Promise<boolean>;
-    forget(name: string): Promise<void>;
 }
 
 // The catalog leaves out a tool still requested or whose latest tag is unreadable: neither means the IT withdrew it.
@@ -92,9 +91,4 @@ export interface PublishedAgents {
 /** The agent's last accepted definition, parsed; undefined when none is readable. */
 export interface LastDefinitions {
     of(name: string): Promise<Json | undefined>;
-}
-
-export interface ReadyMarks {
-    /** Nothing to do when the agent was not ready. */
-    erase(name: string): Promise<void>;
 }

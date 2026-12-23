@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Given, Then } from '@cucumber/cucumber';
-import { readDefinitions } from './clients/definitions-volume.ts';
 import { listValidatedMcpServers } from './clients/factory.ts';
+import { readDefinitions } from './clients/factory-database.ts';
 import type { ScenarioWorld } from './world.ts';
 
 Given('the validated MCP servers are {quoted} and {quoted}', async (first: string, second: string) => {

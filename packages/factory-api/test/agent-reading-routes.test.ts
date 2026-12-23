@@ -89,10 +89,10 @@ describe('reading an agent as an evaluator does', () => {
     });
 });
 
-describe('reading an agent when the volume fails', () => {
+describe('reading an agent when the storage fails', () => {
     const fail = () => Promise.reject(new Error('EIO'));
 
-    it('still gives the files and the tools, without a uid, when the uid cannot be kept', async () => {
+    it('still gives the files and the tools, without a uid, when the uid cannot be read', async () => {
         const { storage, workspaces, read } = await factory();
         await workspaces.saveDefinition('support-rh', DEFINITION);
         storage.uidOf = fail;

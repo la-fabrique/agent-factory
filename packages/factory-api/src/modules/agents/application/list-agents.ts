@@ -35,7 +35,7 @@ export class ListAgents {
             names.map(async name => {
                 const isPublished = publishedNames.has(name);
                 const [uid, evaluation, deactivation, newVersion] = await Promise.all([
-                    // Reading a uid may write a missing one: a full or read-only volume must not hide every agent.
+                    // A uid that cannot be read must not hide every agent.
                     keptNames.has(name) ? this.deps.workspaces.uidOf(name).catch(() => undefined) : undefined,
                     this.deps.evaluations.markOf(name),
                     this.deps.deactivations.reasonOf(name),

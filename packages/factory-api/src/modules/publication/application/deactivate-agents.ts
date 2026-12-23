@@ -1,7 +1,7 @@
 import { deactivationReason, withdrawnToolsOf } from '../domain/withdrawn-tools.ts';
-import type { AgentDeployer, AgentLock, DeclaredCompanyTools, PublicationRecords, ReadyMarks } from './ports.ts';
+import type { AgentDeployer, AgentLock, DeclaredCompanyTools, PublicationRecords } from './ports.ts';
 
-type Dependencies = { records: PublicationRecords; declared: DeclaredCompanyTools; deployer: AgentDeployer; readyMarks: ReadyMarks; lock: AgentLock };
+type Dependencies = { records: PublicationRecords; declared: DeclaredCompanyTools; deployer: AgentDeployer; lock: AgentLock };
 
 /** The agents a round withdrew, and why each agent it could not withdraw is still published. */
 export type DeactivationRound = { deactivated: string[]; failures: { name: string; reason: string }[] };
@@ -43,7 +43,6 @@ export class DeactivateAgents {
     // The reason is kept last: an agent still running is checked again at the next round.
     private async deactivate(name: string, reason: string): Promise<void> {
         await this.deps.deployer.withdraw(name);
-        await this.deps.readyMarks.erase(name);
         await this.deps.records.recordDeactivated(name, reason);
     }
 }

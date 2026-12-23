@@ -8,8 +8,9 @@ import type { Evaluations, PublishedAgents, RequestedTools, Workspaces } from '.
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from '../src/modules/agents/index.ts';
 import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
 import { digestOf } from '../src/shared/digest.ts';
+import { InMemoryLocks } from './in-memory-locks.ts';
 
-// Volume en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
+// Stockage en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
 function factory(
     options: {
         workspaces?: Record<string, string>;
@@ -143,7 +144,8 @@ async function readAgentsPage(chatUrl: string | undefined, path = '/api/agents',
     const deleteAgent = new DeleteAgent({
         platform: { ownerOf: async () => undefined, withdraw: async () => undefined },
         requestedTools: { forget: async () => undefined },
-        workspaces: { delete: async () => undefined }
+        workspaces: { delete: async () => undefined },
+        lock: new InMemoryLocks()
     });
     const handler = createAgentsHandler(
         { listAgents: list, listToDo: new ListToDo(list, evaluatorAttached), declareAgentReady: declare, deleteAgent },

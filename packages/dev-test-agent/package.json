@@ -6,6 +6,10 @@
     "test": "cucumber-js"
   },
   "dependencies": {
-    "@cucumber/cucumber": "13.3.0"
+    "@cucumber/cucumber": "13.3.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
   }
 }

@@ -1,6 +1,6 @@
 import { fileTheAssistantMayWrite } from '../domain/workspace-path.ts';
 import type { WorkspaceStorage } from './ports.ts';
-import { unstartedAgentReason } from './unstarted-agent.ts';
+import { unsavedReason, unstartedAgentReason } from './unstarted-agent.ts';
 
 export type WorkspaceFile = { agent: string; path: string; content: string };
 
@@ -18,7 +18,8 @@ export class WriteWorkspaceFile {
         if (refusal !== undefined) return { status: 'refused', reason: refusal };
         const file = fileTheAssistantMayWrite(agent, path);
         if (!file.ok) return { status: 'refused', reason: file.reason };
-        await this.storage.write(agent, file.path, content);
+        const saving = await this.storage.write(agent, file.path, content);
+        if (saving.status !== 'written') return { status: 'refused', reason: unsavedReason(agent, file.path, saving) };
         return { status: 'written', agent, path: file.path };
     }
 }

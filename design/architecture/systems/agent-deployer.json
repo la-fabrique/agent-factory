@@ -50,6 +50,12 @@
         "to": "keycloak",
         "description": "Gets its token and checks the factory's against",
         "technology": "OIDC"
+      },
+      {
+        "from": "agentDeployer",
+        "to": "factoryDatabase",
+        "description": "Reads the published version to run in",
+        "technology": "SQL, read-only view"
       }
     ]
   }

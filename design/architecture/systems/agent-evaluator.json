@@ -25,9 +25,9 @@
       },
       {
         "from": "agentEvaluator",
-        "to": "workspaceVolume",
-        "description": "Reads the agent's workspace to evaluate in",
-        "technology": "Files, read-only"
+        "to": "factoryDatabase",
+        "description": "Reads the draft to evaluate in",
+        "technology": "SQL, read-only view"
       },
       {
         "from": "factoryUi",

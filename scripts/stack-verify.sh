@@ -5,7 +5,7 @@
 #   scripts/stack-verify.sh <epic>… [options]     targeted run, @slow included; cucumber-js options (--tags, --name…)
 #   scripts/stack-verify.sh --failed              reruns the scenarios that failed last time (reports/rerun.txt)
 #   scripts/stack-verify.sh --real-llm [epic…]    against the real LLM (key from .env), run by hand from time to time
-#   scripts/stack-verify.sh --check               dependencies and npm run check only, without the stack
+#   scripts/stack-verify.sh --check               dependencies, npm run check and the tests of the factory storage, without the stack
 #   scripts/stack-verify.sh --ci                  continuous integration: full run, @slow run and browser proofs on
 #                                                 one stack, without npm run check (its own --check job)
 # Browser proofs (@e2e) run only with --ci or npm run <web app>:e2e: the local runs stay on the API.
@@ -81,6 +81,9 @@ if [ "$mode" != ci ]; then
 
   echo "==> Vérifications d'architecture et tests unitaires (npm run check)"
   npm run --silent check
+
+  echo "==> Stockage de factory-api sur un PostgreSQL vide (npm run factory-api:db-test)"
+  npm run --silent factory-api:db-test
 fi
 [ "$mode" = check ] && exit 0
 
