@@ -22,7 +22,7 @@ a container. Scope: `design/vision.md`.
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
-| `dev-payroll-mcp` | simulated payroll software (MCP, Streamable HTTP), reached by the scenarios' company tools at `http://payroll.dev.internal/mcp`; tells which `Authorization` each tool call carried (`GET /calls`); scenarios only (`compose.test.yml`) |
+| `dev-agent-deployer` | simulated agent deployer, contract `design/architecture/contracts/agent-deployer.openapi.yaml`: declares the published agents in the agent registry and runs none; refuses a request that breaks the contract, and tells what the factory asked for (`GET /requests`); scenarios only (`compose.test.yml`), `stack:up` runs the real one |
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the definitions volume |
 
 The agent registry is Agent Registry, a product of its own (https://github.com/la-fabrique/agent-registry): the stack
@@ -105,7 +105,7 @@ Paul's token.
 | `npm run stack:up` | stack with the real LLM (`ANTHROPIC_API_KEY` in `.env`, not versioned) |
 | `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
 | `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; the assistant, the published agents and factory-api take their binary from it |
-| `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up`, `stack:verify` and `<web app>:e2e` before Compose |
+| `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up` before Compose; the scenarios run no published agent |
 | `npm run images:build [-- [--push] <repository> <tag>...]` | build Docker Agent if needed, then the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
@@ -380,11 +380,9 @@ for it too and adds the agent to that request once he agrees.
 
 When Paul asks to change "support-rh", `change-support-rh` takes it up (`change_agent`), writes its need again and,
 on his next message, adds RTT to it; `change-conges-rh` relays the refusal for an agent the factory does not know.
-`revise-support-rh` submits the new definition, which only cites the article in addition. A published agent asked
-for its instructions recites the system prompt it runs with (`recite-instruction`), and `read-definition-support-rh`
-has it read `/definitions/support-rh.yaml`, the file it would start again from: both tell which version runs.
+`revise-support-rh` submits the new definition, which only cites the article in addition.
 
-The leave agent `conges` reaches the payroll software at `http://payroll.dev.internal/mcp`: `recap-conges` answers
+The leave agent `conges` uses the tools of a payroll software that does not exist: `recap-conges` answers
 Paul's description, and `finish-conges-with-leave-balances`, `finish-conges-with-payroll-data`,
 `finish-conges-without-a-tool` and `finish-conges-with-its-own-key` submit its definition through each tool, through
 none, or with a key written in it; `publish-conges` publishes it.
@@ -414,14 +412,17 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   The revision factory-api sends is a hash of what the agent runs (image, workspace digest, entry, LLM, company
   tools), not of its groups: publishing again unchanged keeps the running agent and only renews its declaration.
 - factory-api has the deployer withdraw an agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`, which stops
-  its start; an agent that does not start is not published, and Paul reads the deployer's reason (test service
-  `factory-api-with-unstartable-agent`, which publishes from `alpine:3.22`).
+  its start; an agent that does not start is not published, and Paul reads the deployer's reason (scenario
+  `agents-do-not-start` of `dev-agent-deployer`).
 - A name the factory did not publish (an Agent without the annotation) is refused, by factory-api and by the deployer.
 - A registry or a deployer that does not respond refuses the publication. The scenarios call the `publish_agent` tool
   of the test services `factory-api-without-registry` and `factory-api-without-deployer` directly: the assistant only
   reaches `factory-api`.
-- `scripts/remove-published-agents.sh` removes the agents' containers (`stack:down`, `stack:verify`,
-  `<web app>:e2e`): Compose does not know them.
+- `scripts/remove-published-agents.sh` removes the agents' containers (`stack:down`, and before the scenarios, those a
+  `stack:up` left): Compose does not know them.
+- The scenarios, locally as on CI, stop at the deployer's contract: `dev-agent-deployer` takes the place of the real
+  deployer. They check what the factory asks for and the version it stored, never a running agent. To try a published
+  agent, start the complete stack with `stack:up` or `stack:up:dev-llm-proxy`.
 - In development the image is `ai-build-produced-agent:dev`, built locally by `npm run produced-agent:build`, and
   pulled by the deployer only when missing. Outside development, the CI pushes it to the company's image registry
   and the deployment pins its tag.
@@ -432,13 +433,14 @@ Three Compose files, loaded on top of each other, so that nothing simulated or t
 | --- | --- | --- |
 | `compose.yml` | The product's services only; the company's systems are reached at addresses from the environment | everything |
 | `compose.dev.yml` | Stand-ins for the company's systems (`dev-*`, Keycloak, PostgreSQL), their wiring, ports on localhost | `stack:up`, tests |
-| `compose.test.yml` | Scenario runners (`test-agent`, `factory-ui-e2e`), `factory-api-without-chat`, `factory-api-without-registry`, `factory-api-without-deployer`, `factory-api-without-evaluator` and `factory-api-with-unstartable-agent` | `stack:verify`, `<web app>:e2e` |
+| `compose.test.yml` | Scenario runners (`test-agent`, `factory-ui-e2e`), the mock that replaces the agent deployer, `factory-api-without-chat`, `factory-api-without-registry`, `factory-api-without-deployer` and `factory-api-without-evaluator` | `stack:verify`, `<web app>:e2e` |
 
 The agents the agent deployer runs live beside the platform, in its own Compose project `<project>-runtime`
 (`compose.runtime.yml`, driven by `scripts/agent-runtime.sh`). Start order: runtime (`up`, creates the networks), then
 platform, then `apply` (declares the External runtime, the company tools and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
 networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the agent deployer and the Docker proxy only:
-an agent never reaches the proxy). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
+an agent never reaches the proxy). `stack:up` and `stack:down` follow this order; `stack:verify` and `factory-ui:e2e`
+start no runtime, only the `agents` network (`scripts/agent-runtime.sh network`).
 
 A second stack starts beside a running one when its host ports are moved, in the shell or in `.env`: `KEYCLOAK_PORT`,
 `FACTORY_UI_PORT`, `DEV_LLM_PROXY_PORT`, `AGENT_REGISTRY_PORT`, `OPENBAO_PORT`. They move the host port only: the scenarios, which run

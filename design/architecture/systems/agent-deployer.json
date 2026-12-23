@@ -12,6 +12,10 @@
           {
             "name": "images",
             "value": "ghcr.io/la-fabrique/agent-deployer/agent-deployer"
+          },
+          {
+            "name": "code",
+            "value": "packages/dev-agent-deployer"
           }
         ]
       }

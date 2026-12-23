@@ -99,19 +99,19 @@ stop_stack() {
     "${compose[@]}" --profile chat logs --no-color --timestamps >"$reports/stack.log" 2>&1 || true
   fi
   echo "==> Arrêt de la pile"
-  scripts/remove-published-agents.sh
   "${compose[@]}" --profile chat down --remove-orphans >/dev/null 2>&1
   scripts/agent-runtime.sh down
 }
 trap stop_stack EXIT
 
 echo "==> Démarrage d'une pile neuve"
+# A stack:up left running holds real published agents.
 scripts/remove-published-agents.sh
 "${compose[@]}" --profile chat down --remove-orphans >/dev/null 2>&1 || true
-# The runtime creates the networks the platform joins.
-scripts/agent-runtime.sh up
-# factory-api starts the published agents from this image; Compose does not build it.
-npm run --silent produced-agent:build
+# No published agent runs here: the agent deployer is a mock.
+scripts/agent-runtime.sh network
+# factory-api and the assistant take their binary from this image; Compose does not build it.
+npm run --silent docker-agent:build
 "${compose[@]}" up -d --build --quiet-pull --wait
 scripts/agent-runtime.sh apply
 # Created by the host user: a folder Docker creates for the bind mount belongs to root, and the runner cannot write it.

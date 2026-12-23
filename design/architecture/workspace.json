@@ -69,13 +69,7 @@
         "id": "validatedMcpServers",
         "name": "Company tool systems",
         "description": "Systems of the company (APIs, MCP servers) that the company tools reach, with the access the IT entered",
-        "external": true,
-        "properties": [
-          {
-            "name": "code",
-            "value": "packages/dev-payroll-mcp"
-          }
-        ]
+        "external": true
       },
       {
         "id": "llmKeyRegistry",

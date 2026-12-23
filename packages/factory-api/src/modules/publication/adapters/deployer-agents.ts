@@ -41,7 +41,7 @@ export class DeployerAgents implements AgentDeployer {
 
     // The workspace travels by reference: the agent's name and the digest of the files of its published version.
     private requestOf({ name, version, llm, tools, groups }: AgentDeployment) {
-        const run = { engine: { image: this.config.image }, package: { reference: name, digest: version }, entry: ENTRY, llm, tools };
+        const run = { engine: { image: this.config.image }, package: { reference: name, digest: `sha256:${version}` }, entry: ENTRY, llm, tools };
         return { revision: revisionOf(run), ...run, auth: { mode: 'static' }, groups };
     }
 

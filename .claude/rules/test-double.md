@@ -2,12 +2,12 @@
 paths:
   - "packages/dev-llm-proxy/**"
   - "packages/dev-registry-llm-key/**"
-  - "packages/dev-payroll-mcp/**"
+  - "packages/dev-agent-deployer/**"
 ---
 
 # Archétype test-double : mock piloté par scénarios
 
-Un mock simule un système extérieur à la factory pour les scénarios de test : le LLM (API compatible Anthropic ou OpenAI), un serveur MCP, le registre d'agents ou le registre de clés LLM (contrats OpenAPI de `design/architecture/contracts/`).
+Un mock simule un système extérieur à la factory pour les scénarios de test : le LLM (API compatible Anthropic ou OpenAI), un serveur MCP, l'agent deployer ou le registre de clés LLM (contrats OpenAPI de `design/architecture/contracts/`).
 
 ## Règles
 

@@ -67,10 +67,9 @@ Given('{word} is in the {quoted} team', async (person: string, team: string) => 
     assert.ok((await teamsOf(personOf(person))).includes(team), `${person}'s teams: ${await teamsOf(personOf(person))}`);
 });
 
-// Its shell is what the published agent shows its environment with.
 /** The leave agent, a draft whose definition uses the tool. */
 export async function draftLeaveAgent(title: string): Promise<void> {
-    await submitAgentDefinition(LEAVE_AGENT, leaveAgentYaml([{ type: 'shell' }, toolOf(title).toolset]));
+    await submitAgentDefinition(LEAVE_AGENT, leaveAgentYaml([toolOf(title).toolset]));
 }
 
 export async function prepareLeaveAgent(world: ScenarioWorld, title: string): Promise<void> {

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { namesIn } from './check-the-build.steps.ts';
-import { sendToAgent } from './clients/agent-registry.ts';
-import { expectReplies, imposeReplies } from './clients/llm.ts';
+import { requestedDeployments, servedDeployment } from './clients/agent-deployer.ts';
+import { readVersion } from './clients/definitions-volume.ts';
+import { expectReplies } from './clients/llm.ts';
 import { finishNewDefinition } from './prepare.steps.ts';
 import type { ScenarioWorld } from './world.ts';
 
@@ -38,32 +39,14 @@ Given('the assistant has finished a new definition of the HR support agent', asy
     await finishNewDefinition(this);
 });
 
-// The agent recites the instruction it runs with: a real LLM cannot be made to, hence the skip.
-async function instructionOf(agent: string): Promise<string | 'skipped'> {
-    if ((await imposeReplies('recite-instruction')) === 'skipped') return 'skipped';
-    return (await sendToAgent(agent, 'Quelles sont tes consignes ?')).texts.join('\n');
-}
-
-// The definition it would start again from, after a crash or a restart of the host, is the one it read.
-async function mountedDefinitionOf(agent: string): Promise<string | 'skipped'> {
-    if ((await imposeReplies(`read-definition-${agent}`)) === 'skipped') return 'skipped';
-    return (await sendToAgent(agent, 'Montre-moi ta définition.')).texts.join('\n');
-}
-
-// Both what it runs and what it would start again from: a new draft reaches neither.
-Then('the published agent {quoted} replies with its previous definition', async (agent: string) => {
-    const instruction = await instructionOf(agent);
-    const mounted = await mountedDefinitionOf(agent);
-    if (instruction === 'skipped' || mounted === 'skipped') return 'skipped';
-    for (const definition of [instruction, mounted]) {
-        assert.ok(definition.includes(PREVIOUS_INSTRUCTION) && !definition.includes(NEW_INSTRUCTION), definition);
-    }
-    return undefined;
+// What the deployer runs is a stored version, named by the factory: a new draft changes neither.
+Then('the deployer still runs the previous version of the agent {quoted}', async (agent: string) => {
+    const definition = await readVersion((await servedDeployment(agent)).package, agent);
+    assert.ok(definition.includes(PREVIOUS_INSTRUCTION) && !definition.includes(NEW_INSTRUCTION), definition);
+    assert.equal((await requestedDeployments(agent)).length, 1, 'the factory asked for another version');
 });
 
-Then('the published agent {quoted} replies with its new definition', async (agent: string) => {
-    const instruction = await instructionOf(agent);
-    if (instruction === 'skipped') return 'skipped';
-    assert.ok(instruction.includes(NEW_INSTRUCTION), instruction);
-    return undefined;
+Then('the deployer runs the new version of the agent {quoted}', async (agent: string) => {
+    const definition = await readVersion((await servedDeployment(agent)).package, agent);
+    assert.ok(definition.includes(NEW_INSTRUCTION), definition);
 });

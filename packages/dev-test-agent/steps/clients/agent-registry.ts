@@ -12,8 +12,6 @@ const AG_UI = 'AGUI';
 const PUBLISHED_BY = 'la-fabrique.github.io/published-by';
 const GROUPS = 'la-fabrique.github.io/groups';
 const PERSON_AUDIENCE = 'la-fabrique.github.io/person-audience';
-// The published agents serve AG-UI on this port of their own host on the agents network.
-const PUBLISHED_AGENT_PORT = 8084;
 /** Who reads the registry when a step names no one: Paul, who builds the agents, as everyone else does. */
 export const SOMEONE = 'paul';
 
@@ -121,7 +119,7 @@ export async function removeScenarioCompanyTools(): Promise<string[]> {
 }
 
 /** The token the chat calls the agent with, as it reads it in the vault. */
-export async function tokenOf(agent: string): Promise<string> {
+async function tokenOf(agent: string): Promise<string> {
     const response = await fetch(`${vaultUrl}/v1/agent-tokens/${encodeURIComponent(agent)}`, { headers: { 'x-vault-token': vaultToken } });
     if (response.status !== 200) throw new Error(`vault: token of ${agent}: HTTP ${response.status}`);
     return ((await response.json()) as { data: { token: string } }).data.token;
@@ -175,12 +173,4 @@ export async function sendToAgent(agent: string, text: string, threadId: string 
         if (type === 'TEXT_MESSAGE_CONTENT') texts.set(messageId, (texts.get(messageId) ?? '') + delta);
     }
     return { threadId, texts: [...texts.values()].filter(t => t !== '') };
-}
-
-// A published agent answers on its own host of the agents network, without the registry.
-export async function isPublishedAgentRunning(agent: string): Promise<boolean> {
-    return fetch(`http://agent-${agent}:${PUBLISHED_AGENT_PORT}/`, { signal: AbortSignal.timeout(5_000) }).then(
-        () => true,
-        () => false
-    );
 }

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Usage: scripts/agent-runtime.sh up | apply | down
+# Usage: scripts/agent-runtime.sh network | up | apply | down
+#   network  creates only the network the assistant and the chat meet on: enough for the scenarios, which run no
+#          published agent.
 #   up     starts the runtime of the published agents (compose.runtime.yml), before the platform: it creates the
 #          networks the platform joins.
 #   apply  declares the development company tools and the assistant, with the External runtime the agent deployer also
@@ -46,9 +48,16 @@ apply() {
   fi
 }
 
-case "${1:-}" in
-up)
+agents_network() {
   docker network inspect "$agents" >/dev/null 2>&1 || docker network create "$agents" >/dev/null
+}
+
+case "${1:-}" in
+network)
+  agents_network
+  ;;
+up)
+  agents_network
   "${runtime[@]}" up -d --wait --quiet-pull
   ;;
 down)
@@ -87,7 +96,7 @@ YAML
     while IFS= read -r -d '' document; do apply <<<"$document"; done
   ;;
 *)
-  echo "usage: $0 up | apply | down" >&2
+  echo "usage: $0 network | up | apply | down" >&2
   exit 2
   ;;
 esac

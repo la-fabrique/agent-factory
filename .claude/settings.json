@@ -67,7 +67,7 @@
       "packages/factory-api/node_modules",
       "packages/factory-ui/node_modules",
       "packages/dev-llm-proxy/node_modules",
-      "packages/dev-payroll-mcp/node_modules"
+      "packages/dev-agent-deployer/node_modules"
     ],
     "bgIsolation": "none"
   },
