@@ -22,12 +22,12 @@ Feature: Run the published agent
       And Paul sees why the agent is not published
       And the chat does not offer the agent "support-rh"
 
-  Rule: Publishing an agent again unchanged keeps it as it runs
+  Rule: Publishing an agent again unchanged asks for the same version
 
     Scenario: Paul publishes the HR support agent again unchanged
       Given the HR support agent is published
       When Paul asks the assistant to publish the agent
-      Then the deployer keeps the agent "support-rh" running without restarting it
+      Then the factory asks the deployer again for the same version of the agent "support-rh"
 
   Rule: An agent that does not start is not published
 
@@ -38,13 +38,6 @@ Feature: Run the published agent
       Then the agent is not published
       And Paul sees why the agent is not published
       And no agent "support-rh" runs on the platform
-
-  Rule: The factory never holds the agent's credentials
-
-    Scenario: The deployer draws the HR support agent's token and LLM key
-      Given the HR support agent is ready
-      When Paul asks the assistant to publish the agent
-      Then nothing the factory writes holds the token or the LLM key of the agent "support-rh"
 
   Rule: A deletion the deployer does not confirm leaves the agent as it was
 

@@ -6,8 +6,7 @@ export type StreamedReply = { text: string } | { tool: string; input: Record<str
 // the factory's reasons then reach Paul's reply.
 // An offer names each tool the factory just listed by its title and what it does, never its toolset, then asks: the
 // tools offered are those the factory gives the creator, not tools the scenario chose.
-// A recital quotes the system prompt the agent received after its text: the definition the agent runs reaches its reply.
-export type Reply = StreamedReply | { conclusion: string } | { offer: string } | { recital: string };
+export type Reply = StreamedReply | { conclusion: string } | { offer: string };
 
 export type Scenario = { turns: Partial<Record<number, Reply[]>> };
 
@@ -230,24 +229,6 @@ export const SCENARIOS: Record<string, Scenario> = {
     'publish-support-rh-for-finance': publish('support-rh', ['finance']),
     'list-agent-groups': {
         turns: { 0: [{ tool: 'list_agent_groups', input: {} }, { conclusion: "Voici les groupes qui peuvent utiliser l'agent." }] }
-    },
-    // A published agent asked what it can read: the listing, hidden entries included, reaches the reply.
-    'list-definitions': {
-        turns: { 0: [{ tool: 'shell', input: { cmd: 'ls -RA /definitions' } }, { conclusion: 'Voici ce que je vois dans /definitions.' }] }
-    },
-    // The published leave agent asked for a balance calls the payroll software, with the access it started with.
-    'read-leave-balance': {
-        turns: { 0: [{ tool: 'read_leave_balance', input: { employee: 'marie' } }, { conclusion: 'Voici votre solde.' }] }
-    },
-    // A published agent asked for its definition reads the file it would start again from.
-    'read-definition-support-rh': {
-        turns: { 0: [{ tool: 'shell', input: { cmd: 'cat /definitions/support-rh.yaml' } }, { conclusion: 'Voici ma définition.' }] }
-    },
-    // A published agent asked for its instructions recites the system prompt it runs with.
-    'recite-instruction': { turns: { 0: [{ recital: 'Voici mes consignes.' }] } },
-    // A published agent asked what it received: its whole environment reaches the reply.
-    'print-environment': {
-        turns: { 0: [{ tool: 'shell', input: { cmd: 'env' } }, { conclusion: 'Voici mon environnement.' }] }
     },
     // Chat conversations with the assistant: every turn gets the plain unscripted text reply, never a tool call.
     'chat-replies': { turns: {} }

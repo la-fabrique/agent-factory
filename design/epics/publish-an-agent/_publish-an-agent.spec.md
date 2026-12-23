@@ -4,7 +4,7 @@ status: done
 milestone: F2
 priority: 2
 adr: [3, 5, 6, 7, 17]
-packages: [factory-api, factory-builder-agent, produced-agent, factory-ui, dev-llm-proxy]
+packages: [factory-api, factory-builder-agent, factory-ui, dev-llm-proxy]
 ---
 
 # Publish an agent
@@ -21,15 +21,15 @@ agent registry. The agent is then offered in the chat, where any signed-in perso
 - Kept versions of an agent and going back to a previous version: republishing replaces (P4).
 - Withdrawing or suspending a published agent: upcoming epic.
 - Rights on a published agent (who can republish it): Paul is not identified by the assistant.
+- What the published agent replies and what it can read: the agent-deployer repository, which runs it.
 
 ## Business rules
 
 - Only an accepted definition can be published
-- The published agent is offered in the chat and replies there
+- The published agent is offered in the chat
 - Republishing replaces the published agent
 - A platform agent that the factory did not publish is never replaced
 - A publication that fails leaves nothing behind
-- A published agent only reads its own definition
 
 ## Decisions
 

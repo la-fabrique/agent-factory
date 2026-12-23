@@ -1,12 +1,11 @@
 import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldConstructor, World } from '@cucumber/cucumber';
-import { removeDeployedAgent } from './clients/agent-deployer.ts';
+import { removeDeployedAgent, selectDeployerScenario } from './clients/agent-deployer.ts';
 import { listFactoryPublishedAgents, SOMEONE as PAUL, sendToAgent } from './clients/agent-registry.ts';
 import { emptyDefinitions } from './clients/definitions-volume.ts';
 import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
 import type { AgentReading, AgentToEvaluate } from './clients/factory-evaluation.ts';
 import { removeScenarioTools } from './clients/it.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
-import { selectLlmKeyRegistryScenario } from './clients/llm-key-registry.ts';
 
 // A real LLM turn can last a minute; a mock turn, a few seconds (Docker Agent dry-run included).
 setDefaultTimeout(isRealLlm ? 300_000 : 30_000);
@@ -19,8 +18,6 @@ const ASSISTANT = 'factory-builder-agent';
 export class ScenarioWorld extends World {
     private threadId: string | undefined;
     private replies: string[][] = [];
-    /** Texts of the last reply of an agent reached in the chat. */
-    agentReplies: string[] = [];
     /** A phrase such as 'the agent "x" is ready' sets up the state as a Given, and checks it as a Then. */
     stepRole: 'context' | 'outcome' = 'context';
     /** What Paul sees in the factory. */
@@ -58,8 +55,6 @@ export class ScenarioWorld extends World {
     evaluation: Evaluation | undefined;
     /** The factory's home page: what Paul has to do, the validated tools, and the requested ones. */
     home: { toDo: ToDo[]; validatedTools: number; requestedTools: string[] } | undefined;
-    /** The ids of each published agent's LLM keys once it was published. */
-    llmKeysAtPublication = new Map<string, string[]>();
     /** The requested tool Paul opened in the factory. */
     openedTool: OpenedTool | undefined;
     /** The agent the scenario made ready: the one Paul asks to publish. */
@@ -109,14 +104,12 @@ BeforeStep(function (this: ScenarioWorld, { pickleStep }) {
     this.stepRole = pickleStep.type === 'Outcome' ? 'outcome' : 'context';
 });
 
-// Each scenario starts from the LLM mock's default replies, the registries' own agents and MCP servers only, no LLM
-// key, no requested tool, and no draft nor ready agent, whatever the previous one selected, requested, prepared or
-// published. The published agents are withdrawn first, by the deployer that runs them: it revokes their keys, and the
-// definitions they mount are then emptied.
+// Each scenario starts from the LLM mock's default replies, the registry's own agents and MCP servers only, no
+// requested tool, and no draft nor ready agent, whatever the previous one selected, requested, prepared or published.
 Before(async () => {
     await expectReplies('build-support-rh');
     for (const agent of await listFactoryPublishedAgents()) await removeDeployedAgent(agent);
     await removeScenarioTools();
-    await selectLlmKeyRegistryScenario('dev');
+    await selectDeployerScenario('dev');
     await emptyDefinitions();
 });

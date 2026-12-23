@@ -28,7 +28,7 @@ the new version under the same name. Until then, his colleagues keep talking wit
 
 - The assistant changes an existing agent under its own name
 - The assistant starts from the agent's current need
-- The published version keeps replying until the new one is published
+- The published version stays in service until the new one is published
 - Publishing the new version replaces the previous one
 
 ## Decisions

@@ -23,11 +23,12 @@ another one, for micro-VMs or Kubernetes, without changing the factory.
 - Giving their access to the tools of the agent: epic "Give their access to the tools of a published agent".
 - Another runtime than Docker (micro-VMs, Kubernetes), and moving the published agents to it.
 - Running the evaluations through the deployer: they still start their containers from the factory.
+- What the deployer does with the request (starting and restarting the agent, its token, its LLM key): the
+  agent-deployer repository. The scenarios stand in for the deployer and run no published agent.
 
 ## Business rules
 
 - The deployer runs the agent the factory publishes
-- Publishing an agent again unchanged keeps it as it runs
+- Publishing an agent again unchanged asks for the same version
 - An agent that does not start is not published
-- The factory never holds the agent's credentials
 - A deletion the deployer does not confirm leaves the agent as it was

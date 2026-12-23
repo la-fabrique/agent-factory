@@ -40,26 +40,30 @@ services:
     environment:
       AGENT_DEPLOYER_URL: http://agent-deployer:1
 
-  # The same factory publishing its agents from an image that serves nothing: the agent's container stops at once.
-  factory-api-with-unstartable-agent:
-    extends: { file: compose.dev.yml, service: factory-api }
+  # Stands in for the agent deployer under its own name, so that every factory reaches it unchanged. Replaced whole:
+  # merged, it would keep the image name, the healthcheck and the networks of the real one.
+  agent-deployer: !override
+    build: packages/dev-agent-deployer
+    image: ai-build-dev-agent-deployer:dev
     environment:
-      PUBLISHED_AGENT_IMAGE: alpine:3.22
-
-  # The payroll software the company tools "Leave balances" and "Payroll data" reach: the published agents call it on
-  # the agents network, and the scenarios read there which key each call carried.
-  dev-payroll-mcp:
-    build: packages/dev-payroll-mcp
-    image: ai-build-dev-payroll-mcp:dev
-    networks:
-      agents:
-        aliases:
-          - payroll.dev.internal
+      CONTRACT_FILE: /etc/agent-deployer/contract.yaml
+      KEYCLOAK_ISSUER: http://keycloak.chat.local:8180/realms/agents
+      DEPLOYER_CLIENT_ID: agent-deployer
+      DEPLOYER_CLIENT_SECRET: agent-deployer-dev-secret
+      AGENT_REGISTRY_URL: http://agent-registry:8080
+      AGENT_REGISTRY_RUNTIME: external
+    volumes:
+      - ./design/architecture/contracts/agent-deployer.openapi.yaml:/etc/agent-deployer/contract.yaml:ro
+    depends_on:
+      agent-registry:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:80/health"]
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
       interval: 2s
       retries: 15
 
@@ -85,18 +89,14 @@ services:
       FACTORY_API_WITHOUT_REGISTRY_URL: http://factory-api-without-registry:8080
       FACTORY_API_WITHOUT_EVALUATOR_URL: http://factory-api-without-evaluator:8080
       FACTORY_API_WITHOUT_DEPLOYER_URL: http://factory-api-without-deployer:8080
-      FACTORY_API_WITH_UNSTARTABLE_AGENT_URL: http://factory-api-with-unstartable-agent:8080
-      # Where the scenarios read what the deployer runs, and withdraw the published agents between scenarios.
+      # Where the scenarios read what the factory asked the deployer for, and withdraw the published agents between scenarios.
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
-      LLM_KEY_REGISTRY_URL: http://dev-registry-llm-key:15000
-      # Where the scenarios read which key each call to the payroll software carried.
-      PAYROLL_URL: http://payroll.dev.internal
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # The factory's round on the published agents' tools: a scenario waits that long for an agent to stay offered.
       PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
       DEFINITIONS_DIR: /definitions
-    # The chat reaches the agents on the agents network.
+    # The chat reaches the assistant on the agents network.
     networks: [default, agents]
     volumes:
       - ./design/epics:/epics:ro
@@ -110,10 +110,6 @@ services:
       factory-api-without-registry:
         condition: service_healthy
       factory-api-without-deployer:
-        condition: service_healthy
-      factory-api-with-unstartable-agent:
-        condition: service_healthy
-      dev-payroll-mcp:
         condition: service_healthy
       factory-ui:
         condition: service_started

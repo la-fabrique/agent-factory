@@ -26,12 +26,11 @@ need.
 - Reaching the tools during an evaluation: epic "Evaluate with the access of the tools" of the agent-evaluator repository.
 - Acting with the identity of the person who talks with the agent instead of a company key (vision: the identity
   of published agents is out of scope).
+- Giving the agent the access of its tools, and the new one once the IT replaced it: the agent-deployer repository.
 
 ## Business rules
 
-- The published agent reaches each of its tools with the access the IT entered
-- The published agent receives only the access of its own tools
+- The factory gives the deployer the names of the agent's own tools only
 - The factory never handles the access of a tool
-- A new access reaches the agent at its next publication at the latest
 - A published agent is deactivated when the IT withdraws one of its tools
 - A deactivated agent goes back to draft

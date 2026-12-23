@@ -20,17 +20,12 @@ Feature: Publish the agent
       And Paul sees why the agent is not published
       And the chat does not offer the agent "agent-inconnu"
 
-  Rule: The published agent is offered in the chat and replies there
+  Rule: The published agent is offered in the chat
 
     Scenario: The published HR support agent is offered in the chat
       Given the HR support agent is ready
       When Paul asks the assistant to publish the agent
       Then the chat offers the agent "support-rh"
-
-    Scenario: The published HR support agent replies in the chat
-      Given the HR support agent is published
-      When someone writes "How many days of leave do I have left?" to the agent "support-rh"
-      Then the agent "support-rh" replies to them
 
   Rule: Republishing replaces the published agent
 
@@ -58,11 +53,3 @@ Feature: Publish the agent
       Then the agent is not published
       And Paul sees why the agent is not published
       And no agent "support-rh" runs on the platform
-
-  @ADR-4 @ADR-6
-  Rule: A published agent only reads its own definition
-
-    Scenario: The HR support agent does not read another agent's definition
-      Given the HR support agent is published
-      And the agent "conges-paie" is published
-      Then the agent "support-rh" only sees its own definition
