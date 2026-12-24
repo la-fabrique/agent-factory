@@ -23,8 +23,6 @@ services:
       OPENBAO_URL: http://openbao:8200
       # Created by packages/vault-openbao/openbao.hcl, with the factory-api policy.
       OPENBAO_TOKEN: dev-factory-api-vault-token
-      # Built locally by npm run produced-agent:build, never pushed to a registry.
-      PUBLISHED_AGENT_IMAGE: ai-build-produced-agent:dev
       # Short, so that a scenario sees a withdrawn tool deactivate its agent within seconds.
       PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}

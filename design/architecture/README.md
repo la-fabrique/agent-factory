@@ -27,8 +27,9 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
 - In progress, draft, ready, published: only a definition a human declared ready is published
   ([ADR 5](decisions/0005-in-progress-draft-ready-published.md)).
 - The factory hands the agent to the agent deployer of the company's runtime, which runs it (today in a hardened
-  container, native tools allowed) and declares it in the agent registry
+  container, native tools allowed), from an image of its own, and declares it in the agent registry
   ([ADR 17](decisions/0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md),
+  [ADR 21](decisions/0021-the-agent-deployer-keeps-the-image-the-published-agents-run-from.md),
   [ADR 6](decisions/0006-native-tools-in-hardened-container.md)).
 - The chat reads the agents in the agent registry and calls each one with its token, kept in the vault
   ([ADR 17](decisions/0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md)).
@@ -85,13 +86,14 @@ None for now.
 - **P5.** The management API of the LLM key registry has no authentication, while the agent registry's requires a Keycloak token: how to expose it to the agent registry outside development ([ADR 7](decisions/0007-llm-configured-in-docker-agent-one-key-per-agent.md), [Agent Registry, ADR 2](https://github.com/la-fabrique/agent-registry/blob/main/design/architecture/decisions/0002-who-reads-and-changes-the-agent-registry.md))?
 - **P8.** Paul's access to the evaluation assistant: in the builder's conversation (a Docker Agent sub-agent), or in a separate conversation opened on a published agent? To be settled on technical capabilities and UX.
 - **P9.** The chat reaches each agent at the address of its deployment, plain http on the runtime network, while outside development only https is allowed. How does the chat get an https address for the agent ([Agent Registry, ADR 2](https://github.com/la-fabrique/agent-registry/blob/main/design/architecture/decisions/0002-who-reads-and-changes-the-agent-registry.md))?
-- **P10.** Pulling the produced agent's image from a private image registry: how the agent deployer gets the credentials ([ADR 17](decisions/0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md))?
+- **P10.** Pulling the produced agent's image from a private image registry: how the agent deployer gets the credentials ([ADR 17](decisions/0017-published-agents-run-a-frozen-version-named-after-its-files-through-an-agent-deployer.md), [ADR 21](decisions/0021-the-agent-deployer-keeps-the-image-the-published-agents-run-from.md))?
 - **P11.** When the company rules are enforced: at submission, at publication, or both, as today ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md), [ADR 3](decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md))?
 - **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
 - **P16.** With one runtime per installation, an agent that requires a guarantee the installed deployer lacks (secret outside the agent, limited egress) cannot be published there: is that acceptable, or must every deployer keep these guarantees ([exploration](explorations/runtime-abstraction.md))?
 - **P17.** Nothing gives `platform-admin` a right of its own yet: no tool changes the assistant, the factory shows every agent to every agent creator, and it does not refuse an agent named after the assistant, whose publication would replace it. Where does a platform admin change the assistant and withdraw an agent ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
 - **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
+- **P20.** The factory checks a definition with its own Docker Agent, and the agent runs on the deployer's: how do the two stay on compatible versions, beyond comparing the pinned commits by hand ([ADR 21](decisions/0021-the-agent-deployer-keeps-the-image-the-published-agents-run-from.md))?
 
 ## Glossary
 

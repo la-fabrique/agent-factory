@@ -6,15 +6,11 @@ export type AgentDeployerAccess = { url: URL; token: () => Promise<string> };
 
 export type DeployerAgentsConfig = {
     deployer: AgentDeployerAccess;
-    /** The produced-agent image, Docker Agent at a pinned commit. */
-    image: string;
     readyTimeoutMs: number;
 };
 
 const POLL_MS = 1000;
 const UNREACHABLE = "deployer d'agents injoignable";
-// The produced-agent image serves AG-UI there.
-const ENTRY = { protocol: 'ag-ui', port: 8084, path: '/ag-ui' };
 
 type AgentStatus = { state?: string; reason?: string; servedRevision?: string };
 
@@ -41,7 +37,7 @@ export class DeployerAgents implements AgentDeployer {
 
     // The workspace travels by reference: the agent's name and the digest of the files of its published version.
     private requestOf({ name, version, llm, tools, groups }: AgentDeployment) {
-        const run = { engine: { image: this.config.image }, package: { reference: name, digest: `sha256:${version}` }, entry: ENTRY, llm, tools };
+        const run = { package: { reference: name, digest: `sha256:${version}` }, llm, tools };
         return { revision: revisionOf(run), ...run, auth: { mode: 'static' }, groups };
     }
 

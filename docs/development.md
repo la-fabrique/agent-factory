@@ -17,7 +17,6 @@ a container. Scope: `design/vision.md`.
 |---|---|
 | `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives |
 | `factory-builder-agent` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/factory-builder-agent`, and its opening message makes it speak first in each new chat conversation |
-| `produced-agent` | image of a published agent (`docker agent serve ag-ui`), started by the agent deployer, one container per agent; not built by Compose (`npm run produced-agent:build`) |
 | `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
@@ -104,9 +103,7 @@ Paul's token.
 |---|---|
 | `npm run stack:up` | stack with the real LLM (`ANTHROPIC_API_KEY` in `.env`, not versioned) |
 | `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
-| `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; the assistant, the published agents and factory-api take their binary from it |
-| `npm run produced-agent:build` | build Docker Agent if needed, then the published agents' image `ai-build-produced-agent:dev`; run by `stack:up` before Compose; the scenarios run no published agent |
-| `npm run produced-agent:check` | build that image, then start one agent on it until it is healthy, without the agent deployer (CI `scenarios` job) |
+| `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; run by `stack:up` before Compose; the assistant and factory-api take their binary from it |
 | `npm run images:build [-- [--push] <repository> <tag>...]` | build Docker Agent if needed, then the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
@@ -123,7 +120,7 @@ Paul's token.
 Pushing a `vX.Y.Z` tag runs the `release` workflow: it builds the three product images with `scripts/images-build.sh`,
 pushes them to GHCR as `ghcr.io/la-fabrique/agent-factory/<name>:X.Y.Z` and `:X.Y` (only `:X.Y.Z` for a pre-release
 such as `v0.4.0-rc.1`), then creates the GitHub release with the `docker pull` commands. The images are
-`factory-api`, `factory-ui` and `factory-builder-agent`; `produced-agent` is not released yet. Agent Deployer and
+`factory-api`, `factory-ui` and `factory-builder-agent`. Agent Deployer, with the image of the published agents, and
 Agent Registry are released from their own repositories, and run here from their pinned images.
 
 ```sh
@@ -427,8 +424,7 @@ it once Paul agrees, `decline-leave-balances` submits one without it, `offer-a-r
 
 Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api checks
 the agent, then asks the agent deployer (`AGENT_DEPLOYER_URL`) to run it: `PUT /agents/<name>` with names and
-references only (image `PUBLISHED_AGENT_IMAGE`, workspace reference and digest, AG-UI entry, LLM provider and models,
-company tools, groups), never a secret, a path or a runtime detail. It then reads `GET /agents/<name>` until the agent
+references only (workspace reference and digest, LLM provider and models, company tools, groups), never a secret, a path or a runtime detail. It then reads `GET /agents/<name>` until the agent
 is `ready` at the requested `revision`, or `failed` with its reason: the agent is then offered in the chat.
 
 - Paul chooses who uses the agent among the groups of `AGENT_GROUPS` (comma-separated; the `list_agent_groups`
@@ -438,8 +434,8 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
 
 - What the deployer does with the request (container, secrets, access of the company tools, declaration in the
   registry, revisions, restarts) is documented in its repository: [Agent Deployer](https://github.com/la-fabrique/agent-deployer/blob/main/docs/development.md).
-  The revision factory-api sends is a hash of what the agent runs (image, workspace digest, entry, LLM, company
-  tools), not of its groups: publishing again unchanged keeps the running agent and only renews its declaration.
+  The revision factory-api sends is a hash of what the agent runs (workspace digest, LLM, company tools), not of its
+  groups: publishing again unchanged keeps the running agent and only renews its declaration.
 - factory-api has the deployer withdraw an agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`, which stops
   its start; an agent that does not start is not published, and Paul reads the deployer's reason (scenario
   `agents-do-not-start` of `dev-agent-deployer`).
@@ -452,9 +448,9 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
 - The scenarios, locally as on CI, stop at the deployer's contract: `dev-agent-deployer` takes the place of the real
   deployer. They check what the factory asks for and the version it stored, never a running agent. To try a published
   agent, start the complete stack with `stack:up` or `stack:up:dev-llm-proxy`.
-- In development the image is `ai-build-produced-agent:dev`, built locally by `npm run produced-agent:build`, and
-  pulled by the deployer only when missing. Outside development, the CI pushes it to the company's image registry
-  and the deployment pins its tag.
+- The published agents run from the `produced-agent` image released with Agent Deployer, under the same version; the
+  deployer pulls it when missing. Its Docker Agent must be at the commit pinned in `scripts/docker-agent-build.sh`,
+  which checks the definitions: compare the two when either changes.
 
 Three Compose files, loaded on top of each other, so that nothing simulated or test-only ships with the product:
 

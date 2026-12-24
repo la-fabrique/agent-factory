@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/docker-agent-build.sh
-# Builds the Docker Agent image the assistant, the published agents, factory-api and the evaluator runner take their binary from, at the
-# pinned commit of la-fabrique's fork: its AG-UI server forwards the person's token to the MCP toolsets
-# (${headers.NAME}) and accepts the chat's attachments, which no Docker release offers yet. Built once per commit,
+# Builds the Docker Agent image the assistant and factory-api take their binary from, at the pinned commit of
+# la-fabrique's fork: its AG-UI server forwards the person's token to the MCP toolsets (${headers.NAME}) and accepts the chat's attachments, which no Docker release offers yet. Built once per commit,
 # then reused from the local image store.
 set -euo pipefail
 repository=https://github.com/la-fabrique/docker-agent.git

@@ -66,7 +66,6 @@ jobs:
           path: ${{ runner.temp }}/docker-agent.tar
           key: ${{ steps.docker-agent.outputs.cache-primary-key }}
 
-      - run: npm run produced-agent:check
       - run: npm run ci:stack
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
