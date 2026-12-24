@@ -2,7 +2,6 @@
 paths:
   - "packages/factory-builder-agent/**"
   - "packages/iam-keycloak/**"
-  - "packages/produced-agent/**"
   - "packages/vault-openbao/**"
 ---
 

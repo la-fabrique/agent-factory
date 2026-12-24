@@ -92,7 +92,7 @@
       {
         "id": "imageRegistry",
         "name": "Image registry",
-        "description": "Holds the produced agent's image at the version the deployment pins",
+        "description": "Holds the produced agent's image, released with the agent deployer under the same version",
         "external": true
       },
       {

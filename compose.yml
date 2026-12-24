@@ -11,8 +11,6 @@ services:
       - DATABASE_URL
       - AGENT_DEPLOYER_DATABASE_ROLE
       - EVALUATOR_DATABASE_ROLE
-      # Publication: the agent deployer runs each published agent from the produced-agent image at a pinned tag,
-      # with the agent's own workspace; the factory reads the published agents in the agent registry.
       - AGENT_DEPLOYER_URL
       - AGENT_REGISTRY_URL
       # The factory calls the deployer and the registry as their publisher: a token of its own Keycloak client, for
@@ -33,7 +31,6 @@ services:
       - OPENBAO_URL
       - OPENBAO_TOKEN
       - OPENBAO_COMPANY_TOOLS_MOUNT
-      - PUBLISHED_AGENT_IMAGE
       # How often the factory withdraws the published agents whose company tool the IT withdrew (60000 ms by default).
       - PUBLISHED_TOOLS_CHECK_INTERVAL_MS
       # Base address of the company's chat, where the factory leads: a published agent opens at <CHAT_URL>/?agent=<name>.
@@ -75,11 +72,9 @@ services:
       timeout: 2s
       retries: 3
 
-  # Agent Deployer, a product of its own (github.com/la-fabrique/agent-deployer), run from its released image.
-  # Runs the published agents on the runtime (compose.runtime.yml), whose Docker proxy it alone reaches, on the control
-  # network. It draws each agent's token, written in the vault for the chat, and its own LLM key, declared by its hash
-  # in the LLM key registry; it then declares the agent in the agent registry (AGENT_REGISTRY_RUNTIME, an External
-  # runtime) with its own Keycloak client. Only a token with the agent-publisher role, for the agent-deployer audience,
+  # Agent Deployer, a product of its own (github.com/la-fabrique/agent-deployer): its release also fixes the image the
+  # published agents run from. It draws each agent's token, written in the vault for the chat, and its LLM key, declared
+  # by its hash in the LLM key registry. Only a token with the agent-publisher role, for the agent-deployer audience,
   # may call it.
   agent-deployer:
     image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.3

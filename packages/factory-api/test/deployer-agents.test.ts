@@ -70,7 +70,7 @@ describe('faire tourner un agent par le deployer d’agents', () => {
         });
         await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
         url = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-        agents = new DeployerAgents({ deployer: { url, token: async () => 'factory-token' }, image: 'produced-agent:1', readyTimeoutMs: 3500 });
+        agents = new DeployerAgents({ deployer: { url, token: async () => 'factory-token' }, readyTimeoutMs: 3500 });
     });
     after(() => server.close());
     beforeEach(() => {
@@ -86,7 +86,7 @@ describe('faire tourner un agent par le deployer d’agents', () => {
         await agents.deploy(SUPPORT_RH);
         const request = deployer.requests.get('support-rh');
         assert.deepEqual(request?.package, { reference: 'support-rh', digest: 'sha256:d1' });
-        assert.deepEqual(request?.engine, { image: 'produced-agent:1' });
+        assert.deepEqual(Object.keys(request ?? {}).sort(), ['auth', 'groups', 'llm', 'package', 'revision', 'tools']);
         assert.deepEqual(request?.tools, ['rh-documents']);
         assert.doesNotMatch(JSON.stringify(request), /KEY|TOKEN|\/definitions|volume/i);
         assert.ok(deployer.authorizations.every(header => header === 'Bearer factory-token'));
@@ -127,7 +127,7 @@ describe('faire tourner un agent par le deployer d’agents', () => {
     });
 
     it('dit que le deployer est injoignable', async () => {
-        const down = new DeployerAgents({ deployer: { url: new URL('http://127.0.0.1:1'), token: async () => 't' }, image: 'i', readyTimeoutMs: 100 });
+        const down = new DeployerAgents({ deployer: { url: new URL('http://127.0.0.1:1'), token: async () => 't' }, readyTimeoutMs: 100 });
         await assert.rejects(down.deploy(SUPPORT_RH), /deployer d'agents injoignable/);
         await assert.rejects(down.withdraw('support-rh'), /deployer d'agents injoignable/);
     });

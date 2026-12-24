@@ -26,8 +26,8 @@
             "technology": "Docker Agent serve ag-ui",
             "properties": [
               {
-                "name": "code",
-                "value": "packages/produced-agent"
+                "name": "images",
+                "value": "ghcr.io/la-fabrique/agent-deployer/produced-agent"
               }
             ]
           }
