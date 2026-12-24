@@ -118,8 +118,9 @@ const declareAgentReady = new DeclareAgentReady({ workspaces, requestedTools, ev
 const publishedAgents = new RegistryPublishedAgents(agentRegistryAccess);
 const agentDeployer = new DeployerAgents({
     deployer: agentDeployerAccess,
-    // Above the deployer's own start timeout, plus the pull of the image on a first publication.
-    readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 180_000)
+    // Above the 360 s the deployer gives a start, pull of the image included: giving up earlier would also remove the
+    // previous version, which still answers.
+    readyTimeoutMs: Number(env.PUBLISHED_AGENT_READY_TIMEOUT_MS ?? 420_000)
 });
 const publicationRecords = new PostgresPublicationRecords(database);
 const agentLocks = new PostgresAgentLocks(databaseUrl);

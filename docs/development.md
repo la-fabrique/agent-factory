@@ -436,9 +436,10 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   registry, revisions, restarts) is documented in its repository: [Agent Deployer](https://github.com/la-fabrique/agent-deployer/blob/main/docs/development.md).
   The revision factory-api sends is a hash of what the agent runs (workspace digest, LLM, company tools), not of its
   groups: publishing again unchanged keeps the running agent and only renews its declaration.
-- factory-api has the deployer withdraw an agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS`, which stops
-  its start; an agent that does not start is not published, and Paul reads the deployer's reason (scenario
-  `agents-do-not-start` of `dev-agent-deployer`).
+- factory-api has the deployer withdraw an agent still not ready after `PUBLISHED_AGENT_READY_TIMEOUT_MS` (420000 by
+  default), which stops its start and removes the previous version too. Keep it above the deployer's own limit,
+  `AGENT_START_TIMEOUT_SECONDS` (60 by default) plus 5 minutes. An agent that does not start is not
+  published, and Paul reads the deployer's reason (scenario `agents-do-not-start` of `dev-agent-deployer`).
 - A name the factory did not publish (an Agent without the annotation) is refused, by factory-api and by the deployer.
 - A registry or a deployer that does not respond refuses the publication. The scenarios call the `publish_agent` tool
   of the test services `factory-api-without-registry` and `factory-api-without-deployer` directly: the assistant only
@@ -451,6 +452,13 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
 - The published agents run from the `produced-agent` image released with Agent Deployer, under the same version; the
   deployer pulls it when missing. Its Docker Agent must be at the commit pinned in `scripts/docker-agent-build.sh`,
   which checks the definitions: compare the two when either changes.
+- A new release of the deployer does not move the running agents to its image, and publishing one again unchanged does
+  not either. To move an agent, for example after a security fix, remove its container, then publish it again; it does
+  not answer in between:
+
+  ```sh
+  docker rm -f $(docker ps -aq --filter label=ai-build.published-agent=<agent> --filter label=ai-build.project=<project>)
+  ```
 
 Three Compose files, loaded on top of each other, so that nothing simulated or test-only ships with the product:
 
