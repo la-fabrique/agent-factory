@@ -19,12 +19,25 @@ describe('links to other apps', () => {
         assert.deepEqual(shownTo(['human-resources']), [intranet]);
     });
 
+    it('shows a link meant for several groups to a member of one of them', () => {
+        assert.equal(shownTo(['it'], [{ ...monitoring, groups: ['it', 'human-resources'] }]).length, 1);
+    });
+
     it('shows a link without groups to a person in no group', () => {
         assert.deepEqual(shownTo([]), [intranet]);
     });
 
     it('refuses an address that is not a web address, naming the link', () => {
-        for (const url of ['javascript:alert(1)', 'data:text/html,x', 'intranet.example.com', 'https://', '', undefined])
+        for (const url of [
+            'javascript:alert(1)',
+            'data:text/html,x',
+            'intranet.example.com',
+            'https://',
+            '',
+            undefined,
+            ['https://a.example'],
+            'javascript:alert(1)//https://a.example'
+        ])
             assert.throws(() => parseAppLinks([{ ...intranet, url }]), /"appLinks.intranet": url must be an http or https address/);
     });
 
@@ -40,11 +53,13 @@ describe('links to other apps', () => {
 
     it('refuses a content that is not a list, a link without a label key and values of another type', () => {
         assert.throws(() => parseAppLinks({}), /a list is expected/);
-        for (const entry of [null, 'intranet', { url: intranet.url }]) assert.throws(() => parseAppLinks([entry]), /#1: label.key is required/);
+        for (const entry of [null, 'intranet', { url: intranet.url }, { ...intranet, label: { key: ' ' } }])
+            assert.throws(() => parseAppLinks([entry]), /#1: label.key is required/);
         assert.throws(() => parseAppLinks([{ ...intranet, label: { key: 'a', fallback: 1 } }]), /label.fallback must be a text/);
         assert.throws(() => parseAppLinks([{ ...intranet, icon: 3 }]), /icon must be a text/);
         assert.throws(() => parseAppLinks([{ ...intranet, newTab: 'yes' }]), /newTab must be true or false/);
         assert.throws(() => parseAppLinks([{ ...intranet, groups: 'it' }]), /groups must be a list/);
+        assert.throws(() => parseAppLinks([{ ...intranet, groups: [1] }]), /groups must be a list/);
     });
 });
 

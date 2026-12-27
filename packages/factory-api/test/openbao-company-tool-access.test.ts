@@ -8,13 +8,14 @@ describe('the access of a company tool read in the vault', () => {
     let vault: Server;
     let status = 200;
     let url: URL;
+    let data: unknown = { subkeys: { PAYROLL_KEY_RO: null, PAYROLL_API_URL: null } };
 
     before(async () => {
         vault = createServer((request, response) => {
             if (request.headers['x-vault-token'] !== 'factory-token') return void response.writeHead(403).end();
             const found = request.url?.startsWith('/v1/company-tools/subkeys/leave-balances') ?? false;
             response.writeHead(found ? status : 404, { 'content-type': 'application/json' });
-            response.end(JSON.stringify({ data: { subkeys: { PAYROLL_KEY_RO: null, PAYROLL_API_URL: null } } }));
+            response.end(JSON.stringify({ data }));
         });
         await new Promise<void>(resolve => vault.listen(0, '127.0.0.1', resolve));
         url = new URL(`http://127.0.0.1:${(vault.address() as AddressInfo).port}`);
@@ -30,6 +31,18 @@ describe('the access of a company tool read in the vault', () => {
 
     it('gives none for a tool the IT entered nothing for', async () => {
         assert.deepEqual(await access().enteredVariablesOf('payroll-data'), []);
+    });
+
+    it('gives none for an entry without a value', async () => {
+        const entered = data;
+        data = {};
+        assert.deepEqual(await access().enteredVariablesOf('leave-balances'), []);
+        data = entered;
+    });
+
+    it('fails when the vault cannot be reached', async () => {
+        const down = new OpenBaoCompanyToolAccess({ url: new URL('http://127.0.0.1:1'), token: 'factory-token', mount: 'company-tools' });
+        await assert.rejects(down.enteredVariablesOf('leave-balances'), /vault unreachable/);
     });
 
     it('fails when the vault refuses to answer', async () => {

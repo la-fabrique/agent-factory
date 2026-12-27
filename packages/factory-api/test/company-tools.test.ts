@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { type CompanyTool, carriesAccess, findCompanyToolOf, holdsKeyOfItsOwn, ListCompanyTools, variablesOf } from '../src/modules/catalog/index.ts';
+import type { JsonObject } from '../src/shared/json.ts';
 
 const leaveBalances: CompanyTool = {
     name: 'leave-balances',
@@ -30,6 +31,9 @@ describe('the access of a toolset', () => {
             tools: ['balance']
         };
         assert.equal(findCompanyToolOf(copied, tools)?.name, 'leave-balances');
+        assert.equal(findCompanyToolOf({ ...copied, instruction: 'Only for leave' }, tools)?.name, 'leave-balances');
+        const [first, second]: JsonObject[] = [{ servers: [{ a: 1, b: 2 }] }, { servers: [{ b: 2, a: 1 }] }];
+        assert.equal(findCompanyToolOf(first ?? {}, [{ ...documents, toolset: second ?? {} }])?.name, 'rh-documents');
     });
 
     it('tells two tools of the same software apart by their variables', () => {
@@ -43,12 +47,14 @@ describe('the access of a toolset', () => {
     it('sees a key written in a header or in the environment, not a variable the IT fills', () => {
         assert.equal(holdsKeyOfItsOwn({ type: 'mcp', remote: { url: 'http://x/mcp', headers: { Authorization: 'Bearer abc123' } } }), true);
         assert.equal(holdsKeyOfItsOwn({ type: 'mcp', command: 'paie', env: { TOKEN: 'abc123' } }), true);
+        assert.equal(holdsKeyOfItsOwn({ type: 'api', servers: [{ headers: { Authorization: 'Bearer abc123' } }] }), true);
         assert.equal(holdsKeyOfItsOwn(leaveBalances.toolset), false);
     });
 
     it('gives the variables a toolset needs', () => {
         assert.deepEqual(variablesOf(leaveBalances.toolset), ['PAYROLL_KEY_RO']);
         assert.deepEqual(variablesOf(documents.toolset), []);
+        assert.deepEqual(variablesOf({ url: '${env.KEY}', env: { KEY: '${env.KEY}' } }), ['KEY']);
     });
 
     it('leaves the toolsets that only work on the agent itself open to every agent', () => {
@@ -56,6 +62,12 @@ describe('the access of a toolset', () => {
         assert.equal(carriesAccess({ type: 'shell' }), false);
         assert.equal(carriesAccess({ type: 'mcp', ref: 'docker:duckduckgo' }), true);
         assert.equal(carriesAccess({ type: 'api', api_config: { endpoint: 'http://x' } }), true);
+    });
+
+    it('sees a toolset that reaches outside the agent by its type alone, or by one field whatever its type', () => {
+        for (const type of ['mcp', 'api', 'openapi', 'a2a']) assert.equal(carriesAccess({ type }), true, type);
+        for (const field of ['remote', 'url', 'command', 'ref', 'headers', 'env', 'api_config', 'endpoint'])
+            assert.equal(carriesAccess({ type: 'shell', [field]: 'x' }), true, field);
     });
 });
 
@@ -67,6 +79,10 @@ describe('the company tools of a team', () => {
             (await catalog.ofTeams(['sales', 'human-resources'])).map(tool => tool.name),
             ['leave-balances', 'rh-documents']
         );
+    });
+
+    it('gives every tool, whatever the team', async () => {
+        assert.deepEqual(await catalog.all(), tools);
     });
 
     it('gives nothing to a team the IT prepared no tool for', async () => {

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { type AddressInfo, connect, createServer } from 'node:net';
 import { after, before, describe, it } from 'node:test';
-import { Pool } from 'pg';
+import { DatabaseError, Pool } from 'pg';
 import { PostgresAgentLocks } from '../src/modules/workspaces/adapters/postgres-agent-locks.ts';
-import { openDatabase } from '../src/modules/workspaces/adapters/postgres-database.ts';
+import { connectOnceReachable, openDatabase } from '../src/modules/workspaces/adapters/postgres-database.ts';
 import { PostgresPublicationRecords } from '../src/modules/workspaces/adapters/postgres-publication-records.ts';
 import { PostgresWorkspaces } from '../src/modules/workspaces/adapters/postgres-workspaces.ts';
 import { AgentWorkspaces } from '../src/modules/workspaces/index.ts';
@@ -123,6 +123,16 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             assert.notEqual(await factory.storage.uidOf(name), uid);
             assert.equal(await factory.storage.isDeleted(name), false);
         });
+
+        it('leaves the other agents as they were', async () => {
+            const [name, kept] = [await publishedAgent(), await publishedAgent()];
+            const whole = await keptOf(kept);
+            await factory.workspaces.markReady(name, 'changed');
+            await factory.workspaces.writeEvaluation(name, 'changed');
+            await factory.records.recordDeactivated(name, 'withdrawn');
+            await factory.workspaces.delete(name);
+            assert.deepEqual(await keptOf(kept), whole);
+        });
     });
 
     describe('two factories at once', () => {
@@ -155,10 +165,13 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
 
         it('free the agent when its task fails', async () => {
             const name = newAgent();
-            await assert.rejects(
-                factory.locks.run(name, () => Promise.reject(new Error('refused'))),
-                /refused/
-            );
+            let attempts = 0;
+            const failing = () => {
+                attempts++;
+                return Promise.reject(new Error('refused'));
+            };
+            await assert.rejects(factory.locks.run(name, failing), /refused/);
+            assert.equal(attempts, 1);
             assert.equal(await other.locks.run(name, async () => 'free'), 'free');
         });
     });
@@ -166,6 +179,14 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
     describe('the lock of an agent', () => {
         const cutLockOf = (name: string) =>
             admin.query("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND classid = 3 AND objid = hashtext($1)::oid", [name]);
+
+        // Well before the default heartbeat, which would tell of the loss much later.
+        const lossOf = (held: AbortSignal) =>
+            new Promise<void>((resolve, reject) => {
+                if (held.aborted) return resolve();
+                held.addEventListener('abort', () => resolve(), { once: true });
+                setTimeout(() => reject(new Error('still held')), 2000).unref();
+            });
 
         it('leaves the other agents free, however many tasks wait for it', async () => {
             const locks = new PostgresAgentLocks(databaseUrl, { max: 2 });
@@ -188,12 +209,39 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             const written = await factory.locks.run(name, async held => {
                 if (++attempts === 1) {
                     await cutLockOf(name);
-                    if (!held.aborted) await new Promise(resolve => held.addEventListener('abort', resolve, { once: true }));
+                    await lossOf(held);
                 }
                 held.throwIfAborted();
                 return 'written';
             });
             assert.deepEqual([written, attempts], ['written', 2]);
+        });
+
+        it('is lost when the database no longer answers, without a word that the connection is cut', async () => {
+            const { hostname, port } = new URL(databaseUrl);
+            let silent = false;
+            const relay = createServer(socket => {
+                const upstream = connect(Number(port), hostname);
+                for (const end of [socket, upstream]) end.on('error', () => {});
+                socket.on('data', data => silent || upstream.write(data)).on('close', () => upstream.destroy());
+                upstream.on('data', data => silent || socket.write(data));
+            });
+            await new Promise<void>(resolve => relay.listen(0, '127.0.0.1', resolve));
+            const locks = new PostgresAgentLocks(urlOf({ host: `127.0.0.1:${(relay.address() as AddressInfo).port}` }), { heartbeatMs: 20 });
+            let attempts = 0;
+            try {
+                await locks.run(newAgent(), async held => {
+                    if (++attempts > 1) return;
+                    silent = true;
+                    await lossOf(held);
+                    silent = false;
+                    held.throwIfAborted();
+                });
+                assert.equal(attempts, 2);
+            } finally {
+                await locks.close();
+                relay.close();
+            }
         });
 
         it('is still held after several heartbeats, then given back', async () => {
@@ -230,6 +278,26 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             await new Promise(resolve => relay.close(resolve));
         });
 
+        it('waits for a database that is starting', async () => {
+            const starting = Object.assign(new DatabaseError('the database system is starting up', 0, 'error'), { code: '57P03' });
+            let refusals = 0;
+            const pool = { connect: () => (++refusals === 1 ? Promise.reject(starting) : admin.connect()) };
+            const askedAt = Date.now();
+            (await connectOnceReachable(pool as unknown as Pool)).release();
+            assert.equal(refusals, 2);
+            assert.ok(Date.now() - askedAt >= 900);
+        });
+
+        it('outlives the connections the database closes', async () => {
+            const pool = await openDatabase(databaseUrl, READERS);
+            const { rows } = await pool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+            const closed = new Promise(resolve => pool.once('remove', resolve));
+            await admin.query('SELECT pg_terminate_backend($1)', [rows[0]?.pid]);
+            await closed;
+            assert.equal((await pool.query('SELECT 1')).rowCount, 1);
+            await pool.end();
+        });
+
         it('fails when the database stays unreachable', async () => {
             await assert.rejects(openDatabase(urlOf({ host: '127.0.0.1:1' }), READERS, 0), /ECONNREFUSED/);
         });
@@ -247,6 +315,14 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             await factory.storage.write(name, 'scripts/leave.sh', text);
             assert.equal(await factory.storage.read(name, 'scripts/leave.sh'), text);
             assert.deepEqual(await factory.storage.files(name), ['scripts/leave.sh']);
+            assert.equal(await factory.storage.read(name, 'scripts/other.sh'), undefined);
+        });
+
+        it('lists the agents by name', async () => {
+            for (const name of ['zoe', 'abel']) await factory.storage.create(name);
+            const names = await factory.storage.names();
+            assert.ok(names.includes('zoe') && names.includes('abel'));
+            assert.deepEqual(names, names.toSorted());
         });
 
         it('tells an agent without a file from an unknown one', async () => {
@@ -267,13 +343,15 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
 
     describe('published versions', () => {
         it('keeps one version per set of files, without the need', async () => {
-            const name = newAgent();
+            const [name, neighbour] = [newAgent(), newAgent()];
+            await factory.storage.write(neighbour, 'AGENTS.md', 'x');
             await factory.workspaces.saveDefinition(name, 'v1');
             await factory.storage.write(name, 'need.md', 'Groups: human-resources');
             const first = await factory.workspaces.freezeVersion(name, digestOf('v1'));
             await factory.storage.write(name, 'need.md', 'Groups: it');
             assert.equal(await factory.workspaces.freezeVersion(name, digestOf('v1')), first);
             assert.deepEqual(await versionsOf(name), [{ digest: first, path: `${name}.yaml` }]);
+            assert.deepEqual(await versionsOf(neighbour), []);
         });
 
         it('keeps a new version when a file other than the definition changed', async () => {
@@ -290,15 +368,31 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             await factory.workspaces.saveDefinition(name, 'v2');
             await assert.rejects(factory.workspaces.freezeVersion(name, digestOf('v1')), /définition a changé/);
             assert.deepEqual(await versionsOf(name), []);
+            const started = newAgent();
+            await factory.storage.create(started);
+            await assert.rejects(factory.workspaces.freezeVersion(started, digestOf('v1')), /définition a changé/);
         });
     });
 
     describe('publications', () => {
+        it('keeps the ready mark, the evaluation and the last publication of an agent', async () => {
+            const name = await publishedAgent();
+            const { ready, evaluation, tools } = await keptOf(name);
+            assert.deepEqual({ ready, evaluation, tools }, { ready: digestOf('v1'), evaluation: '{}', tools: [{ name: 'leave', title: 'Leave' }] });
+            assert.equal(await factory.records.publishedDigestOf(name), digestOf('v1'));
+            assert.deepEqual([await factory.records.isKept(name), await factory.records.isKept(newAgent())], [true, false]);
+            await factory.records.recordPublished(name, [], digestOf('v2'));
+            assert.equal(await factory.records.publishedDigestOf(name), digestOf('v2'));
+            await factory.workspaces.eraseReady(name);
+            assert.equal(await factory.storage.readyDigestOf(name), undefined);
+        });
+
         it('makes a deactivated agent a draft again, with the reason, until it is published again', async () => {
             const name = await publishedAgent();
             await factory.records.recordDeactivated(name, 'withdrawn');
             assert.equal(await factory.records.deactivationOf(name), 'withdrawn');
             assert.equal(await factory.records.toolsOf(name), undefined);
+            assert.equal(await factory.records.publishedDigestOf(name), undefined);
             assert.equal(await factory.storage.readyDigestOf(name), undefined);
             assert.equal((await factory.records.published()).has(name), false);
             await factory.records.recordPublished(name, []);
@@ -324,6 +418,14 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             } finally {
                 await contract.end();
             }
+        });
+
+        it('gives the content of the files', async () => {
+            const name = await publishedAgent();
+            const DRAFT = 'SELECT content FROM agent_files_v1.draft_files WHERE agent = $1';
+            const PUBLISHED = 'SELECT content FROM agent_files_v1.published_version_files WHERE agent = $1';
+            for (const query of [DRAFT, PUBLISHED])
+                assert.equal((await admin.query<{ content: Buffer }>(query, [name])).rows[0]?.content.toString(), 'v1', query);
         });
 
         it('no longer lets a detached or replaced reader read the agents', async () => {

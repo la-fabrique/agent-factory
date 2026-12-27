@@ -100,10 +100,18 @@ describe('soumission d’une définition par l’assistant', () => {
         assert.equal(store.saved.size, 0);
     });
 
+    it('refuses a sub-agent from outside the definition, without running Docker Agent or saving anything', async () => {
+        const { submit, store, loader } = setUp();
+        const yaml = 'agents:\n  root:\n    model: haiku\n    sub_agents: [docker.io/someone/agent]\n';
+        assert.equal((await submit.execute({ name: 'support-rh', yaml, creatorTeams: HR })).status, 'refused');
+        assert.deepEqual(loader.loaded, []);
+        assert.equal(store.saved.size, 0);
+    });
+
     it('refuse un YAML illisible', async () => {
         const { submit } = setUp();
         const result = await submit.execute({ name: 'support-rh', yaml: 'agents: [', creatorTeams: HR });
-        assert.equal(result.status, 'refused');
+        assert.ok(result.status === 'refused' && result.reasons[0]?.startsWith('YAML illisible'));
     });
 
     it('refuse un nom qui sortirait du workspace', async () => {
@@ -111,5 +119,17 @@ describe('soumission d’une définition par l’assistant', () => {
         const result = await submit.execute({ name: '../etc/passwd', yaml: definitionUsing(RH_DOCUMENTS), creatorTeams: HR });
         assert.equal(result.status, 'refused');
         assert.deepEqual(loader.loaded, []);
+    });
+});
+
+describe('a definition read from YAML', () => {
+    it('keeps numbers, booleans and empty values, and gives a date as text', () => {
+        const yaml = '%YAML 1.1\n---\nmax: 3\ndebug: true\nnone: ~\nnames: [a, b]\nsince: 2026-01-02\n';
+        const parsed = new YamlDefinitionParser().parse(yaml);
+        assert.ok(parsed.ok);
+        const { since, ...others } = parsed.value as Record<string, unknown>;
+        assert.deepEqual(others, { max: 3, debug: true, none: null, names: ['a', 'b'] });
+        assert.match(String(since), /2026/);
+        assert.equal(typeof since, 'string');
     });
 });

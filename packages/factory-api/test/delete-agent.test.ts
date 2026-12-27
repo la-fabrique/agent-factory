@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DeleteAgent } from '../src/modules/agents/index.ts';
+import type { AgentLock } from '../src/modules/publication/index.ts';
 import { ForgetDeletedAgent, type RequestedTool, type ToolRegistry } from '../src/modules/tool-requests/index.ts';
 import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import { AgentWorkspaces, StartAgent, WriteWorkspaceFile } from '../src/modules/workspaces/index.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
+import { lockLostAtCheck } from './lost-lock.ts';
 
 // Platform: the agents declared, by whom; tools: the agents each requested tool is needed by.
-function factory(options: { platform?: Record<string, 'factory' | 'other'>; reachable?: boolean; started?: string[]; tools?: RequestedTool[] } = {}) {
+function factory(
+    options: { lock?: AgentLock; platform?: Record<string, 'factory' | 'other'>; reachable?: boolean; started?: string[]; tools?: RequestedTool[] } = {}
+) {
     const platform = new Map(Object.entries(options.platform ?? {}));
     const storage = inMemoryStorage();
     for (const name of options.started ?? []) storage.workspaces.set(name, new Map([['need.md', 'besoin']]));
@@ -38,7 +42,7 @@ function factory(options: { platform?: Record<string, 'factory' | 'other'>; reac
         },
         requestedTools: { forget: agent => forget.execute(agent) },
         workspaces: new AgentWorkspaces(storage),
-        lock
+        lock: options.lock ?? lock
     });
     return { platform, storage, tools, withdrawn, lock, deleteAgent };
 }
@@ -93,6 +97,23 @@ describe('deleting an agent', () => {
         await Promise.all([publication, deleteAgent.execute('support-rh')]);
         assert.equal(platform.has('support-rh'), false);
         assert.equal(storage.workspaces.has('support-rh'), false);
+    });
+
+    for (const step of [1, 2, 3]) {
+        it(`stops before its step ${step} when the lock is lost by then`, async () => {
+            const tools = [requested('donnees-paie', ['support-rh'])];
+            const kept = factory({ lock: lockLostAtCheck(step), started: ['support-rh'], tools });
+            await assert.rejects(kept.deleteAgent.execute('support-rh'), /lock lost/);
+            const done = [kept.withdrawn.length === 1, kept.tools.get('donnees-paie')?.neededBy.length === 0, !kept.storage.workspaces.has('support-rh')];
+            assert.deepEqual(done, [step > 1, step > 2, false]);
+        });
+    }
+
+    it('writes back only the tools the deleted agent needed', async () => {
+        const other = requested('planning', ['conges-paie']);
+        const { deleteAgent, tools } = factory({ tools: [other, requested('donnees-paie', ['support-rh'])] });
+        await deleteAgent.execute('support-rh');
+        assert.equal(tools.get('planning'), other);
     });
 
     it('refuses an invalid name', async () => {

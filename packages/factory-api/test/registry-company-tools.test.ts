@@ -34,14 +34,21 @@ const PAGES: Record<string, unknown> = {
     p2: {
         items: [
             companyTool('requested', { description: 'Not prepared yet' }),
-            companyTool('calendar', { description: 'Team calendar', toolset: { type: 'mcp' } })
-        ]
+            companyTool('calendar', { description: 'Team calendar', toolset: { type: 'mcp' } }),
+            companyTool('planning', { title: '', toolset: { type: 'mcp' } }, { annotations: { 'la-fabrique.github.io/groups': 'it, ,' } }),
+            'unreadable',
+            { metadata: null, spec: { toolset: { type: 'mcp' } } },
+            { metadata: { name: 3 }, spec: { toolset: { type: 'mcp' } } },
+            { metadata: { name: 'without-spec' }, spec: null }
+        ],
+        nextCursor: ''
     }
 };
 
 describe('company tools read in the agent registry', () => {
     let registry: Server;
     let status = 200;
+    let unreadable: unknown;
     let apiUrl: URL;
 
     before(async () => {
@@ -54,7 +61,7 @@ describe('company tools read in the agent registry', () => {
             const page =
                 url.pathname === '/v0/companytools' && url.searchParams.get('latestOnly') === 'true' ? PAGES[url.searchParams.get('cursor') ?? ''] : undefined;
             response.writeHead(page === undefined ? 404 : status, { 'content-type': 'application/json' });
-            response.end(JSON.stringify(status === 200 ? page : { title: 'Service Unavailable' }));
+            response.end(JSON.stringify(status === 200 ? (unreadable ?? page) : { title: 'Service Unavailable' }));
         });
         await new Promise<void>(resolve => registry.listen(0, '127.0.0.1', resolve));
         apiUrl = new URL(`http://127.0.0.1:${(registry.address() as AddressInfo).port}`);
@@ -71,13 +78,22 @@ describe('company tools read in the agent registry', () => {
                 toolset: LEAVE_TOOLSET,
                 teams: ['human-resources', 'payroll-managers']
             },
-            { name: 'calendar', title: 'calendar', description: 'Team calendar', toolset: { type: 'mcp' }, teams: [] }
+            { name: 'calendar', title: 'calendar', description: 'Team calendar', toolset: { type: 'mcp' }, teams: [] },
+            { name: 'planning', title: 'planning', description: '', toolset: { type: 'mcp' }, teams: ['it'] }
         ]);
     });
 
     it('names on every page each tool the registry holds, requested or without a toolset included', async () => {
         status = 200;
-        assert.deepEqual(await new RegistryCompanyTools(access(apiUrl)).names(), new Set(['leave-balances', 'payroll-data', 'requested', 'calendar']));
+        assert.deepEqual(
+            await new RegistryCompanyTools(access(apiUrl)).names(),
+            new Set(['leave-balances', 'payroll-data', 'requested', 'calendar', 'planning', 'without-spec'])
+        );
+    });
+
+    it('fails on an answer without a list, rather than showing no tool', async () => {
+        for (unreadable of [{}, []]) await assert.rejects(new RegistryCompanyTools(access(apiUrl)).list(), /unreadable response/);
+        unreadable = undefined;
     });
 
     it('fails without calling the registry when its token cannot be obtained', async () => {

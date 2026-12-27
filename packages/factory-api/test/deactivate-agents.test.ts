@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DeactivateAgents, type PublicationRecords, type PublishedTool } from '../src/modules/publication/index.ts';
 import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
+import { lockLostAtCheck } from './lost-lock.ts';
 
 const LEAVE: PublishedTool = { name: 'leave-balances', title: 'Leave balances' };
 const PAYROLL: PublishedTool = { name: 'payroll-data', title: 'Payroll data' };
@@ -12,6 +13,7 @@ type Options = {
     declared: PublishedTool[];
     /** Agents the deployer cannot withdraw. */
     stuck?: string[];
+    lostAtCheck?: number;
     /** Runs while the round withdraws the agent, as a publication or deletion arriving at that moment would. */
     meanwhile?: (platform: { records: PublicationRecords; forget: (name: string) => void; lock: InMemoryLocks }) => Promise<void>;
 };
@@ -62,7 +64,7 @@ async function platform(options: Options) {
                 running.delete(name);
             }
         },
-        lock
+        lock: options.lostAtCheck === undefined ? lock : lockLostAtCheck(options.lostAtCheck)
     });
     return { deactivate, records, running, ready };
 }
@@ -124,14 +126,29 @@ describe('deactivate the agents whose tool the IT withdrew', () => {
             declared: [],
             meanwhile: ({ forget, lock }) => lock.run('conges', async () => forget('conges'))
         });
-        assert.deepEqual((await deactivate.execute()).deactivated, []);
+        assert.deepEqual(await deactivate.execute(), { deactivated: [], failures: [] });
         assert.equal(await records.isKept('conges'), false);
     });
 
-    it('forgets the reason once the agent is published again', async () => {
-        const { deactivate, records } = await platform({ published: { conges: [LEAVE] }, declared: [] });
-        await deactivate.execute();
-        await records.recordPublished('conges', []);
-        assert.equal(await records.deactivationOf('conges'), undefined);
+    it('names every tool withdrawn, in the plural only when there are several', async () => {
+        const reasonFor = async (tools: PublishedTool[]) => {
+            const { deactivate, records } = await platform({ published: { conges: tools }, declared: [] });
+            await deactivate.execute();
+            return records.deactivationOf('conges');
+        };
+        assert.equal(await reasonFor([LEAVE]), 'the IT withdrew the tool « Leave balances »: build the agent again without it');
+        assert.equal(await reasonFor([LEAVE, PAYROLL]), 'the IT withdrew the tools « Leave balances », « Payroll data »: build the agent again without them');
     });
+
+    for (const [lostAtCheck, running] of [
+        [1, true],
+        [2, false]
+    ] as const) {
+        it(`records nothing when the lock is lost ${running ? 'before' : 'after'} the agent is withdrawn`, async () => {
+            const kept = await platform({ published: { conges: [LEAVE] }, declared: [], lostAtCheck });
+            assert.deepEqual((await kept.deactivate.execute()).failures, [{ name: 'conges', reason: 'lock lost' }]);
+            assert.equal(kept.running.has('conges'), running);
+            assert.deepEqual(await kept.records.toolsOf('conges'), [LEAVE]);
+        });
+    }
 });

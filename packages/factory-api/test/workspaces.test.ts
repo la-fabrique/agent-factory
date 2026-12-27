@@ -10,6 +10,7 @@ describe('agent name', () => {
     it('makes a name written in plain words readable', () => {
         assert.equal(normalizeAgentName('Congés RH'), 'conges-rh');
         assert.equal(normalizeAgentName('  --Support  RH !-- '), 'support-rh');
+        assert.equal(normalizeAgentName('Congés payés'), 'conges-payes');
     });
 
     it('refuses a name with nothing readable left', () => {
@@ -27,6 +28,10 @@ describe('agent name', () => {
             'support-rh-3'
         );
         assert.equal(freeNameFor('a'.repeat(63), () => false).length, 63);
+        assert.equal(
+            freeNameFor(`${'a'.repeat(60)}-bb`, () => false),
+            `${'a'.repeat(60)}-2`
+        );
     });
 });
 
@@ -59,6 +64,13 @@ describe('agent workspaces', () => {
         const storage = inMemoryStorage();
         assert.deepEqual(await new StartAgent(storage).execute('Congés RH'), { status: 'started', name: 'conges-rh', uid: 'uid-1' });
         assert.ok(storage.workspaces.has('conges-rh'));
+    });
+
+    it('starts no agent under a name with nothing readable left', async () => {
+        const storage = inMemoryStorage();
+        const result = await new StartAgent(storage).execute('!!!');
+        assert.ok(result.status === 'refused' && result.reason.includes('« !!! »'));
+        assert.deepEqual(await storage.names(), []);
     });
 
     it('refuses a name already taken and suggests a free one', async () => {
@@ -98,10 +110,40 @@ describe('agent workspaces', () => {
         await new StartAgent(storage).execute('support-rh');
         const write = (path: string) => new WriteWorkspaceFile(storage).execute({ agent: 'support-rh', path, content: '' });
         assert.equal((await write(`docs/${'a'.repeat(255)}`)).status, 'written');
-        for (const path of [`docs/${'a'.repeat(256)}`, 'é'.repeat(128), 'folder/'.repeat(200) + 'a.md']) {
+        const longest = `${'folder/'.repeat(146)}ab`;
+        assert.equal((await write(longest)).status, 'written');
+        for (const path of [`${longest}c`, `docs/${'a'.repeat(256)}`, 'é'.repeat(128), 'folder/'.repeat(200) + 'a.md']) {
             const result = await write(path);
             assert.ok(result.status === 'refused' && result.reason.includes('trop long'), path);
         }
+    });
+
+    it('refuses a file under the name of another one, saying which', async () => {
+        const storage = inMemoryStorage();
+        await new StartAgent(storage).execute('support-rh');
+        storage.write = async () => ({ status: 'clash', path: 'skills/leave.md' });
+        const result = await new WriteWorkspaceFile(storage).execute({ agent: 'support-rh', path: 'skills', content: '' });
+        assert.ok(result.status === 'refused' && result.reason.includes('« skills/leave.md »'), JSON.stringify(result));
+    });
+
+    it('keeps and gives nothing under a name that is not an agent name', async () => {
+        const storage = inMemoryStorage();
+        await storage.write('.ready', '.ready.yaml', 'x');
+        await storage.writeEvaluation('.ready', 'x');
+        await storage.markReady('.ready', 'x');
+        const workspaces = new AgentWorkspaces(storage);
+        assert.deepEqual(await workspaces.names(), []);
+        for (const read of ['uidOf', 'draftOf', 'readyDigestOf', 'lastEvaluation'] as const) assert.equal(await workspaces[read]('.ready'), undefined, read);
+        await workspaces.eraseReady('.ready');
+        assert.equal(await storage.readyDigestOf('.ready'), 'x');
+        for (const write of ['saveDefinition', 'markReady', 'writeEvaluation', 'freezeVersion', 'delete'] as const)
+            await assert.rejects(workspaces[write]('.ready', 'y'), /nom d'agent invalide/, write);
+    });
+
+    it('lists the files sorted', async () => {
+        const storage = inMemoryStorage();
+        for (const path of ['need.md', 'AGENTS.md']) await storage.write('support-rh', path, 'x');
+        assert.deepEqual(await new ReadWorkspace(storage).files('support-rh'), ['AGENTS.md', 'need.md']);
     });
 
     it('reads nothing outside an agent workspace', async () => {
@@ -118,11 +160,13 @@ describe('agent workspaces', () => {
         assert.equal(await new ReadWorkspace(inMemoryStorage()).files('support-rh'), undefined);
     });
 
-    it('keeps a checked definition in the workspace, starting it when needed', async () => {
+    it('keeps a checked definition and its ready mark in the workspace, starting it when needed', async () => {
         const storage = inMemoryStorage();
         const workspaces = new AgentWorkspaces(storage);
         await workspaces.saveDefinition('support-rh', 'agents: {}');
         assert.equal(await workspaces.draftOf('support-rh'), 'agents: {}');
+        await workspaces.markReady('support-rh', 'digest');
+        assert.equal(await workspaces.readyDigestOf('support-rh'), 'digest');
         assert.deepEqual(await new ReadWorkspace(storage).files('support-rh'), ['support-rh.yaml']);
     });
 });
@@ -159,6 +203,17 @@ describe('change an agent', () => {
             definition: 'agents: {}'
         });
         assert.deepEqual(await storage.names(), ['support-rh']);
+    });
+
+    it('takes up an agent that has neither a need nor a definition yet', async () => {
+        const storage = inMemoryStorage();
+        await new StartAgent(storage).execute('support-rh');
+        assert.deepEqual(await new ChangeAgent(storage).execute('support-rh'), { status: 'opened', name: 'support-rh' });
+    });
+
+    it('refuses an invalid name, saying the rule', async () => {
+        const result = await new ChangeAgent(inMemoryStorage()).execute('../etc');
+        assert.ok(result.status === 'refused' && result.reason.includes("nom d'agent invalide"), JSON.stringify(result));
     });
 
     it('refuses an agent the factory does not know, without starting it', async () => {

@@ -16,7 +16,9 @@ describe("the factory's Keycloak token for the agent registry", () => {
             request.on('data', chunk => (body += chunk));
             request.on('end', () => {
                 if (request.url === '/realms/agents/protocol/openid-connect/token') grants.push(new URLSearchParams(body));
-                response.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));
+                response
+                    .writeHead(answer.status, { 'content-type': 'application/json' })
+                    .end(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
             });
         });
         await new Promise<void>(resolve => keycloak.listen(0, '127.0.0.1', resolve));
@@ -48,6 +50,26 @@ describe("the factory's Keycloak token for the agent registry", () => {
         await token();
         await token();
         assert.equal(grants.length, 2);
+    });
+
+    it('asks again for a token whose lifetime Keycloak does not give', async () => {
+        grants = [];
+        answer = { status: 200, body: { access_token: 't3' } };
+        const token = clientCredentialsToken({ ...config(), issuer: `${issuer}/` });
+        await token();
+        await token();
+        assert.equal(grants.length, 2);
+    });
+
+    it('fails on an answer without a token', async () => {
+        for (const refusal of [
+            { status: 200, body: {} },
+            { status: 502, body: 'Bad Gateway' },
+            { status: 401, body: { access_token: 'refused' } }
+        ]) {
+            answer = refusal;
+            await assert.rejects(clientCredentialsToken(config())(), new RegExp(`HTTP ${refusal.status}`));
+        }
     });
 
     it('fails when Keycloak refuses the client', async () => {
