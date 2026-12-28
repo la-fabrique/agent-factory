@@ -126,6 +126,13 @@ export class Paul {
         else await this.signsIn(path);
     }
 
+    /** The factory gives the address Paul's browser knows the UI under; the test browser reaches it under its service name. */
+    async opensFileLink(address: string | undefined): Promise<void> {
+        expect(address, 'the factory gave no link').toBeDefined();
+        const link = new URL(address ?? '');
+        await this.page.goto(`${link.pathname}${link.search}`);
+    }
+
     agent(name: string) {
         return this.page.locator(`[data-agent="${name}"]`);
     }

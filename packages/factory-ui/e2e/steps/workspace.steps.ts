@@ -41,9 +41,6 @@ Given('the assistant has written the need of the agent "{word}"', async ({ stack
     await stack.writeWorkspaceFile(agent, 'need.md', contentOf('need.md'));
 });
 
-// The factory gives the address Paul's browser knows the UI under; the test browser reaches it under its service name.
 When('Paul opens the link the assistant gave him', async ({ paul, stack }) => {
-    expect(stack.lastFileLink, 'the factory gave no link').toBeDefined();
-    const link = new URL(stack.lastFileLink ?? '');
-    await paul.page.goto(`${link.pathname}${link.search}`);
+    await paul.opensFileLink(stack.lastFileLink);
 });

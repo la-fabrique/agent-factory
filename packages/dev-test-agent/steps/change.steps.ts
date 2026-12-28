@@ -41,17 +41,19 @@ Given('the assistant has finished a new definition of the HR support agent', asy
 });
 
 // What the deployer runs is a stored version, named by the factory: a new draft changes neither.
-Then('the deployer still runs the previous version of the agent {quoted}', async (agent: string) => {
-    const definition = await readVersion((await servedDeployment(agent)).package, agent);
+Then('the deployer still runs the previous version of the agent {quoted}', async function (this: ScenarioWorld, agent: string) {
+    const { package: version } = await servedDeployment(agent);
+    const definition = await readVersion(version, `${agent}.yaml`);
     assert.ok(definition.includes(PREVIOUS_INSTRUCTION) && !definition.includes(NEW_INSTRUCTION), definition);
+    if (this.changedSkill !== undefined) assert.equal(await readVersion(version, this.changedSkill.path), this.changedSkill.previous);
     assert.equal((await requestedDeployments(agent)).length, 1, 'the factory asked for another version');
 });
 
 // Compared with what Paul declared ready rather than with a sentence: a real LLM words the change its own way.
 Then('the deployer runs the new version of the agent {quoted}', async (agent: string) => {
-    const served = await readVersion((await servedDeployment(agent)).package, agent);
+    const served = await readVersion((await servedDeployment(agent)).package, `${agent}.yaml`);
     const [first] = await requestedDeployments(agent);
     assert.ok(first !== undefined, `the factory never asked for ${agent}`);
-    assert.notEqual(served, await readVersion(first.package, agent), 'the deployer still runs the previous version');
+    assert.notEqual(served, await readVersion(first.package, `${agent}.yaml`), 'the deployer still runs the previous version');
     assert.equal(served, await readWorkspaceFile(agent, `${agent}.yaml`));
 });

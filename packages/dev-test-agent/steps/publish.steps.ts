@@ -43,8 +43,8 @@ export async function askToPublish(world: ScenarioWorld, agent: string, groups: 
 }
 
 // A valid definition, then Paul's word: the tools the assistant calls, called directly.
-export async function prepareReadyAgent(agent: string): Promise<void> {
-    await submitAgentDefinition(agent, SUPPORT_RH_YAML);
+export async function prepareReadyAgent(agent: string, yaml = SUPPORT_RH_YAML): Promise<void> {
+    await submitAgentDefinition(agent, yaml);
     await declareAgentReady(agent);
 }
 
@@ -57,6 +57,10 @@ Given('no definition of the agent {quoted} has been accepted', (_agent: string) 
 
 export async function publishReadyAgent(world: ScenarioWorld, agent: string, groups: string[] = []): Promise<void> {
     await prepareReadyAgent(agent);
+    await publishPreparedAgent(world, agent, groups);
+}
+
+export async function publishPreparedAgent(world: ScenarioWorld, agent: string, groups: string[] = []): Promise<void> {
     await askToPublish(world, agent, groups);
     assert.equal(await findAgentState(agent), 'published', `assistant's reply: ${world.lastReply()}`);
     // The opposite check, "no agent runs", only holds if this one can see a running agent.

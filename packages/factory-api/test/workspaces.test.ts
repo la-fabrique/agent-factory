@@ -200,7 +200,8 @@ describe('change an agent', () => {
             status: 'opened',
             name: 'support-rh',
             need: '# Besoin',
-            definition: 'agents: {}'
+            definition: 'agents: {}',
+            skills: []
         });
         assert.deepEqual(await storage.names(), ['support-rh']);
     });
@@ -208,7 +209,22 @@ describe('change an agent', () => {
     it('takes up an agent that has neither a need nor a definition yet', async () => {
         const storage = inMemoryStorage();
         await new StartAgent(storage).execute('support-rh');
-        assert.deepEqual(await new ChangeAgent(storage).execute('support-rh'), { status: 'opened', name: 'support-rh' });
+        assert.deepEqual(await new ChangeAgent(storage).execute('support-rh'), { status: 'opened', name: 'support-rh', skills: [] });
+    });
+
+    it('gives the skills of the agent whole, and no other file', async () => {
+        const storage = inMemoryStorage();
+        const maternity = '.agents/skills/maternity-leave/SKILL.md';
+        const illness = '.agents/skills/illness/SKILL.md';
+        await storage.write('support-rh', maternity, '# Congé maternité');
+        await storage.write('support-rh', illness, '# Maladie');
+        for (const path of ['AGENTS.md', 'skills/other/SKILL.md', '.agents/skills/SKILL.md', '.agents/skills/illness/notes.md'])
+            await storage.write('support-rh', path, 'x');
+        const change = await new ChangeAgent(storage).execute('support-rh');
+        assert.deepEqual(change.status === 'opened' && change.skills, [
+            { name: 'illness', path: illness, content: '# Maladie' },
+            { name: 'maternity-leave', path: maternity, content: '# Congé maternité' }
+        ]);
     });
 
     it('refuses an invalid name, saying the rule', async () => {

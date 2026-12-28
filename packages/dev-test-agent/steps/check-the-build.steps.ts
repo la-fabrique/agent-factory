@@ -5,17 +5,23 @@ import type { ScenarioWorld } from './world.ts';
 
 // An agent name the assistant proposes, set apart by quotes as an LLM writes it: « support-rh », "support-rh", `support-rh`.
 const PROPOSED_NAMES = /[«"“`']\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*[»"”`']/g;
-const FILE_LINK = /https?:\/\/\S+\/agents\/[^\s?]+\?file=[^\s)>»"]+/;
+const FILE_LINK = /https?:\/\/\S+\/agents\/[^\s?]+\?file=[^\s)>»"]+/g;
 
 export function namesIn(reply: string): string[] {
     return [...reply.matchAll(PROPOSED_NAMES)].map(match => match[1] ?? '');
 }
 
-function needLinkIn(reply: string): URL | undefined {
-    const link = FILE_LINK.exec(reply)?.[0];
-    if (link === undefined) return undefined;
-    const url = new URL(link);
-    return url.searchParams.get('file') === 'need.md' ? url : undefined;
+/** The link the assistant gave to a file of the agent's workspace, undefined when the reply has none. */
+export function fileLinkIn(reply: string, path: string): URL | undefined {
+    return [...reply.matchAll(FILE_LINK)].map(([link]) => new URL(link)).find(link => link.searchParams.get('file') === path);
+}
+
+// The link leads to the agent's workspace in the factory UI, the file it names open.
+export async function openFileLink(world: ScenarioWorld, path: string): Promise<void> {
+    const link = fileLinkIn(world.lastReply(), path);
+    assert.ok(link !== undefined, `no link to ${path} in the reply: ${world.lastReply()}`);
+    const agent = decodeURIComponent(link.pathname.split('/').at(-1) ?? '');
+    world.workspace = { agent, files: (await listWorkspaceFiles(agent)) ?? [], file: path };
 }
 
 Then('the assistant proposes a name for the agent', function (this: ScenarioWorld) {
@@ -28,15 +34,11 @@ Then('the assistant proposes another name for the agent', function (this: Scenar
 });
 
 Then('the assistant asks Paul to check the need', function (this: ScenarioWorld) {
-    assert.ok(needLinkIn(this.lastReply()) !== undefined, `no link to need.md in the reply: ${this.lastReply()}`);
+    assert.ok(fileLinkIn(this.lastReply(), 'need.md') !== undefined, `no link to need.md in the reply: ${this.lastReply()}`);
 });
 
-// The link leads to the agent's workspace in the factory UI, the file it names open.
 When('Paul opens the link the assistant gave him', async function (this: ScenarioWorld) {
-    const link = needLinkIn(this.lastReply());
-    assert.ok(link !== undefined, `no link to need.md in the reply: ${this.lastReply()}`);
-    const agent = decodeURIComponent(link.pathname.split('/').at(-1) ?? '');
-    this.workspace = { agent, files: (await listWorkspaceFiles(agent)) ?? [], file: link.searchParams.get('file') ?? undefined };
+    await openFileLink(this, 'need.md');
 });
 
 Then('the need of the agent {quoted} mentions {quoted}', async (agent: string, text: string) => {

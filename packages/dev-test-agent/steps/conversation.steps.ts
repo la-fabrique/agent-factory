@@ -16,7 +16,8 @@ const NEED_AGREED = 'Le besoin me convient, tu peux continuer.';
 // replies the assistant gives to it.
 const REPLIES_TO: Record<string, string> = {
     'Call it conges-rh': 'rename-conges-rh',
-    'It must also answer about RTT': 'add-rtt-to-the-need'
+    'It must also answer about RTT': 'add-rtt-to-the-need',
+    'First check the seniority': 'add-seniority-to-maternity-leave'
 };
 
 // Payroll data is served by no validated MCP server: the assistant offers to request the tool, or to add the agent to

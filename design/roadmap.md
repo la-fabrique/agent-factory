@@ -112,6 +112,35 @@ Epics:
 
 - Change an agent
 
+### B7. Paul gives his agent a skill by explaining it
+
+Demo: Paul explains to the assistant how to handle a maternity leave, step by step. The assistant offers to make it the
+skill "maternity-leave" of "support-rh", writes it once he agrees and gives him a link to read it in the factory. Paul
+adds a missing step, then publishes the agent; Marie asks about her maternity leave, and the agent follows the steps.
+
+Requires: F4.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Give skills to an agent
+
+### B8. Paul gives his agent a skill he already has (on hold)
+
+On hold: not built, and its epic not written, until decided otherwise.
+
+Demo: a colleague gave Paul the skill "maternity-leave" as files. Paul gives them to the assistant, reads the skill in
+the factory and publishes "support-rh" with it; a skill the factory does not accept is refused, and Paul reads why.
+
+Requires: B7.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Bring an existing skill
+
 ## Factory
 
 ### F1. The factory keeps Paul's agent until he declares it ready
@@ -275,6 +304,22 @@ Hypotheses to resolve: none.
 Epics:
 
 - Go back to a previous version
+
+### F12. Paul's agent uses the skills the IT prepared for his team (on hold)
+
+On hold: not built, and its epic not written, until decided otherwise. The vision has the IT prepare tools only: to be
+extended first.
+
+Demo: the IT has prepared the skill "Maternity leave" for the HR team. Paul, of the HR team, sees it in the factory and
+gives it to "support-rh"; Julie, of the sales team, does not see it.
+
+Requires: B7.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Use the skills of the team
 
 ## Journeys
 

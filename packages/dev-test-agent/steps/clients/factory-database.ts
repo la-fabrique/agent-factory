@@ -40,14 +40,14 @@ export async function readAllTheFactoryKeeps(): Promise<string[]> {
     return rows.map(row => row.kept);
 }
 
-/** The definition in a published version, read as a deployer reads it: with its own role, from the reference and the
+/** A file of a published version, read as a deployer reads it: with its own role, from the reference and the
  * digest it is given. */
-export async function readVersion(version: { reference: string; digest: string }, agent: string): Promise<string> {
+export async function readVersion(version: { reference: string; digest: string }, path: string): Promise<string> {
     const [file] = await queryAll<{ content: Buffer }>(
         'DEPLOYER_DATABASE_URL',
         'SELECT content FROM agent_files_v1.published_version_files WHERE agent = $1 AND digest = $2 AND path = $3',
-        [version.reference, version.digest.replace('sha256:', ''), `${agent}.yaml`]
+        [version.reference, version.digest.replace('sha256:', ''), path]
     );
-    if (file === undefined) throw new Error(`the factory keeps no version ${version.digest} of ${version.reference}`);
+    if (file === undefined) throw new Error(`the factory keeps no ${path} in version ${version.digest} of ${version.reference}`);
     return file.content.toString('utf8');
 }
