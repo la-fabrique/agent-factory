@@ -1,6 +1,6 @@
 ---
 name: Keep the agent workspace
-status: done
+status: in progress
 milestone: F4
 priority: 5
 adr: [2, 5, 8]
@@ -31,6 +31,7 @@ the factory and reads each file, so he can check what the assistant understood b
 - The assistant writes any file of the workspace, except the definition
 - The definition enters the workspace only once it is checked
 - Paul reads the workspace in the factory, without changing it
+- Paul sees the need first, apart from what is published with the agent
 
 ## Open questions
 

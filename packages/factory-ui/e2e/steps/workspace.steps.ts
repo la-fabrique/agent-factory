@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
 import { Given, Then, When } from './fixtures.ts';
 
-const contentOf = (path: string): string => `# ${path}\n\nWhat the assistant understood: an agent that answers employees about leave.\n`;
+const UNDERSTOOD = 'What the assistant understood: an agent that answers employees about leave.';
+const contentOf = (path: string): string => `# ${path}\n\n${UNDERSTOOD}\n`;
 
 Given('the assistant has started the agent "{word}"', async ({ stack }, agent: string) => {
     await stack.startAgent(agent);
@@ -27,9 +28,9 @@ Then('the factory shows the file "{word}"', async ({ paul }, path: string) => {
 
 Then('Paul reads the content of the file "{word}"', async ({ paul }, path: string) => {
     await paul.workspaceFile(path).getByRole('link').click();
-    // Line by line, without the line numbers shown beside the code; the final line break is not a line of its own.
-    const lines = paul.page.locator('[data-role="file-content"] [data-slot="code-block-line"] > span:last-child');
-    await expect(lines).toHaveText(contentOf(path).replace(/\n$/, '').split('\n'));
+    const content = paul.page.locator('[data-role="file-content"]');
+    await expect(content.getByRole('heading', { name: path })).toBeVisible();
+    await expect(content.getByText(UNDERSTOOD, { exact: true })).toBeVisible();
 });
 
 // The assistant itself is out of reach of the browser tests: its factory tools are called as it would call them.
@@ -43,4 +44,33 @@ Given('the assistant has written the need of the agent "{word}"', async ({ stack
 
 When('Paul opens the link the assistant gave him', async ({ paul, stack }) => {
     await paul.opensFileLink(stack.lastFileLink);
+});
+
+Then('the factory shows the content of the file "{word}" without Paul choosing it', async ({ paul }, path: string) => {
+    await expect(paul.workspaceFile(path).getByRole('link')).toHaveAttribute('aria-current', 'page');
+    await expect(paul.page.locator('[data-role="file-content"]').getByRole('heading', { name: path })).toBeVisible();
+});
+
+Then('the factory shows that the file "{word}" stays in the factory', async ({ paul }, path: string) => {
+    await expect(paul.page.locator(`[data-section="need-files"] [data-file="${path}"]`)).toBeVisible();
+});
+
+Then('the factory shows that the file "{word}" is published with the agent', async ({ paul }, path: string) => {
+    await expect(paul.page.locator(`[data-section="published-files"] [data-file="${path}"]`)).toBeVisible();
+});
+
+Given(
+    'the assistant has written the file "{word}" of the agent "{word}" with the hidden note {string}',
+    async ({ stack }, path: string, agent: string, note: string) => {
+        await stack.writeWorkspaceFile(agent, path, `${contentOf(path)}\n[note]: # (${note})\n`);
+    }
+);
+
+Then('Paul reads the note {string} in the source of the file "{word}"', async ({ paul }, note: string, path: string) => {
+    await paul.workspaceFile(path).getByRole('link').click();
+    const content = paul.page.locator('[data-role="file-content"]');
+    await expect(content.getByRole('heading', { name: path })).toBeVisible();
+    await expect(content).not.toContainText(note);
+    await paul.page.getByRole('button', { name: 'Show the source' }).click();
+    await expect(content).toContainText(note);
 });
