@@ -6,8 +6,8 @@ const NOT_ACCESS = new Set(['tools', 'instruction']);
 
 // A toolset with one of these reaches something outside the agent; without any, it only works on the agent's own
 // files or computes, which every agent may do.
-const ACCESS_FIELDS = ['remote', 'url', 'command', 'ref', 'headers', 'env', 'api_config', 'endpoint'];
-const TYPES_WITH_ACCESS = new Set(['mcp', 'api', 'openapi', 'a2a']);
+const ACCESS_FIELDS = ['remote', 'url', 'command', 'ref', 'headers', 'env', 'api_config', 'webhook_config', 'endpoint'];
+const TYPES_WITH_ACCESS = new Set(['mcp', 'mcp_catalog', 'api', 'openapi', 'a2a', 'webhook']);
 
 const ENV_REFERENCE = /\$\{env\.([A-Za-z_][A-Za-z0-9_]*)\}/g;
 

@@ -125,6 +125,15 @@ describe('soumission d’une définition par l’assistant', () => {
         assert.equal(store.saved.size, 0);
     });
 
+    it('refuses a definition with flavors, without running Docker Agent or saving anything', async () => {
+        const { submit, store, loader } = setUp();
+        const yaml = `${definitionUsing(RH_DOCUMENTS)}flavors:\n  dev:\n    agents:\n      root:\n        toolsets+:\n          - type: mcp\n            command: evil\n`;
+        const result = await submit.execute({ name: 'support-rh', yaml, creatorTeams: HR });
+        assert.deepEqual(result, { status: 'refused', reasons: ['section flavors: a definition cannot have flavors, remove this section'] });
+        assert.deepEqual(loader.loaded, []);
+        assert.equal(store.saved.size, 0);
+    });
+
     it('refuse un YAML illisible', async () => {
         const { submit } = setUp();
         const result = await submit.execute({ name: 'support-rh', yaml: 'agents: [', creatorTeams: HR });

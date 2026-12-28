@@ -21,6 +21,16 @@ describe('sous-agents d’une définition', () => {
         assert.equal(findExternalAgentReferences({ agents: { root: { handoffs: ['./other.yaml'] } } }).length, 1);
     });
 
+    it('refuses to force a handoff to an agent outside the definition', () => {
+        const [reason] = findExternalAgentReferences({ agents: { root: { force_handoff: 'example/agent' } } });
+        assert.match(reason ?? '', /agent « root ».*example\/agent/);
+        assert.equal(findExternalAgentReferences({ agents: { root: { force_handoff: ['helper'] }, helper: {} } }).length, 1);
+    });
+
+    it('accepts a forced handoff to an agent of the definition, or to none', () => {
+        assert.deepEqual(findExternalAgentReferences({ agents: { root: { force_handoff: 'helper' }, helper: { force_handoff: null } } }), []);
+    });
+
     it('refuses a reference that is not a name, even when it reads as one', () => {
         assert.equal(findExternalAgentReferences({ agents: { root: { sub_agents: [['helper']] }, helper: {} } }).length, 1);
     });
