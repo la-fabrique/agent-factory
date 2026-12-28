@@ -464,13 +464,9 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
 - The published agents run from the `produced-agent` image released with Agent Deployer, under the same version; the
   deployer pulls it when missing. Its Docker Agent must be at the commit pinned in `scripts/docker-agent-build.sh`,
   which checks the definitions: compare the two when either changes.
-- A new release of the deployer does not move the running agents to its image, and publishing one again unchanged does
-  not either. To move an agent, for example after a security fix, remove its container, then publish it again; it does
-  not answer in between:
-
-  ```sh
-  docker rm -f $(docker ps -aq --filter label=ai-build.published-agent=<agent> --filter label=ai-build.project=<project>)
-  ```
+- A new release of the deployer restarts no agent. To move an agent to its image, for example after a security fix,
+  publish it again, even unchanged: it does not answer while the new container starts, and the previous one comes back
+  when the new one does not start.
 
 Three Compose files, loaded on top of each other, so that nothing simulated or test-only ships with the product:
 
