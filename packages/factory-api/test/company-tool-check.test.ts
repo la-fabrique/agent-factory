@@ -101,4 +101,22 @@ describe('the company tools of a definition', () => {
         assert.match(reason ?? '', /agent « helper »/);
         assert.deepEqual(others, []);
     });
+
+    it('reads what an entry of the mcps section that no agent refers to gives access to', () => {
+        assert.deepEqual(verdictOf({ mcps: { rh: { remote: { url: RH_DOCUMENTS } } } }).used, [documents]);
+        assert.equal(refusals({ mcps: { rh: 'unreadable' } }).length, 1);
+    });
+
+    it('lets a reference add tools and an instruction only', () => {
+        const mcps: Json = { rh: { remote: { url: RH_DOCUMENTS } } };
+        const referring = (toolset: Json): Json => ({ mcps, agents: { root: { toolsets: [toolset] } } });
+        assert.deepEqual(verdictOf(referring({ type: 'mcp', ref: 'rh', instruction: 'Only for leave' })).used, [documents]);
+        assert.equal(refusals(referring({ type: 'api', ref: 'rh' })).length, 1);
+        assert.equal(refusals(referring({ type: 'mcp', ref: 3 })).length, 1);
+    });
+
+    it('finds no toolset in what is not a definition', () => {
+        for (const definition of [null, 'text', { agents: null }, { agents: { root: null } }, { agents: { root: { toolsets: ['text'] } } }])
+            assert.deepEqual(verdictOf(definition), { used: [], refusals: [] }, JSON.stringify(definition));
+    });
 });

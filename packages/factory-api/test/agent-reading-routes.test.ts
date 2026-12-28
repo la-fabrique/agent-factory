@@ -5,7 +5,7 @@ import { type CompanyTool, ListCompanyTools } from '../src/modules/catalog/index
 import { YamlDefinitionParser } from '../src/modules/definitions/adapters/yaml-definition-parser.ts';
 import { ReadAgentTools } from '../src/modules/definitions/index.ts';
 import { AgentWorkspaces, ReadWorkspace, StartAgent } from '../src/modules/workspaces/index.ts';
-import { callRoute } from './call-route.ts';
+import { bearerOf, callRoute } from './call-route.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
 const NEED = 'Answers about leave and RTT days';
@@ -32,7 +32,8 @@ async function factory(catalog = { list: async () => [RH_DOCUMENTS] }) {
             workspaces
         })
     ];
-    return { storage, workspaces, read: (path: string) => callRoute(handlers, `/api/agents/${path}`) };
+    const call = (path: string, init?: RequestInit) => callRoute(handlers, path, init);
+    return { storage, workspaces, call, read: (path: string) => call(`/api/agents/${path}`) };
 }
 
 describe('reading an agent as an evaluator does', () => {
@@ -78,7 +79,27 @@ describe('reading an agent as an evaluator does', () => {
             const { status, body } = await read(`support-rh/files/${path}`);
             assert.equal(status, 404, path);
             assert.equal(body.unknown, undefined, path);
+            assert.equal(typeof body.error, 'string', path);
         }
+    });
+
+    it('does not say that an agent whose name is unreadable is unknown', async () => {
+        const { status, body } = await (await factory()).read('%zz/files');
+        assert.equal(status, 404);
+        assert.equal(body.unknown, undefined);
+    });
+
+    it('only reads, and leaves any other address to the next handler', async () => {
+        const { call } = await factory();
+        assert.equal((await call('/api/agents/support-rh/files', { method: 'DELETE' })).status, 405);
+        assert.deepEqual(await call('/api/agents/support-rh/tools', { method: 'POST' }), { status: 404, body: {} });
+        for (const path of [
+            '/other/api/agents/support-rh/files',
+            '/api/agents/support-rh/filesystem',
+            '/other/api/agents/support-rh/tools',
+            '/api/agents/support-rh/tools/x'
+        ])
+            assert.deepEqual(await call(path), { status: 404, body: {} }, path);
     });
 
     it('does not say that the agent is unknown when the company tools cannot be read', async () => {
@@ -153,5 +174,34 @@ describe('reading an agent while another one takes its name', () => {
     it('knows no agent deleted during the reading', async () => {
         const { workspaces } = await factory();
         assert.equal(await workspaces.readUnderUid('support-rh', () => workspaces.delete('support-rh')), undefined);
+    });
+});
+
+describe('reading the company tools of a team', () => {
+    const as = (groups: string[]) => ({ headers: { authorization: bearerOf({ groups }) } });
+    const SUMMARY = { name: 'rh-documents', title: 'HR documents', description: 'Searches the HR documents' };
+
+    it('gives the tools of the teams of the person, without their access', async () => {
+        const { call } = await factory();
+        assert.deepEqual(await call('/api/company-tools', as(['human-resources'])), { status: 200, body: { tools: [SUMMARY] } });
+        assert.deepEqual(await call('/api/company-tools', as(['sales'])), { status: 200, body: { tools: [] } });
+    });
+
+    it('gives a tool with the agents that use it, to its teams only', async () => {
+        const { call, workspaces } = await factory();
+        await workspaces.saveDefinition('support-rh', DEFINITION);
+        const path = '/api/company-tools/rh%2Ddocuments';
+        assert.deepEqual(await call(path, as(['human-resources'])), { status: 200, body: { tool: SUMMARY, agents: ['support-rh'] } });
+        assert.equal((await call(path, as(['sales']))).status, 404);
+    });
+
+    it('answers 503 with the reason when the registry is unreachable', async () => {
+        const { call } = await factory({ list: () => Promise.reject(new Error('registry unreachable')) });
+        assert.deepEqual(await call('/api/company-tools'), { status: 503, body: { error: 'registry unreachable' } });
+    });
+
+    it('leaves any other address to the next handler', async () => {
+        const { call } = await factory();
+        for (const path of ['/other/api/company-tools/x', '/api/company-tools/x/y']) assert.deepEqual(await call(path), { status: 404, body: {} }, path);
     });
 });

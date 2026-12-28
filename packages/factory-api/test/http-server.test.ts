@@ -39,6 +39,7 @@ describe('the factory API behind sign-in', () => {
             const response = await fetch(`${base}/api/agents/support-rh`, { method: 'DELETE', headers });
             assert.equal(response.status, 401);
             assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+            assert.equal(response.headers.get('content-type'), 'application/json');
         }
     });
 
@@ -73,14 +74,21 @@ describe('the factory API behind sign-in', () => {
         for (const [path, method] of [
             ['/api/agents', 'GET'],
             ['/api/tool-requests-archive', 'GET'],
+            ['/api/agents/api/tool-requests/paie', 'GET'],
             ['/mcp', 'POST']
         ] as const) {
             assert.equal((await fetch(`${base}${path}`, { method, headers: { authorization: jean } })).status, 403);
         }
     });
 
-    it('leaves the health check outside sign-in', async () => {
-        assert.equal((await fetch(`${base}/health`)).status, 200);
+    it('answers the health check itself', async () => {
+        const response = await fetch(`${base}/health`);
+        assert.deepEqual([response.status, await response.text()], [200, 'ok']);
+    });
+
+    it('asks for a sign-in on /api and what is under it only', async () => {
+        assert.equal((await fetch(`${base}/api`)).status, 401);
+        assert.equal((await fetch(`${base}/assets/api/logo`)).status, 200);
     });
 
     it('refuses the assistant tools without the token of the creator it acts for', async () => {
@@ -93,5 +101,22 @@ describe('the factory API behind sign-in', () => {
         const response = await fetch(`${base}/api/agents`, { headers: { authorization: paul } });
         keycloakAnswers = true;
         assert.equal(response.status, 503);
+        assert.deepEqual(await response.json(), { error: 'Keycloak injoignable' });
+    });
+});
+
+describe('a factory API whose handler fails', () => {
+    it('answers 500 and keeps serving', async () => {
+        const server = createHttpServer([() => Promise.reject(new Error('broken'))], { checkAccessToken: async () => 'valid', requiredRole: 'agent-editor' });
+        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+        try {
+            const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/agents`;
+            for (const _ of ['first', 'second']) {
+                const response = await fetch(url, { headers: { authorization: paul } });
+                assert.deepEqual([response.status, await response.text()], [500, 'Error: broken']);
+            }
+        } finally {
+            server.close();
+        }
     });
 });

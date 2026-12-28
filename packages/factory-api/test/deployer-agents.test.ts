@@ -14,7 +14,10 @@ const deployer = {
     startPolls: 1,
     starts: true,
     removed: [] as string[],
-    authorizations: [] as string[]
+    authorizations: [] as string[],
+    contentTypes: [] as (string | undefined)[],
+    refusal: undefined as [number, unknown?] | undefined,
+    reason: "the agent's container stopped while starting" as string | undefined
 };
 
 function readBody(request: IncomingMessage): Promise<string> {
@@ -28,20 +31,22 @@ async function serve(request: IncomingMessage): Promise<[number, unknown?]> {
     deployer.authorizations.push(request.headers.authorization ?? '');
     const name = decodeURIComponent(new URL(request.url ?? '/', 'http://deployer').pathname.split('/')[2] ?? '');
     if (request.method === 'PUT') {
+        deployer.contentTypes.push(request.headers['content-type']);
         deployer.requests.set(name, JSON.parse(await readBody(request)) as Request);
         deployer.polls = 0;
         return [202, { name, state: 'starting' }];
     }
     if (request.method === 'GET') {
         const wanted = deployer.requests.get(name);
-        if (wanted === undefined) return [404];
+        if (wanted === undefined) return [404, { title: 'Not Found' }];
         deployer.polls += 1;
-        if (!deployer.starts) return [200, { name, state: 'failed', reason: "the agent's container stopped while starting" }];
+        if (!deployer.starts) return [200, { name, state: 'failed', reason: deployer.reason }];
         if (deployer.polls > deployer.startPolls) deployer.served.set(name, wanted.revision);
         const served = deployer.served.get(name);
-        return [200, { name, state: served === wanted.revision ? 'ready' : 'starting', servedRevision: served }];
+        return [200, { name, state: served === undefined ? 'starting' : 'ready', servedRevision: served }];
     }
     if (request.method === 'DELETE') {
+        if (deployer.refusal !== undefined) return deployer.refusal;
         deployer.removed.push(name);
         deployer.requests.delete(name);
         return [204];
@@ -78,6 +83,9 @@ describe('faire tourner un agent par le deployer d’agents', () => {
         deployer.served.clear();
         deployer.removed = [];
         deployer.authorizations = [];
+        deployer.contentTypes = [];
+        deployer.refusal = undefined;
+        deployer.reason = "the agent's container stopped while starting";
         deployer.startPolls = 1;
         deployer.starts = true;
     });
@@ -88,6 +96,8 @@ describe('faire tourner un agent par le deployer d’agents', () => {
         assert.deepEqual(request?.package, { reference: 'support-rh', digest: 'sha256:d1' });
         assert.deepEqual(Object.keys(request ?? {}).sort(), ['auth', 'groups', 'llm', 'package', 'revision', 'tools']);
         assert.deepEqual(request?.tools, ['rh-documents']);
+        assert.deepEqual(request?.auth, { mode: 'static' });
+        assert.deepEqual(deployer.contentTypes, ['application/json']);
         assert.doesNotMatch(JSON.stringify(request), /KEY|TOKEN|\/definitions|volume/i);
         assert.ok(deployer.authorizations.every(header => header === 'Bearer factory-token'));
     });
@@ -110,6 +120,8 @@ describe('faire tourner un agent par le deployer d’agents', () => {
     it('rend la raison d’un agent qui ne démarre pas', async () => {
         deployer.starts = false;
         await assert.rejects(agents.deploy(SUPPORT_RH), /stopped while starting/);
+        deployer.reason = undefined;
+        await assert.rejects(agents.deploy(SUPPORT_RH), /l'agent ne démarre pas/);
     });
 
     it('rend un échec quand le deployer ne connaît plus l’agent demandé', async () => {
@@ -122,8 +134,24 @@ describe('faire tourner un agent par le deployer d’agents', () => {
 
     it('retire l’agent qui ne répond pas avant le délai', async () => {
         deployer.startPolls = 100;
-        await assert.rejects(agents.deploy(SUPPORT_RH), /ne répond pas/);
+        await assert.rejects(agents.deploy(SUPPORT_RH), { message: "l'agent ne répond pas après 3.5 s" });
         assert.deepEqual(deployer.removed, ['support-rh']);
+    });
+
+    it('says that the agent that does not answer in time could not be withdrawn either', async () => {
+        deployer.startPolls = 100;
+        deployer.refusal = [503, { title: 'Runtime unavailable' }];
+        const hurried = new DeployerAgents({ deployer: { url, token: async () => 'factory-token' }, readyTimeoutMs: 50 });
+        await assert.rejects(hurried.deploy(SUPPORT_RH), /après 0.05 s, et il n'a pas pu être retiré \(deployer d'agents : Runtime unavailable\)/);
+    });
+
+    it('withdraws an agent, and fails with the title of a refusal or its status', async () => {
+        await agents.withdraw('support-rh');
+        assert.deepEqual(deployer.removed, ['support-rh']);
+        deployer.refusal = [409, { title: 'Conflict' }];
+        await assert.rejects(agents.withdraw('support-rh'), /deployer d'agents : Conflict/);
+        deployer.refusal = [500];
+        await assert.rejects(agents.withdraw('support-rh'), /réponse 500 à DELETE/);
     });
 
     it('dit que le deployer est injoignable', async () => {

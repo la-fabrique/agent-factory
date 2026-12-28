@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { findExternalAgentReferences } from '../src/modules/definitions/domain/agent-references.ts';
+import type { Json } from '../src/shared/json.ts';
 
 describe('sous-agents d’une définition', () => {
     it('accepte un sous-agent défini dans le même fichier', () => {
@@ -18,5 +19,14 @@ describe('sous-agents d’une définition', () => {
 
     it('refuse un transfert (handoffs) vers un fichier extérieur', () => {
         assert.equal(findExternalAgentReferences({ agents: { root: { handoffs: ['./other.yaml'] } } }).length, 1);
+    });
+
+    it('refuses a reference that is not a name, even when it reads as one', () => {
+        assert.equal(findExternalAgentReferences({ agents: { root: { sub_agents: [['helper']] }, helper: {} } }).length, 1);
+    });
+
+    it('finds no reference in what is not a definition', () => {
+        const unreadable: Json[] = [null, {}, { agents: null }, { agents: { root: null } }];
+        for (const definition of unreadable) assert.deepEqual(findExternalAgentReferences(definition), []);
     });
 });

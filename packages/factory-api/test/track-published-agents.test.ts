@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CompanyTool } from '../src/modules/catalog/index.ts';
-import { type PublicationRecords, type PublishedTool, TrackPublishedAgents } from '../src/modules/publication/index.ts';
+import { type AgentLock, type PublicationRecords, type PublishedTool, TrackPublishedAgents } from '../src/modules/publication/index.ts';
 import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import type { Json } from '../src/shared/json.ts';
+import { lockLostAtCheck } from './lost-lock.ts';
 
 const LEAVE_TOOLSET = { type: 'mcp', remote: { url: 'http://payroll/mcp', headers: { Authorization: 'Bearer ${env.PAYROLL_KEY_RO}' } } };
 const LEAVE_BALANCES: CompanyTool = { name: 'leave-balances', title: 'Leave balances', description: '', toolset: LEAVE_TOOLSET, teams: [] };
@@ -15,6 +16,7 @@ function platform(options: {
     owners: Record<string, 'factory' | 'other'>;
     kept?: Record<string, PublishedTool[]>;
     definition?: Json | null;
+    lock?: AgentLock;
 }) {
     const recorded = new Map<string, PublishedTool[]>(Object.entries(options.kept ?? {}));
     const records: PublicationRecords = {
@@ -33,7 +35,7 @@ function platform(options: {
         definitions: { of: async () => (options.definition === null ? undefined : WITH_LEAVE_BALANCES) },
         catalog: { list: async () => [LEAVE_BALANCES] },
         records,
-        lock: new InMemoryLocks()
+        lock: options.lock ?? new InMemoryLocks()
     });
     return { track, recorded };
 }
@@ -61,5 +63,27 @@ describe('track the agents published before the factory kept their company tools
         const { track, recorded } = platform({ published: ['conges'], owners: { conges: 'factory' }, kept: { conges: [] } });
         assert.deepEqual(await track.execute(), { tracked: [], unknown: [] });
         assert.deepEqual(recorded.get('conges'), []);
+    });
+
+    it('keeps what a publication records while it waits for the lock', async () => {
+        const conges = { published: ['conges'], owners: { conges: 'factory' } } as const;
+        const { track, recorded } = platform({
+            ...conges,
+            published: [...conges.published],
+            lock: {
+                run: (name, task) => {
+                    recorded.set(name, []);
+                    return new InMemoryLocks().run(name, task);
+                }
+            }
+        });
+        assert.deepEqual(await track.execute(), { tracked: [], unknown: [] });
+        assert.deepEqual(recorded.get('conges'), []);
+    });
+
+    it('records nothing once the lock is lost', async () => {
+        const { track, recorded } = platform({ published: ['conges'], owners: { conges: 'factory' }, lock: lockLostAtCheck(1) });
+        await assert.rejects(track.execute(), /lock lost/);
+        assert.equal(recorded.size, 0);
     });
 });

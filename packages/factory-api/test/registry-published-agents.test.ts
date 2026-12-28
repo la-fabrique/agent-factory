@@ -12,22 +12,37 @@ const AGENTS: Record<string, unknown> = {
 
 const deployment = (name: string, ready: boolean) => ({
     spec: { targetRef: { kind: 'Agent', name } },
-    status: { conditions: [{ type: 'Ready', status: ready ? 'True' : 'False' }] }
+    status: {
+        conditions: [
+            { type: 'Scheduled', status: 'True' },
+            { type: 'Ready', status: ready ? 'True' : 'False' }
+        ]
+    }
 });
+
+const PAGE_2 = [
+    deployment('conges', false),
+    deployment('horaires', true),
+    { ...deployment('rh-documents', true), spec: { targetRef: { kind: 'McpServer', name: 'rh-documents' } } },
+    { ...deployment('nameless', true), spec: { targetRef: { kind: 'Agent' } } },
+    { spec: { targetRef: { kind: 'Agent', name: 'without-status' } } }
+];
 
 describe('lire les agents publiés dans le registre d’agents', () => {
     let server: Server;
     let published: RegistryPublishedAgents;
+    let failing = false;
 
     before(async () => {
         server = createServer((request, response) => {
+            if (failing) return void response.writeHead(503).end();
             const url = new URL(request.url ?? '/', 'http://registry');
             const [, , collection, name] = url.pathname.split('/');
             let answer: [number, unknown?] = [404];
             if (collection === 'agents' && name !== undefined && AGENTS[name] !== undefined) answer = [200, AGENTS[name]];
             if (collection === 'deployments' && url.searchParams.get('cursor') === null)
                 answer = [200, { items: [deployment('support-rh', true)], nextCursor: 'page-2' }];
-            if (collection === 'deployments' && url.searchParams.get('cursor') === 'page-2') answer = [200, { items: [deployment('conges', false)] }];
+            if (collection === 'deployments' && url.searchParams.get('cursor') === 'page-2') answer = [200, { items: PAGE_2 }];
             response.writeHead(answer[0], { 'content-type': 'application/json' });
             response.end(answer[1] === undefined ? '' : JSON.stringify(answer[1]));
         });
@@ -43,6 +58,14 @@ describe('lire les agents publiés dans le registre d’agents', () => {
     });
 
     it('liste comme publiés les seuls agents prêts, sur toutes les pages', async () => {
-        assert.deepEqual(await published.listPublished(), [{ name: 'support-rh' }]);
+        assert.deepEqual(await published.listPublished(), [{ name: 'support-rh' }, { name: 'horaires' }]);
+    });
+
+    it('fails when the registry refuses to answer or cannot be reached, rather than showing no agent', async () => {
+        failing = true;
+        await assert.rejects(published.listPublished(), /réponse 503/);
+        await assert.rejects(published.ownerOf('support-rh'), /réponse 503/);
+        failing = false;
+        await assert.rejects(new RegistryPublishedAgents(access(new URL('http://127.0.0.1:1'))).listPublished(), /injoignable/);
     });
 });

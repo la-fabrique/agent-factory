@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { createAgentsHandler } from '../src/api/rest/index.ts';
 import { newVersionOf } from '../src/modules/agents/domain/agent-state.ts';
@@ -9,6 +7,7 @@ import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } 
 import type { RequestedTool } from '../src/modules/tool-requests/index.ts';
 import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import { digestOf } from '../src/shared/digest.ts';
+import { callRoute } from './call-route.ts';
 
 // Stockage en mémoire : derniers brouillons et marqueurs « prêt » ; registre : agents publiés.
 function factory(
@@ -151,15 +150,7 @@ async function readAgentsPage(chatUrl: string | undefined, path = '/api/agents',
         { listAgents: list, listToDo: new ListToDo(list, evaluatorAttached), declareAgentReady: declare, deleteAgent },
         { chatUrl }
     );
-    const server = createServer((request, response) => void handler(request, response));
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    try {
-        const { port } = server.address() as AddressInfo;
-        const response = await fetch(`http://127.0.0.1:${port}${path}`);
-        return { status: response.status, body: await response.json() };
-    } finally {
-        server.close();
-    }
+    return callRoute([handler], path);
 }
 
 const tool = (name: string, state: RequestedTool['state'], neededBy: string[]): RequestedTool => ({ name, description: 'x', state, neededBy });
@@ -186,8 +177,16 @@ describe('agents waiting for a requested tool', () => {
     it('refuses to declare ready an agent waiting for a tool, naming the tool', async () => {
         const { declare, readiness } = factory({ workspaces: { 'support-rh': 'v1' }, tools: [tool('donnees-paie', 'being-built', ['support-rh'])] });
         const result = await declare.execute('support-rh');
-        assert.ok(result.status === 'refused' && result.reason.includes('« donnees-paie »'), JSON.stringify(result));
+        assert.ok(result.status === 'refused' && result.reason.includes("attend l'outil « donnees-paie »"), JSON.stringify(result));
         assert.equal(await readiness.of('support-rh'), 'draft');
+    });
+
+    it('names every tool the agent waits for, and every example that fails', async () => {
+        const tools = [tool('donnees-paie', 'requested', ['support-rh']), tool('planning', 'requested', ['support-rh'])];
+        const waiting = await factory({ workspaces: { 'support-rh': 'v1' }, tools }).declare.execute('support-rh');
+        assert.ok(waiting.status === 'refused' && waiting.reason.endsWith('attend les outils « donnees-paie », « planning »'), JSON.stringify(waiting));
+        const failing = await factory({ workspaces: { 'support-rh': 'v1' }, failing: { 'support-rh': ['Leave?', 'RTT?'] } }).declare.execute('support-rh');
+        assert.ok(failing.status === 'refused' && /^les exemples « Leave\? », « RTT\? » .* échouent /.test(failing.reason), JSON.stringify(failing));
     });
 
     it('declares ready an agent whose tool another agent waits for', async () => {
@@ -200,7 +199,7 @@ describe('agents evaluated on their examples', () => {
     it('refuses to declare ready an agent whose example fails, naming the example', async () => {
         const { declare, readiness } = factory({ workspaces: { 'support-rh': 'v1' }, failing: { 'support-rh': ['How many RTT days do I get?'] } });
         const result = await declare.execute('support-rh');
-        assert.ok(result.status === 'refused' && result.reason.includes('« How many RTT days do I get? »'), JSON.stringify(result));
+        assert.ok(result.status === 'refused' && /^l'exemple « How many RTT days do I get\? » .* échoue /.test(result.reason), JSON.stringify(result));
         assert.equal(await readiness.of('support-rh'), 'draft');
     });
 
@@ -258,12 +257,18 @@ describe('page des agents', () => {
         });
     });
 
+    for (const state of ['in-progress', 'draft', 'ready', 'published']) {
+        it(`accepts the state ${state}`, async () => {
+            assert.equal((await readAgentsPage(undefined, `/api/agents?state=${state}`)).status, 200);
+        });
+    }
+
     it('refuse un état inconnu', async () => {
         assert.equal((await readAgentsPage(undefined, '/api/agents?state=archived')).status, 400);
     });
 
     it('donne ce que Paul a à faire', async () => {
-        assert.deepEqual((await readAgentsPage(undefined, '/api/to-do')).body, { toDo: [{ agent: 'conges-paie', action: 'check' }] });
+        assert.deepEqual(await readAgentsPage(undefined, '/api/to-do'), { status: 200, body: { toDo: [{ agent: 'conges-paie', action: 'check' }] } });
     });
 
     it('does not ask to check a draft on its examples without an evaluator', async () => {
@@ -303,6 +308,11 @@ describe("nouvelle version d'un agent publié", () => {
             (await list.execute()).map(({ state, newVersion }) => ({ state, newVersion })),
             [{ state: 'published', newVersion: 'ready' }]
         );
+    });
+
+    it('marks no new version on a published agent whose workspace has no definition', async () => {
+        const { list } = factory({ started: ['support-rh'], published: ['support-rh'], publishedDigests: { 'support-rh': digestOf('v1') } });
+        assert.equal((await list.execute())[0]?.newVersion, undefined);
     });
 
     it("ne marque pas de nouvelle version sur le brouillon homonyme d'un agent que la factory n'a pas publié", async () => {

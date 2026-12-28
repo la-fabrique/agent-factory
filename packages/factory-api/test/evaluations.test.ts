@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { AgentEvaluations, type AgentProfiles, GiveAgentToEvaluate, TakeEvaluationResult } from '../src/modules/evaluations/index.ts';
 import { AgentWorkspaces, StartAgent } from '../src/modules/workspaces/index.ts';
 import { digestOf } from '../src/shared/digest.ts';
+import type { Json, JsonObject } from '../src/shared/json.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
 const LEAVE = { question: 'How many days of leave do I get?', expected: '25 days' };
@@ -17,6 +18,7 @@ async function factory(options: { started?: boolean; definition?: string; profil
     if (options.definition !== undefined) await workspaces.saveDefinition('support-rh', options.definition);
     const take = new TakeEvaluationResult(workspaces);
     return {
+        storage,
         workspaces,
         give: new GiveAgentToEvaluate({ store: workspaces, profiles: options.profiles ?? profiles }),
         take,
@@ -49,7 +51,8 @@ describe('giving an evaluator the agent to evaluate', () => {
     it('refuses, with the uid, an agent without a definition', async () => {
         const { give } = await factory();
         const given = await give.execute({ agent: 'support-rh', creatorTeams: ['human-resources'] });
-        assert.ok(given.status === 'refused' && given.uid !== '' && given.reason.includes('pas de définition'), JSON.stringify(given));
+        assert.ok(given.status === 'refused' && given.reason.includes('pas de définition'), JSON.stringify(given));
+        assert.deepEqual([given.name, given.uid], ['support-rh', 'uid-1']);
     });
 
     it('refuses an agent whose tool the teams of the creator cannot use', async () => {
@@ -59,7 +62,7 @@ describe('giving an evaluator the agent to evaluate', () => {
             profiles: { needsOf: async (_name, _definition, teams) => (teams.includes('human-resources') ? NEEDS : withdrawn) }
         });
         const given = await give.execute({ agent: 'support-rh', creatorTeams: ['finance'] });
-        assert.ok(given.status === 'refused' && given.reason === withdrawn, JSON.stringify(given));
+        assert.deepEqual(given, { status: 'refused', name: 'support-rh', uid: 'uid-1', reason: withdrawn });
     });
 
     it('does not know an agent the assistant never started', async () => {
@@ -102,6 +105,39 @@ describe('the result an evaluator gives', () => {
         assert.equal((await take.execute('support-rh', { definitionDigest: digestOf('v1'), examples: [{ ...LEAVE, passed: true }] })).status, 'invalid');
     });
 
+    it('refuses what is not a result', async () => {
+        const { take } = await factory({ definition: 'v1' });
+        const result = { uid: 'uid-1', definitionDigest: 'd', examples: [{ ...LEAVE, passed: true }] };
+        assert.equal((await take.execute('support-rh', result)).status, 'taken');
+        const examples: Json[] = [null, { ...LEAVE }, { passed: true, question: 'q' }, { passed: true, expected: 'e' }];
+        const faulty: JsonObject[] = [{ uid: '' }, { definitionDigest: '' }, { definitionDigest: 3 }, { outOfDate: 'no' }, { examples: 'none' }];
+        const bodies: (Json | undefined)[] = [undefined, 'text', ...faulty.map(fault => ({ ...result, ...fault }))];
+        for (const example of examples) bodies.push({ ...result, examples: [...result.examples, example] });
+        for (const body of bodies) assert.equal((await take.execute('support-rh', body)).status, 'invalid', JSON.stringify(body));
+    });
+
+    it('is up to date unless the evaluator says otherwise, and has a reason only when one is given', async () => {
+        const { take, evaluations } = await factory({ definition: 'v1' });
+        await take.execute('support-rh', { uid: 'uid-1', definitionDigest: digestOf('v1'), examples: [{ ...LEAVE, passed: false, reason: 3 }] });
+        const { outOfDate, examples } = await evaluations.viewOf('support-rh');
+        assert.deepEqual({ outOfDate, examples }, { outOfDate: false, examples: [{ ...LEAVE, result: { passed: false } }] });
+    });
+
+    it('shows nothing of a kept result that cannot be read', async () => {
+        const { workspaces, evaluations } = await factory({ definition: 'v1' });
+        for (const kept of ['not json', '{}']) {
+            await workspaces.writeEvaluation('support-rh', kept);
+            assert.equal(await evaluations.markOf('support-rh'), undefined, kept);
+        }
+    });
+
+    it('shows nothing of a result while the uid of the agent cannot be read', async () => {
+        const { storage, giveResult, evaluations } = await factory({ definition: 'v1' });
+        await giveResult('v1');
+        storage.uidOf = () => Promise.reject(new Error('EIO'));
+        assert.equal(await evaluations.markOf('support-rh'), undefined);
+    });
+
     it('refuses a result without any example, and keeps the last one', async () => {
         const { workspaces, take, giveResult, evaluations } = await factory({ definition: 'v1' });
         await giveResult('v1');
@@ -133,6 +169,12 @@ describe('an out-of-date result', () => {
         await workspaces.saveDefinition('support-rh', 'v2');
         assert.deepEqual(await evaluations.markOf('support-rh'), { passed: 1, total: 2, outOfDate: true });
         assert.deepEqual(await evaluations.failingQuestionsOf('support-rh'), [RTT.question]);
+    });
+
+    it('is out of date on an agent without a definition', async () => {
+        const { giveResult, evaluations } = await factory();
+        await giveResult('v1');
+        assert.equal((await evaluations.markOf('support-rh'))?.outOfDate, true);
     });
 
     it('is out of date when the evaluator says an example changed', async () => {

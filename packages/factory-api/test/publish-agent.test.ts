@@ -13,6 +13,7 @@ import type {
 import { PublishAgent } from '../src/modules/publication/index.ts';
 import { InMemoryLocks } from '../src/modules/workspaces/adapters/in-memory-locks.ts';
 import type { Json } from '../src/shared/json.ts';
+import { lockLostAtCheck } from './lost-lock.ts';
 
 const HAIKU: Json = { agents: { root: { model: 'haiku' } }, models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } } };
 const RH_DOCUMENTS = 'http://rh-documents.internal/mcp';
@@ -47,7 +48,8 @@ function platform(
     options: {
         ready?: string[];
         drafts?: string[];
-        definition?: Json;
+        definition?: Json | null;
+        catalogDown?: boolean;
         owners?: Record<string, 'factory' | 'other'>;
         registryDown?: boolean;
         neverAnswers?: boolean;
@@ -71,7 +73,9 @@ function platform(
     const readiness: AgentReadiness = {
         of: async name => ((options.ready ?? ['support-rh']).includes(name) ? 'ready' : (options.drafts ?? []).includes(name) ? 'draft' : 'none')
     };
-    const definitions: AgentDefinitions = { of: async () => ({ definition: options.definition ?? HAIKU, digest: D1 }) };
+    const definitions: AgentDefinitions = {
+        of: async () => (options.definition === null ? undefined : { definition: options.definition ?? HAIKU, digest: D1 })
+    };
     const owners: AgentOwners = {
         ownerOf: async name => {
             if (options.registryDown) throw new Error("registre d'agents injoignable");
@@ -87,7 +91,12 @@ function platform(
             deployed.delete(name);
         }
     };
-    const catalog = { list: async () => options.tools ?? [DOCUMENTS, LEAVE_BALANCES] };
+    const catalog = {
+        list: async () => {
+            if (options.catalogDown) throw new Error('agent registry unreachable');
+            return options.tools ?? [DOCUMENTS, LEAVE_BALANCES];
+        }
+    };
     const access = { enteredVariablesOf: async (name: string) => options.entered?.[name] ?? [] };
     const records = {
         recordPublished: async (name: string, tools: PublishedTool[]) => {
@@ -238,9 +247,21 @@ describe('name to the deployer the company tools of the published agent', () => 
     });
 
     it('refuses an agent whose tool the IT withdrew, without deploying anything', async () => {
-        const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS, tools: [] });
+        const { publish, deployed } = platform({ definition: WITH_LEAVE_BALANCES, tools: [] });
         const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
         assert.ok(result.status === 'refused' && result.reason.includes('a tool the IT no longer prepares'), JSON.stringify(result));
+        assert.equal(deployed.size, 0);
+    });
+
+    it('publishes an agent without a tool even when the list of company tools is unreachable', async () => {
+        const { publish } = platform({ catalogDown: true });
+        assert.equal((await publish.execute({ name: 'support-rh', creatorTeams: HR })).status, 'published');
+    });
+
+    it('refuses an agent whose definition cannot be read, without deploying anything', async () => {
+        const { publish, deployed } = platform({ definition: null });
+        const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
+        assert.ok(result.status === 'refused' && result.reason.includes('illisible'), JSON.stringify(result));
         assert.equal(deployed.size, 0);
     });
 
@@ -298,13 +319,8 @@ describe('name to the deployer the company tools of the published agent', () => 
     });
 
     it('records nothing, and leaves the agent to whoever acts on it now, when the lock is lost while it starts', async () => {
-        const lost = new AbortController();
         // Checked before the deployment, then after it.
-        let checks = 0;
-        lost.signal.throwIfAborted = () => {
-            if (++checks === 2) throw new Error('lock lost');
-        };
-        const { publish, recorded, deployed } = platform({ lock: { run: (_name, task) => task(lost.signal) } });
+        const { publish, recorded, deployed } = platform({ lock: lockLostAtCheck(2) });
         await assert.rejects(publish.execute({ name: 'support-rh', creatorTeams: HR }), /lock lost/);
         assert.equal(recorded.size, 0);
         assert.ok(deployed.has('support-rh'));

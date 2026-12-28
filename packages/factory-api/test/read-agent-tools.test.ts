@@ -22,7 +22,7 @@ const CONGES = `agents:
           headers:
             Authorization: Bearer \${env.PAYROLL_KEY_RO}
 `;
-const drafts: Record<string, string | undefined> = { conges: CONGES, 'support-rh': 'agents:\n  root:\n    model: haiku\n', empty: undefined };
+const drafts: Record<string, string | undefined> = { conges: CONGES, absences: CONGES, 'support-rh': 'agents:\n  root:\n    model: haiku\n', empty: undefined };
 
 const read = new ReadAgentTools({
     catalog: { list: () => Promise.resolve([leaveBalances]) },
@@ -44,8 +44,8 @@ describe('the company tools of the agents', () => {
         assert.equal(await read.toolsOf('unknown'), undefined);
     });
 
-    it('gives the agents that use a tool', async () => {
-        assert.deepEqual(await read.agentsUsing('leave-balances'), ['conges']);
+    it('gives the agents that use a tool, sorted', async () => {
+        assert.deepEqual(await read.agentsUsing('leave-balances'), ['absences', 'conges']);
         assert.deepEqual(await read.agentsUsing('payroll-data'), []);
     });
 });

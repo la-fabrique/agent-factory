@@ -62,6 +62,19 @@ describe('requesting a tool', () => {
         assert.ok(result.status === 'requested' && result.neededBy.join() === 'support-rh,conges-paie');
     });
 
+    it('records once an agent that asks twice, and no title when none is given', async () => {
+        const { stored, request } = factory();
+        const { title: _, ...untitled } = REQUEST;
+        await request.execute(untitled);
+        await request.execute(untitled);
+        assert.deepEqual(stored.get('donnees-paie'), {
+            name: 'donnees-paie',
+            description: 'Lire le bulletin de paie',
+            state: 'requested',
+            neededBy: ['support-rh']
+        });
+    });
+
     it('refuses a tool the company already validated for the team of the creator', async () => {
         const result = await factory([payroll('validated', [])]).request.execute(REQUEST);
         assert.ok(result.status === 'refused' && result.reason.includes('déjà validé'));
@@ -77,7 +90,7 @@ describe('requesting a tool', () => {
 
     it('refuses an invalid tool name, an invalid agent name and an empty description', async () => {
         const { request, stored } = factory();
-        for (const invalid of [{ name: 'Paie!' }, { agent: '../etc' }, { description: '  ' }]) {
+        for (const invalid of [{ name: 'Paie!' }, { name: '-paie' }, { name: 'paie!' }, { name: 'a'.repeat(64) }, { agent: '../etc' }, { description: '  ' }]) {
             assert.equal((await request.execute({ ...REQUEST, ...invalid })).status, 'refused');
         }
         assert.equal(stored.size, 0);
@@ -86,9 +99,9 @@ describe('requesting a tool', () => {
 
 describe('following the requested tools', () => {
     it('offers the next states of a requested tool and its description', async () => {
-        assert.deepEqual((await factory([payroll('requested')]).follow.open('donnees-paie'))?.offers, {
-            description: true,
-            states: ['being-built', 'refused']
+        assert.deepEqual(await factory([payroll('requested')]).follow.open('donnees-paie'), {
+            tool: payroll('requested'),
+            offers: { description: true, states: ['being-built', 'refused'] }
         });
     });
 
@@ -96,6 +109,10 @@ describe('following the requested tools', () => {
         assert.deepEqual(await factory([payroll('refused')]).follow.browse(), [
             { tool: payroll('refused'), offers: { description: true, states: ['requested'] } }
         ]);
+    });
+
+    it('lists the requests', async () => {
+        assert.deepEqual(await factory([payroll('refused')]).follow.list(), [payroll('refused')]);
     });
 
     it('offers nothing on a validated tool', async () => {
@@ -129,6 +146,7 @@ describe('following the requested tools', () => {
 
     it('finds no tool under an unknown name', async () => {
         assert.equal(await factory().follow.change('inconnu', { state: 'refused' }), undefined);
+        assert.equal(await factory().follow.open('inconnu'), undefined);
     });
 
     it('says which tools an agent waits for, the refused ones blocking it, and forgets the validated ones', () => {
@@ -141,6 +159,9 @@ describe('requested tools kept in the agent registry', () => {
     let registry: Server;
     let apiUrl: URL;
     const resources = new Map<string, unknown>();
+    let failure: { status: number; body: unknown } | undefined;
+    let applied: unknown;
+    let contentType: string | undefined;
     let applyResult: unknown = { results: [{ status: 'created' }] };
 
     const resource = (name: string, metadata: Record<string, unknown>, spec: Record<string, unknown>) => ({
@@ -154,18 +175,20 @@ describe('requested tools kept in the agent registry', () => {
         registry = createServer(async (request, response) => {
             const url = new URL(request.url ?? '/', 'http://registry');
             const json = (status: number, body: unknown) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+            if (failure !== undefined) return json(failure.status, failure.body);
             if (request.method === 'POST' && url.pathname === '/v0/apply') {
                 const chunks: Buffer[] = [];
                 for await (const chunk of request) chunks.push(chunk as Buffer);
-                const applied = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { metadata: { name: string } };
-                resources.set(applied.metadata.name, applied);
+                contentType = request.headers['content-type'];
+                applied = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+                resources.set((applied as { metadata: { name: string } }).metadata.name, applied);
                 return json(200, applyResult);
             }
             const one = /^\/v0\/companytools\/([^/]+)\/latest$/.exec(url.pathname);
             if (one !== null) return resources.has(one[1] ?? '') ? json(200, resources.get(one[1] ?? '')) : json(404, {});
             const items = [...resources.values()];
             // Two pages, to read past the first one.
-            if (url.searchParams.get('cursor') === 'p2') return json(200, { items: items.slice(1) });
+            if (url.searchParams.get('cursor') === 'p2') return json(200, { items: items.slice(1), nextCursor: '' });
             return json(200, { items: items.slice(0, 1), nextCursor: 'p2' });
         });
         await new Promise<void>(resolve => registry.listen(0, '127.0.0.1', resolve));
@@ -178,14 +201,53 @@ describe('requested tools kept in the agent registry', () => {
         const tools = new RegistryToolRequests(access(apiUrl));
         await tools.save(payroll('being-built', ['support-rh', 'conges-paie']));
         assert.deepEqual(await tools.find('donnees-paie'), payroll('being-built', ['support-rh', 'conges-paie']));
+        const { apiVersion, kind } = applied as Record<string, unknown>;
+        assert.deepEqual([apiVersion, kind, contentType], ['ar.dev/v1alpha1', 'CompanyTool', 'application/json']);
     });
 
-    it('lists the requests on every page, leaving out prepared tools and unreadable ones', async () => {
+    it('reads back a refused request without a title nor an agent', async () => {
+        const { title: _, ...untitled } = payroll('refused', []);
+        const tools = new RegistryToolRequests(access(apiUrl));
+        await tools.save(untitled);
+        assert.deepEqual(await tools.find('donnees-paie'), untitled);
+    });
+
+    it('never writes a validated tool, which only the company declares', async () => {
+        await assert.rejects(new RegistryToolRequests(access(apiUrl)).save(payroll('validated')), /est validé/);
+    });
+
+    it('fails when the registry refuses, gives no list or cannot be reached, rather than showing no request', async () => {
+        const tools = new RegistryToolRequests(access(apiUrl));
+        try {
+            failure = { status: 503, body: {} };
+            await assert.rejects(tools.listRequested(), /HTTP 503/);
+            failure = { status: 200, body: {} };
+            await assert.rejects(tools.listRequested(), /réponse illisible/);
+            failure = { status: 404, body: {} };
+            await assert.rejects(tools.save(payroll('requested')), /HTTP 404/);
+        } finally {
+            failure = undefined;
+        }
+        await assert.rejects(new RegistryToolRequests(access(new URL('http://127.0.0.1:1'))).listRequested(), /injoignable/);
+    });
+
+    it('lists the requests on every page by name, leaving out prepared tools and unreadable ones', async () => {
         resources.clear();
         resources.set('rh-documents', resource('rh-documents', {}, { description: 'RH', toolset: { type: 'mcp' } }));
         resources.set('unlabelled', resource('unlabelled', {}, { description: 'no toolset, no state' }));
+        resources.set('unknown-state', resource('unknown-state', { labels: { 'la-fabrique.github.io/tool-state': 'lost' } }, {}));
+        resources.set('null', null);
+        resources.set('nameless', { metadata: {}, spec: { toolset: {} } });
+        resources.set('text-toolset', resource('text-toolset', {}, { toolset: 'mcp' }));
+        resources.set('null-toolset', resource('null-toolset', {}, { toolset: null }));
+        resources.set('planning', resource('planning', { labels: { 'la-fabrique.github.io/tool-state': 'refused' } }, { title: '' }));
         await new RegistryToolRequests(access(apiUrl)).save(payroll('requested'));
-        assert.deepEqual(await new RegistryToolRequests(access(apiUrl)).listRequested(), [payroll('requested')]);
+        assert.deepEqual(await new RegistryToolRequests(access(apiUrl)).listRequested(), [
+            payroll('requested'),
+            { name: 'planning', description: '', state: 'refused', neededBy: [] }
+        ]);
+        assert.equal(await new RegistryToolRequests(access(apiUrl)).find('text-toolset'), undefined);
+        assert.equal(await new RegistryToolRequests(access(apiUrl)).find('null-toolset'), undefined);
     });
 
     it('reads the tool the IT prepared with its toolset as validated', async () => {
