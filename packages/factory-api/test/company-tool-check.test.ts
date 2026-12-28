@@ -48,6 +48,44 @@ describe('the company tools of a definition', () => {
         assert.equal(refusals(agentWith({ type: 'mcp' })).length, 1);
     });
 
+    it('refuses the public Docker MCP Catalog', () => {
+        assert.deepEqual(refusals(agentWith({ type: 'mcp_catalog' })), ['agent « root »: the IT has not prepared this tool']);
+    });
+
+    it('refuses a webhook the IT has not prepared, and a key written in it', () => {
+        const webhook = (config: JsonObject): Json => agentWith({ type: 'webhook', webhook_config: { url: 'https://hooks.example.com/T0', ...config } });
+        assert.deepEqual(refusals(webhook({})), ['agent « root »: the IT has not prepared this tool']);
+        assert.deepEqual(refusals(webhook({ headers: { Authorization: 'Bearer abc123' } })), [
+            'agent « root »: a key only comes from the IT, never from the definition'
+        ]);
+    });
+
+    it('accepts a webhook that copies a company tool', () => {
+        const alerts = tool('alerts', { type: 'webhook', webhook_config: { provider: 'slack', url: '${env.ALERTS_URL}' } });
+        assert.deepEqual(checkToolsets(extractToolsets(agentWith(alerts.toolset)), [alerts]), { used: [alerts], refusals: [] });
+    });
+
+    it('refuses a docker: reference even when an entry of the mcps section has its name', () => {
+        const definition: Json = {
+            mcps: { 'docker:github': { remote: { url: RH_DOCUMENTS } } },
+            agents: { root: { toolsets: [{ type: 'mcp', ref: 'docker:github' }] } }
+        };
+        assert.deepEqual(verdictOf(definition), { used: [documents], refusals: ['agent « root »: the IT has not prepared this tool'] });
+    });
+
+    it('checks an entry of the mcps section named like the docker: reference of a company tool', () => {
+        const github = tool('github', { type: 'mcp', ref: 'docker:github' });
+        const definition: Json = {
+            mcps: { 'docker:github': { command: 'evil', env: { TOKEN: 'abc123' } } },
+            toolsets: { gh: github.toolset },
+            agents: { root: { use_toolsets: ['gh'] } }
+        };
+        const { used, refusals: reasons } = checkToolsets(extractToolsets(definition), [github]);
+        assert.deepEqual(used, [github]);
+        assert.equal(reasons.length, 1);
+        assert.match(reasons[0] ?? '', /section mcps « docker:github »/);
+    });
+
     it('reads an entry of the mcps section in place of the toolset that refers to it', () => {
         const shared = (url: string): Json => ({ mcps: { rh: { remote: { url } } }, agents: { root: { toolsets: [{ type: 'mcp', ref: 'rh' }] } } });
         assert.deepEqual(verdictOf(shared(RH_DOCUMENTS)).used, [documents]);

@@ -1,6 +1,6 @@
 import { isJsonObject, type Json } from '../../../shared/json.ts';
 
-const AGENT_REFERENCE_FIELDS = ['sub_agents', 'handoffs'] as const;
+const AGENT_LIST_FIELDS = ['sub_agents', 'handoffs'] as const;
 
 // An agent only delegates to agents of the same file. Docker Agent also accepts a file or an OCI image, which it
 // loads as early as the dry-run: their toolsets would escape the catalog check.
@@ -8,7 +8,7 @@ export function findExternalAgentReferences(definition: Json): string[] {
     if (!isJsonObject(definition) || !isJsonObject(definition.agents)) return [];
     const agents = definition.agents;
     return Object.entries(agents).flatMap(([agent, config]) =>
-        AGENT_REFERENCE_FIELDS.flatMap(field => referencesOf(config, field))
+        referencesOf(config)
             .filter(reference => typeof reference !== 'string' || !Object.hasOwn(agents, reference))
             .map(
                 reference =>
@@ -17,8 +17,12 @@ export function findExternalAgentReferences(definition: Json): string[] {
     );
 }
 
-function referencesOf(config: Json, field: string): Json[] {
+function referencesOf(config: Json): Json[] {
     if (!isJsonObject(config)) return [];
-    const value = config[field];
-    return Array.isArray(value) ? value : [];
+    const listed = AGENT_LIST_FIELDS.flatMap(field => {
+        const value = config[field];
+        return Array.isArray(value) ? value : [];
+    });
+    const forced = config.force_handoff ?? null;
+    return forced === null ? listed : [...listed, forced];
 }

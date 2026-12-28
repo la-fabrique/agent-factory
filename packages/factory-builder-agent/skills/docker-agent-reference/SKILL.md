@@ -68,8 +68,9 @@ Never set `env` on `shell` or `script`, nor `headers` on any toolset: the factor
 `skills` is always `true`, never a list, an address or a skill written in the definition: the agent only uses the skills
 the user read in the factory. In a team of agents, set it on each agent that needs them.
 
-`sub_agents` and `handoffs` name only agents of the same YAML file, each with its own `model`, `description` and
-`instruction`. `handoffs` is an agent option, never a toolset: do not write `type: handoff`.
+`sub_agents`, `handoffs` and `force_handoff` name only agents of the same YAML file, each with its own `model`,
+`description` and `instruction`. `handoffs` is an agent option, never a toolset: do not write `type: handoff`. Never
+write a root `flavors:` section: the factory refuses it.
 
 ```yaml
 agents:
@@ -92,8 +93,8 @@ agents:
 
 Any toolset that reaches a company software, an API or another agent goes through a tool the IT prepared, listed by
 `list_validated_mcp_servers`: copy its `toolset` as given. Never write yourself a toolset of type `mcp`, `api`,
-`openapi`, `a2a` or `mcp_catalog`, nor any toolset with `url`, `remote`, `command`, `endpoint`, `ref`, `headers` or
-`env`: the factory refuses it. When the need asks for such an access and no listed tool gives it, follow the
+`openapi`, `a2a`, `webhook` or `mcp_catalog`, nor any toolset with `url`, `remote`, `command`, `endpoint`, `ref`,
+`headers` or `env`: the factory refuses it. When the need asks for such an access and no listed tool gives it, follow the
 "request a tool" step.
 
 ## Toolsets not to use here
@@ -105,5 +106,5 @@ Any toolset that reaches a company software, an API or another agent goes throug
 | `rag` | It needs an embedding model and a `ref`, which the factory refuses. |
 | `git`, `lsp` | No git repository nor language server in the container. |
 | `open_url`, `model_picker`, `session_context` | Made for a person at a terminal, or for another model. |
-| `background_jobs`, `background_agents`, `scheduler`, `webhook` | Long-running or outbound work the chat does not follow. |
+| `background_jobs`, `background_agents`, `scheduler` | Long-running work the chat does not follow. |
 | `think` | The model reasons on its own: it adds nothing. |
