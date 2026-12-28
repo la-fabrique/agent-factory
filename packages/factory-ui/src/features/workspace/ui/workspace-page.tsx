@@ -26,7 +26,7 @@ export function WorkspacePage() {
                     <AgentTools agent={agent} />
                 </div>
                 {files.status === 'loaded' && files.files.length === 0 && <EmptyState icon={<FolderOpen />} title={t('workspace.none')} />}
-                {shown !== undefined && <FileContent path={shown} opened={opened} />}
+                {shown !== undefined && <FileContent agent={agent} path={shown} opened={opened} />}
             </div>
         </PageBody>
     );

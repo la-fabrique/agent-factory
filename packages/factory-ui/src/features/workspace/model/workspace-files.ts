@@ -30,3 +30,16 @@ export function splitFrontMatter(content: string): { header?: string; body: stri
     const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(content);
     return match ? { header: match[1], body: content.slice(match[0].length) } : { body: content };
 }
+
+const WORKSPACE = 'http://workspace.invalid';
+
+/** The workspace file a link written in another one leads to; undefined when it leads elsewhere, or within the same text. */
+export function linkedFileOf(from: string, href: string): string | undefined {
+    if (href.startsWith('#')) return undefined;
+    try {
+        const target = new URL(href, `${WORKSPACE}/${from.split('/').map(encodeURIComponent).join('/')}`);
+        return target.origin === WORKSPACE ? decodeURIComponent(target.pathname.slice(1)) : undefined;
+    } catch {
+        return undefined;
+    }
+}

@@ -99,6 +99,8 @@
         "lead": "Check what the assistant understood. To correct it, ask the assistant in the chat.",
         "files": "Files",
         "none": "The assistant has written no file yet.",
+        "showSource": "Show the source",
+        "showFormatted": "Show the formatted text",
         "notWritten": "Not written by the assistant yet.",
         "unavailable": "The workspace is unavailable",
         "groups": {

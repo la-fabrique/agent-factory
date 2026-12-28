@@ -81,3 +81,15 @@ Then('the factory shows the content of the file {quoted} without Paul choosing i
 Then(/^the factory shows that the file "([^"]*)" (?:stays in the factory|is published with the agent)$/, function (this: ScenarioWorld, path: string) {
     assert.ok(this.workspace?.files.includes(path), `workspace: ${JSON.stringify(this.workspace)}`);
 });
+
+const hiddenNote = (note: string): string => `\n[note]: # (${note})\n`;
+
+Given('the assistant has written the file {quoted} of the agent {quoted} with the hidden note {quoted}', async (path: string, agent: string, note: string) => {
+    const reply = await writeWorkspaceFile(agent, path, `${contentOf(path)}${hiddenNote(note)}`);
+    assert.equal(reply.content.status, 'written', reply.text);
+});
+
+Then('Paul reads the note {quoted} in the source of the file {quoted}', async function (this: ScenarioWorld, note: string, path: string) {
+    assert.ok(this.workspace !== undefined, 'no workspace opened');
+    assert.equal(await readWorkspaceFile(this.workspace.agent, path), `${contentOf(path)}${hiddenNote(note)}`);
+});

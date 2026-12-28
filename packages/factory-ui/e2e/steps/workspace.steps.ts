@@ -58,3 +58,19 @@ Then('the factory shows that the file "{word}" stays in the factory', async ({ p
 Then('the factory shows that the file "{word}" is published with the agent', async ({ paul }, path: string) => {
     await expect(paul.page.locator(`[data-section="published-files"] [data-file="${path}"]`)).toBeVisible();
 });
+
+Given(
+    'the assistant has written the file "{word}" of the agent "{word}" with the hidden note {string}',
+    async ({ stack }, path: string, agent: string, note: string) => {
+        await stack.writeWorkspaceFile(agent, path, `${contentOf(path)}\n[note]: # (${note})\n`);
+    }
+);
+
+Then('Paul reads the note {string} in the source of the file "{word}"', async ({ paul }, note: string, path: string) => {
+    await paul.workspaceFile(path).getByRole('link').click();
+    const content = paul.page.locator('[data-role="file-content"]');
+    await expect(content.getByRole('heading', { name: path })).toBeVisible();
+    await expect(content).not.toContainText(note);
+    await paul.page.getByRole('button', { name: 'Show the source' }).click();
+    await expect(content).toContainText(note);
+});

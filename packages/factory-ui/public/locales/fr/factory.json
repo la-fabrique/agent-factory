@@ -99,6 +99,8 @@
         "lead": "Vérifiez ce que l'assistant a compris. Pour corriger, demandez-le-lui dans le chat.",
         "files": "Fichiers",
         "none": "L'assistant n'a encore écrit aucun fichier.",
+        "showSource": "Afficher la source",
+        "showFormatted": "Afficher le texte mis en forme",
         "notWritten": "Pas encore écrit par l'assistant.",
         "unavailable": "Le workspace est indisponible",
         "groups": {
