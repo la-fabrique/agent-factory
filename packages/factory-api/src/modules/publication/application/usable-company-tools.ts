@@ -1,10 +1,11 @@
 import type { Json } from '../../../shared/json.ts';
 import { type CompanyTool, type CompanyToolCatalog, checkToolsets, offeredFirst, outsideTeamsRefusals, variablesOf } from '../../catalog/index.ts';
-import { extractToolsets } from '../../definitions/index.ts';
+import { extractToolsets, findDefinitionRefusals } from '../../definitions/index.ts';
 import type { CompanyToolAccess } from './ports.ts';
 
 // Checked each time an agent is about to run with the access of its tools, to be published or evaluated: the IT may
-// have withdrawn a tool, kept it for other teams, or not entered its access yet, since the definition was accepted.
+// have withdrawn a tool, kept it for other teams, or not entered its access yet, since the definition was accepted. The
+// definition itself may have been accepted before the factory refused what it holds.
 export class UsableCompanyTools {
     private readonly deps: { catalog: CompanyToolCatalog; access: CompanyToolAccess };
 
@@ -12,8 +13,10 @@ export class UsableCompanyTools {
         this.deps = deps;
     }
 
-    /** The company tools the definition uses, or why its creator cannot use one of them now. */
+    /** The company tools the definition uses, or why the agent cannot run with them now. */
     async of(definition: Json, creatorTeams: string[]): Promise<CompanyTool[] | string> {
+        const refused = findDefinitionRefusals(definition);
+        if (refused.length > 0) return `the definition of the agent is no longer accepted (${refused.join('; ')})`;
         const toolsets = extractToolsets(definition);
         // A definition without a toolset needs nothing from the registry, and runs even when it is down.
         const { used, refusals } = checkToolsets(toolsets, toolsets.length === 0 ? [] : offeredFirst(await this.deps.catalog.list(), creatorTeams));

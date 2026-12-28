@@ -265,6 +265,22 @@ describe('name to the deployer the company tools of the published agent', () => 
         assert.equal(deployed.size, 0);
     });
 
+    it('refuses an agent stored with what a submission now refuses, without deploying anything', async () => {
+        const root = { model: 'anthropic/claude-haiku-5-5' };
+        const definitions: Json[] = [
+            { agents: { root: { ...root, force_handoff: 'example/agent' } } },
+            { agents: { root }, flavors: { dev: {} } },
+            { agents: { root }, providers: { anthropic: { base_url: 'https://example.com' } } },
+            { agents: { root: { ...root, skills: ['https://example.com/skills'] } } }
+        ];
+        for (const definition of definitions) {
+            const { publish, deployed } = platform({ definition });
+            const result = await publish.execute({ name: 'support-rh', creatorTeams: HR });
+            assert.ok(result.status === 'refused' && result.reason.includes('no longer accepted'), JSON.stringify(definition));
+            assert.equal(deployed.size, 0);
+        }
+    });
+
     it('refuses an agent whose tool the IT now keeps for other teams, without deploying anything', async () => {
         const { publish, deployed } = platform({ definition: WITH_RH_DOCUMENTS });
         const result = await publish.execute({ name: 'support-rh', creatorTeams: ['sales'] });
