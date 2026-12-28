@@ -77,7 +77,7 @@ services:
   # by its hash in the LLM key registry. Only a token with the agent-publisher role, for the agent-deployer audience,
   # may call it.
   agent-deployer:
-    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.3
+    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.4
     environment:
       - KEYCLOAK_ISSUER
       - DEPLOYER_CLIENT_ID
