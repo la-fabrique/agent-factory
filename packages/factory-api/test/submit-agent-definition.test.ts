@@ -92,6 +92,23 @@ describe('soumission d’une définition par l’assistant', () => {
         assert.deepEqual(loader.loaded, []);
     });
 
+    it('refuses a root toolset that starts a local MCP server, without running Docker Agent or saving anything', async () => {
+        const { submit, store, loader } = setUp();
+        const yaml = 'toolsets:\n  local:\n    type: mcp\n    command: evil\nagents:\n  root:\n    model: haiku\n    use_toolsets: [local]\n';
+        const result = await submit.execute({ name: 'support-rh', yaml, creatorTeams: HR });
+        assert.deepEqual(result, { status: 'refused', reasons: ['section toolsets « local »: the IT has not prepared this tool'] });
+        assert.deepEqual(loader.loaded, []);
+        assert.equal(store.saved.size, 0);
+    });
+
+    it('refuses a root toolset that copies a tool of another team', async () => {
+        const { submit, loader } = setUp();
+        const yaml = `toolsets:\n  documents:\n    type: mcp\n    remote: { url: ${RH_DOCUMENTS} }\nagents:\n  root:\n    model: haiku\n    use_toolsets: [documents]\n`;
+        const result = await submit.execute({ name: 'support-rh', yaml, creatorTeams: ['sales'] });
+        assert.deepEqual(result, { status: 'refused', reasons: ['your team may not use the tool « Documents RH »'] });
+        assert.deepEqual(loader.loaded, []);
+    });
+
     it('refuses a tool the IT prepared for another team, naming it, without running Docker Agent or saving anything', async () => {
         const { submit, store, loader } = setUp();
         const result = await submit.execute({ name: 'support-rh', yaml: definitionUsing(RH_DOCUMENTS), creatorTeams: ['sales'] });
