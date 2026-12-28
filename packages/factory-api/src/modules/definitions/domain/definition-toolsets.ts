@@ -3,20 +3,26 @@ import { isJsonObject, type Json, type JsonObject } from '../../../shared/json.t
 /** A toolset of the definition, as the agent gets it: an entry of `mcps:` it refers to is read in its place. */
 export type DefinitionToolset = { declaredIn: string; toolset: JsonObject };
 
-// Entries of `mcps:` that no agent refers to are included too: the saved file must not keep any access outside the
-// company tools.
+// Root toolsets that no agent or skill uses, and entries of `mcps:` that no toolset refers to, are included too: the
+// saved file must not keep any access outside the company tools.
 export function extractToolsets(definition: Json): DefinitionToolset[] {
     if (!isJsonObject(definition)) return [];
     const sharedServers = isJsonObject(definition.mcps) ? definition.mcps : {};
     const agents = isJsonObject(definition.agents) ? definition.agents : {};
-    const referenced = new Set(Object.values(agents).flatMap(config => toolsetsOf(config).flatMap(({ ref }) => (typeof ref === 'string' ? [ref] : []))));
-    const agentToolsets = Object.entries(agents).flatMap(([agent, config]) =>
-        toolsetsOf(config).map(toolset => ({ declaredIn: `agent « ${agent} »`, toolset: resolved(toolset, sharedServers) }))
-    );
+    const declared = [
+        ...Object.entries(agents).flatMap(([agent, config]) => toolsetsOf(config).map(toolset => ({ declaredIn: `agent « ${agent} »`, toolset }))),
+        ...rootToolsetsOf(definition)
+    ];
+    const referenced = new Set(declared.flatMap(({ toolset: { ref } }) => (typeof ref === 'string' ? [ref] : [])));
     const unreferenced = Object.entries(sharedServers)
         .filter(([name]) => !referenced.has(name))
         .map(([name, server]) => ({ declaredIn: `section mcps « ${name} »`, toolset: isJsonObject(server) ? { type: 'mcp', ...server } : { type: 'mcp' } }));
-    return [...agentToolsets, ...unreferenced];
+    return [...declared.map(({ declaredIn, toolset }) => ({ declaredIn, toolset: resolved(toolset, sharedServers) })), ...unreferenced];
+}
+
+function rootToolsetsOf({ toolsets }: JsonObject): DefinitionToolset[] {
+    if (!isJsonObject(toolsets)) return [];
+    return Object.entries(toolsets).flatMap(([name, toolset]) => (isJsonObject(toolset) ? [{ declaredIn: `section toolsets « ${name} »`, toolset }] : []));
 }
 
 function toolsetsOf(agentConfig: Json): JsonObject[] {

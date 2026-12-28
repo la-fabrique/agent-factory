@@ -115,8 +115,42 @@ describe('the company tools of a definition', () => {
         assert.equal(refusals(referring({ type: 'mcp', ref: 3 })).length, 1);
     });
 
+    it('accepts a root toolset that copies a company tool, and names the tool it uses', () => {
+        const root: Json = { toolsets: { payroll: leaveBalances.toolset }, agents: { root: { use_toolsets: ['payroll'] } } };
+        assert.deepEqual(verdictOf(root), { used: [leaveBalances], refusals: [] });
+    });
+
+    it('accepts the root toolsets that only work on the agent itself', () => {
+        assert.deepEqual(verdictOf({ toolsets: { files: { type: 'filesystem' }, sums: { type: 'calculator' } } }), { used: [], refusals: [] });
+    });
+
+    it('refuses a root toolset for the same reasons as in an agent, naming it, even if nothing uses it', () => {
+        const refusalsOfRoot = (toolset: Json) => refusals({ toolsets: { payroll: toolset }, agents: { root: {} } });
+        assert.deepEqual(refusalsOfRoot({ type: 'mcp', remote: { url: 'http://payroll/mcp' } }), [
+            'section toolsets « payroll »: the IT has not prepared this tool'
+        ]);
+        assert.deepEqual(refusalsOfRoot({ type: 'mcp', remote: { url: 'http://payroll/mcp', headers: { Authorization: 'Bearer abc123' } } }), [
+            'section toolsets « payroll »: a key only comes from the IT, never from the definition'
+        ]);
+    });
+
+    it('reads an entry of the mcps section in place of the root toolset that refers to it', () => {
+        const shared = (url: string): Json => ({ mcps: { rh: { remote: { url } } }, toolsets: { documents: { type: 'mcp', ref: 'rh' } } });
+        assert.deepEqual(verdictOf(shared(RH_DOCUMENTS)), { used: [documents], refusals: [] });
+        assert.deepEqual(refusals(shared('https://other.example.com/mcp')), ['section toolsets « documents »: the IT has not prepared this tool']);
+    });
+
     it('finds no toolset in what is not a definition', () => {
-        for (const definition of [null, 'text', { agents: null }, { agents: { root: null } }, { agents: { root: { toolsets: ['text'] } } }])
-            assert.deepEqual(verdictOf(definition), { used: [], refusals: [] }, JSON.stringify(definition));
+        const definitions: Json[] = [
+            null,
+            'text',
+            { agents: null },
+            { agents: { root: null } },
+            { agents: { root: { toolsets: ['text'] } } },
+            { toolsets: null },
+            { toolsets: ['text'] },
+            { toolsets: { payroll: 'text' } }
+        ];
+        for (const definition of definitions) assert.deepEqual(verdictOf(definition), { used: [], refusals: [] }, JSON.stringify(definition));
     });
 });
