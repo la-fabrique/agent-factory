@@ -37,6 +37,8 @@ export class ScenarioWorld extends World {
     proposedName: string | undefined;
     /** The agent Paul asked the assistant to change: the conversation goes on from its need, not from a new agent. */
     changedAgent: string | undefined;
+    /** The skill the assistant changed after the publication, as it was published. */
+    changedSkill: { path: string; previous: string } | undefined;
     /** Whether a factory without an evaluator took the result it was given. */
     resultTaken: boolean | undefined;
     /** What the factory gave an evaluator that asked for an agent to evaluate. */

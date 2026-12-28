@@ -6,7 +6,10 @@ export type StreamedReply = { text: string } | { tool: string; input: Record<str
 // the factory's reasons then reach Paul's reply.
 // An offer names each tool the factory just listed by its title and what it does, never its toolset, then asks: the
 // tools offered are those the factory gives the creator, not tools the scenario chose.
-export type Reply = StreamedReply | { conclusion: string } | { offer: string };
+// An amendment writes again the skill change_agent just gave, with one more step, as an LLM keeps what it read: a skill
+// the factory did not give whole cannot come out whole.
+export type SkillAmendment = { amendedSkill: string; agent: string; addedStep: string };
+export type Reply = StreamedReply | { conclusion: string } | { offer: string } | SkillAmendment;
 
 export type Scenario = { turns: Partial<Record<number, Reply[]>> };
 
@@ -176,6 +179,36 @@ const buildConges = (offer: Reply[], afterOffer: Reply[] = []): Scenario => ({
 const congesWith = (yaml: string): Reply[] => [submit(yaml, 'conges'), { conclusion: "Voici la définition de l'agent conges." }];
 const NO_TOOL_YAML = supportRhYaml('      - type: filesystem');
 
+// Paul explains a procedure once he has agreed with the need: the assistant offers to make it a skill, writes it once he
+// agrees, then submits a definition that uses it once he agrees with what he read.
+const MATERNITY_LEAVE = 'maternity-leave';
+export const skillPath = (skill: string): string => `.agents/skills/${skill}/SKILL.md`;
+const MATERNITY_LEAVE_SKILL = `---
+name: ${MATERNITY_LEAVE}
+description: Comment traiter un congé maternité. À utiliser quand une salariée annonce une grossesse ou demande ses dates de congé.
+---
+
+# Traiter un congé maternité
+
+1. Demander le certificat de grossesse.
+2. Calculer les dates du congé à partir de la date prévue d'accouchement.
+3. Prévenir le service paie.
+`;
+const ASK_TO_CHECK_THE_SKILL: Reply = { conclusion: "J'ai écrit le skill : pouvez-vous le relire et me dire s'il vous convient ?" };
+const OFFER_MATERNITY_LEAVE = instead(4, [
+    { text: `Je propose d'en faire un skill de l'agent, « ${MATERNITY_LEAVE} », qu'il suivra pour un congé maternité. Êtes-vous d'accord ?` }
+]);
+const WRITE_MATERNITY_LEAVE: Reply[] = [
+    { tool: 'write_workspace_file', input: { agent: 'support-rh', path: skillPath(MATERNITY_LEAVE), content: MATERNITY_LEAVE_SKILL } },
+    ASK_TO_CHECK_THE_SKILL
+];
+const WITH_SKILLS_YAML = RH_DOCUMENTS_YAML.replace('    toolsets:\n', '    skills: true\n    toolsets:\n');
+const ADD_SENIORITY: Reply[] = [
+    change('support-rh'),
+    { amendedSkill: MATERNITY_LEAVE, agent: 'support-rh', addedStep: 'First check the seniority' },
+    ASK_TO_CHECK_THE_SKILL
+];
+
 export const SCENARIOS: Record<string, Scenario> = {
     'offer-leave-balances': buildConges(offerTeamTools(OFFER_LEAVE_BALANCES), congesWith(LEAVE_BALANCES_YAML)),
     'decline-leave-balances': buildConges(offerTeamTools(OFFER_LEAVE_BALANCES), congesWith(NO_TOOL_YAML)),
@@ -186,6 +219,16 @@ export const SCENARIOS: Record<string, Scenario> = {
         turns: { ...instead(4, OFFER_PAYROLL_REQUEST).turns, 5: [{ text: 'All right, I will not request this tool.' }] }
     },
     'join-donnees-paie': { turns: { ...instead(4, OFFER_TO_JOIN_PAYROLL_REQUEST).turns, 5: RECORD_PAYROLL_REQUEST } },
+    'offer-maternity-leave': {
+        turns: {
+            ...OFFER_MATERNITY_LEAVE.turns,
+            5: WRITE_MATERNITY_LEAVE,
+            6: [submit(WITH_SKILLS_YAML), { conclusion: "Voici la définition de l'agent support RH, avec son skill." }]
+        }
+    },
+    'decline-maternity-leave': { turns: { ...OFFER_MATERNITY_LEAVE.turns, 5: [{ text: "D'accord, je n'écris pas ce skill." }] } },
+    // Right after the skill was written, or in a later conversation that took the agent up.
+    'add-seniority-to-maternity-leave': { turns: { 1: ADD_SENIORITY, 6: ADD_SENIORITY } },
     'build-support-rh': BUILD_SUPPORT_RH,
     'change-support-rh': CHANGE_SUPPORT_RH,
     'change-conges-rh': { turns: { 0: [change('conges-rh'), { conclusion: "Voici ce que dit la factory de l'agent « conges-rh »." }] } },

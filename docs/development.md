@@ -303,7 +303,7 @@ Each agent has one workspace in the factory's database (see [Factory database](#
 - `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
   taken is refused with a free one offered (`conges-rh-2`).
 - `change_agent {name}`: reads an agent the factory keeps, under its own name, to change it or to reuse its
-  need: gives its `need.md` and its definition, and starts nothing. An unknown agent is refused, a
+  need: gives its `need.md`, its definition and its skills, and starts nothing. An unknown agent is refused, a
   deleted one too, with the reason.
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
   workspace is refused, one too long for a file system too (255 bytes per name, 1024 in all), and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
@@ -389,13 +389,20 @@ factory.
 ## Building an agent step by step
 
 The assistant builds an agent in steps and waits for Paul's agreement before each next one: the name (`start_agent`
-only once Paul agrees to it), the need, then the tools and the definition. The method of each step is a Docker Agent
+only once Paul agrees to it), the need, the skills when Paul explains a procedure, then the tools and the definition. The method of each step is a Docker Agent
 skill in `packages/factory-builder-agent/skills/<step>/SKILL.md`, which the image installs in
 `/home/docker-agent/.agents/skills/` (`skills: true` in `factory-builder-agent.yaml`). The first one, `need`, writes
 `need.md` (who uses the agent, what it answers, what it must not do, its sources) with `write_workspace_file`, gives
 Paul the link and asks him to check it. Two lines of the need are reused later, in any conversation: `Groups: everyone`
 (or the names of the groups) at publication, and `Requested tool: <name>: <what it must do>` once that tool is ready. A
 need without the `Groups:` line makes the assistant ask who the agent is published for.
+
+The second, `agent-skill`, makes a skill of a procedure Paul explains, once he agrees to it. A skill is one file of the
+agent's workspace, `.agents/skills/<skill>/SKILL.md`, the folder Docker Agent loads
+([Skills](https://docs.docker.com/ai/docker-agent/features/skills/)); the definition turns the skills on with
+`skills: true`. Paul reads the skill in the factory, and the definition comes only once he agrees with it. The skills are
+published with the definition; a skill changed later leaves the agent ready and reaches the published agent only at the
+next publication.
 
 With the LLM mock, `build-support-rh` (the default script) plays this conversation turn by turn: name proposed, agent
 started, need written, tools offered, definition submitted. A message that changes the course selects its own
@@ -407,6 +414,11 @@ for it too and adds the agent to that request once he agrees.
 When Paul asks to change "support-rh", `change-support-rh` takes it up (`change_agent`), writes its need again and,
 on his next message, adds RTT to it; `change-conges-rh` relays the refusal for an agent the factory does not know.
 `revise-support-rh` submits the new definition, which only cites the article in addition.
+
+When Paul explains how to handle a maternity leave, `offer-maternity-leave` offers the skill `maternity-leave`, writes it
+once he agrees, then submits a definition that uses it; `decline-maternity-leave` writes nothing.
+`add-seniority-to-maternity-leave` reads the skill with `change_agent` and writes it again with one more step: the mock
+builds the new file from what the factory gave, so a skill that comes back incomplete fails the scenario.
 
 The leave agent `conges` uses the tools of a payroll software that does not exist: `recap-conges` answers
 Paul's description, and `finish-conges-with-leave-balances`, `finish-conges-with-payroll-data`,

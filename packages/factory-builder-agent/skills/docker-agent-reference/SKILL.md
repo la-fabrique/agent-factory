@@ -60,9 +60,13 @@ Never set `env` on `shell` or `script`, nor `headers` on any toolset: the factor
 | `description` | Always: one sentence on what the agent does. |
 | `instruction` | Always: who it serves, what it answers, what it must refuse, how it answers. |
 | `add_date: true` | The answer depends on today's date (deadlines, "this week"). |
+| `skills: true` | The agent has at least one skill, written at the skills step: without it, the agent ignores them. |
 | `max_iterations: 20` | The agent has `shell`, `script` or `fetch`: stops a loop of tool calls. |
 | `sub_agents: [name]` | The root delegates a sub-task to a specialist and gets its result back. |
 | `handoffs: [name]` | The root routes the conversation to a specialist that then answers the user itself. |
+
+`skills` is always `true`, never a list, an address or a skill written in the definition: the agent only uses the skills
+the user read in the factory. In a team of agents, set it on each agent that needs them.
 
 `sub_agents`, `handoffs` and `force_handoff` name only agents of the same YAML file, each with its own `model`,
 `description` and `instruction`. `handoffs` is an agent option, never a toolset: do not write `type: handoff`. Never

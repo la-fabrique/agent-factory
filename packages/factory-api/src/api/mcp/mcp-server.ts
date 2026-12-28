@@ -9,6 +9,7 @@ import type { PublicationResult, PublishAgent } from '../../modules/publication/
 import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
 import {
     type AgentChange,
+    type AgentSkill,
     type AgentStart,
     type ChangeAgent,
     type FileWrite,
@@ -132,7 +133,7 @@ function registerWorkspaceTools(
         'change_agent',
         {
             description:
-                "Rend le besoin et la définition actuels d'un agent que la factory connaît déjà, sans rien changer : pour le modifier, ou seulement pour les relire (publication, outil prêt). L'agent garde son nom et son workspace : ne pas proposer de nom ni appeler start_agent. Un agent inconnu est refusé.",
+                "Rend le besoin, la définition et les skills actuels d'un agent que la factory connaît déjà, sans rien changer : pour le modifier, ou seulement pour les relire (publication, outil prêt). L'agent garde son nom et son workspace : ne pas proposer de nom ni appeler start_agent. Un agent inconnu est refusé.",
             inputSchema: { name: z.string().describe("Nom de l'agent à relire ou à modifier (exemple : support-rh)") },
             annotations: { readOnlyHint: true }
         },
@@ -151,7 +152,7 @@ function registerWorkspaceTools(
         'write_workspace_file',
         {
             description:
-                "Écrit un fichier du workspace de l'agent démarré (exemple : need.md), en remplaçant le précédent. La définition YAML ne s'écrit pas ainsi : elle se soumet avec submit_agent_definition. Rend l'adresse où l'utilisateur lit le fichier dans la factory.",
+                "Écrit un fichier du workspace de l'agent démarré (exemples : need.md, .agents/skills/<skill>/SKILL.md), en remplaçant le précédent. La définition YAML ne s'écrit pas ainsi : elle se soumet avec submit_agent_definition. Rend l'adresse où l'utilisateur lit le fichier dans la factory.",
             inputSchema: {
                 agent: z.string().describe("Nom de l'agent démarré (exemple : support-rh)"),
                 path: z.string().describe('Chemin du fichier, relatif au workspace (exemple : need.md)'),
@@ -210,8 +211,14 @@ function toChangeResult(result: AgentChange, { factoryUiUrl }: AssistantToolsSet
     const link = result.need === undefined || factoryUiUrl === undefined ? undefined : fileLinkOf(factoryUiUrl, result.name, NEED_PATH);
     const need = result.need === undefined ? 'Aucun besoin écrit.' : `Besoin actuel${link === undefined ? '' : ` (${link})`} :\n${result.need}`;
     const definition = result.definition === undefined ? 'Aucune définition acceptée.' : `Définition actuelle :\n${result.definition}`;
-    const text = [`Agent « ${result.name} » repris sous son nom.`, need, definition].join('\n\n');
+    const skills = result.skills.length === 0 ? ['Aucun skill.'] : result.skills.map(skill => skillText(skill, result.name, factoryUiUrl));
+    const text = [`Agent « ${result.name} » repris sous son nom.`, need, definition, ...skills].join('\n\n');
     return { content: [{ type: 'text', text }], structuredContent: link === undefined ? result : { ...result, link } };
+}
+
+function skillText({ name, path, content }: AgentSkill, agent: string, factoryUiUrl: string | undefined): string {
+    const link = factoryUiUrl === undefined ? '' : `, ${fileLinkOf(factoryUiUrl, agent, path)}`;
+    return `Skill « ${name} » actuel (${path}${link}) :\n${content}`;
 }
 
 function toStartResult(result: AgentStart): CallToolResult {
