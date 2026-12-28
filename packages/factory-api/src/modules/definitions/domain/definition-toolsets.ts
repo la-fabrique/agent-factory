@@ -13,7 +13,7 @@ export function extractToolsets(definition: Json): DefinitionToolset[] {
         ...Object.entries(agents).flatMap(([agent, config]) => toolsetsOf(config).map(toolset => ({ declaredIn: `agent « ${agent} »`, toolset }))),
         ...rootToolsetsOf(definition)
     ];
-    const referenced = new Set(declared.flatMap(({ toolset: { ref } }) => (typeof ref === 'string' ? [ref] : [])));
+    const referenced = new Set(declared.flatMap(({ toolset: { ref } }) => (typeof ref === 'string' && !isDockerCatalogReference(ref) ? [ref] : [])));
     const unreferenced = Object.entries(sharedServers)
         .filter(([name]) => !referenced.has(name))
         .map(([name, server]) => ({ declaredIn: `section mcps « ${name} »`, toolset: isJsonObject(server) ? { type: 'mcp', ...server } : { type: 'mcp' } }));
@@ -39,14 +39,14 @@ function toolsetsOf(agentConfig: Json): JsonObject[] {
 const ADDED_TO_REF = new Set(['type', 'tools', 'instruction']);
 
 // Docker Agent looks such a reference up in its public catalog, even when an entry of `mcps:` has the same name.
-const DOCKER_CATALOG_PREFIX = 'docker:';
+const isDockerCatalogReference = (ref: string): boolean => ref.startsWith('docker:');
 
 // A reference to another entry of `mcps:`, or to a catalog outside the file, stays a reference: no company tool
 // matches it. So does a reference with access fields of its own: the check would see the entry's access while Docker
 // Agent may run the toolset's.
 function resolved(toolset: JsonObject, sharedServers: JsonObject): JsonObject {
     const { ref, ...rest } = toolset;
-    if (toolset.type !== 'mcp' || typeof ref !== 'string' || ref.startsWith(DOCKER_CATALOG_PREFIX)) return toolset;
+    if (toolset.type !== 'mcp' || typeof ref !== 'string' || isDockerCatalogReference(ref)) return toolset;
     if (Object.keys(rest).some(field => !ADDED_TO_REF.has(field))) return toolset;
     const shared = sharedServers[ref];
     if (!isJsonObject(shared) || shared.ref !== undefined) return toolset;

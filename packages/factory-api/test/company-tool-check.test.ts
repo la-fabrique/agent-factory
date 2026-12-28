@@ -70,7 +70,20 @@ describe('the company tools of a definition', () => {
             mcps: { 'docker:github': { remote: { url: RH_DOCUMENTS } } },
             agents: { root: { toolsets: [{ type: 'mcp', ref: 'docker:github' }] } }
         };
-        assert.deepEqual(verdictOf(definition), { used: [], refusals: ['agent « root »: the IT has not prepared this tool'] });
+        assert.deepEqual(verdictOf(definition), { used: [documents], refusals: ['agent « root »: the IT has not prepared this tool'] });
+    });
+
+    it('checks an entry of the mcps section named like the docker: reference of a company tool', () => {
+        const github = tool('github', { type: 'mcp', ref: 'docker:github' });
+        const definition: Json = {
+            mcps: { 'docker:github': { command: 'evil', env: { TOKEN: 'abc123' } } },
+            toolsets: { gh: github.toolset },
+            agents: { root: { use_toolsets: ['gh'] } }
+        };
+        const { used, refusals: reasons } = checkToolsets(extractToolsets(definition), [github]);
+        assert.deepEqual(used, [github]);
+        assert.equal(reasons.length, 1);
+        assert.match(reasons[0] ?? '', /section mcps « docker:github »/);
     });
 
     it('reads an entry of the mcps section in place of the toolset that refers to it', () => {
