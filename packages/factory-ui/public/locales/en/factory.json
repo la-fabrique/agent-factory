@@ -96,12 +96,26 @@
     },
     "workspace": {
         "title": "Workspace",
-        "lead": "The files the assistant wrote for the agent “{{name}}”: read them to check what it understood. Only the assistant changes them.",
+        "lead": "Check what the assistant understood. To correct it, ask the assistant in the chat.",
         "files": "Files",
         "none": "The assistant has written no file yet.",
+        "notWritten": "Not written by the assistant yet.",
         "unavailable": "The workspace is unavailable",
-        "choose": "Choose a file to read it.",
-        "tools": "Tools",
+        "groups": {
+            "need": {
+                "title": "What you asked for",
+                "lead": "Stays in the factory: the published agent does not read it."
+            },
+            "published": {
+                "title": "What the agent can do",
+                "lead": "Copied with the agent when you publish it."
+            }
+        },
+        "need": "Need",
+        "skill": "Skill: {{name}}",
+        "definition": "Definition",
+        "tools": "The tools it uses",
+        "toolsLead": "The agent connects to them; their access stays with the IT.",
         "noTool": "This agent uses no tool."
     },
     "tools": {

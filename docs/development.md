@@ -310,7 +310,8 @@ Each agent has one workspace in the factory's database (see [Factory database](#
   checks it.
 
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
-answers 405 to any method other than GET on `/api/agents/<name>/files`. `FACTORY_UI_URL` (factory-api,
+answers 405 to any method other than GET on `/api/agents/<name>/files`. Without `file`, the page opens the need. It
+shows the need apart from the files copied on publication, and Markdown files as formatted text. `FACTORY_UI_URL` (factory-api,
 `http://localhost:8081` by default) is the factory's address: the assistant gets the link of each file it writes, to
 give it to Paul; when empty, it gets no link. A published agent never reads its live workspace: on each publication,
 factory-api copies the workspace as a version named after the SHA-256 of all its files, and the deployer runs the

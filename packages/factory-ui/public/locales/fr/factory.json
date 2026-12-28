@@ -96,12 +96,26 @@
     },
     "workspace": {
         "title": "Workspace",
-        "lead": "Les fichiers que l'assistant a écrits pour l'agent « {{name}} » : lisez-les pour vérifier ce qu'il a compris. Seul l'assistant les modifie.",
+        "lead": "Vérifiez ce que l'assistant a compris. Pour corriger, demandez-le-lui dans le chat.",
         "files": "Fichiers",
         "none": "L'assistant n'a encore écrit aucun fichier.",
+        "notWritten": "Pas encore écrit par l'assistant.",
         "unavailable": "Le workspace est indisponible",
-        "choose": "Choisissez un fichier pour le lire.",
-        "tools": "Outils",
+        "groups": {
+            "need": {
+                "title": "Ce que vous avez demandé",
+                "lead": "Reste dans la factory : l'agent publié ne le lit pas."
+            },
+            "published": {
+                "title": "Ce que l'agent sait faire",
+                "lead": "Copié avec l'agent quand vous le publiez."
+            }
+        },
+        "need": "Besoin",
+        "skill": "Skill : {{name}}",
+        "definition": "Définition",
+        "tools": "Les outils qu'il utilise",
+        "toolsLead": "L'agent s'y connecte ; leurs accès restent à l'IT.",
         "noTool": "Cet agent n'utilise aucun outil."
     },
     "tools": {
