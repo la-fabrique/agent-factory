@@ -60,6 +60,13 @@ describe('the company tools of a definition', () => {
         ]);
     });
 
+    it('refuses a script command with an environment of its own, and a key written in it', () => {
+        const script = (command: JsonObject): Json => agentWith({ type: 'script', shell: { count: { cmd: 'wc -l' }, call: { cmd: 'env', ...command } } });
+        assert.deepEqual(refusals(script({})), []);
+        assert.deepEqual(refusals(script({ env: { TOKEN: '${env.PAYROLL_KEY_RO}' } })), ['agent « root »: the IT has not prepared this tool']);
+        assert.deepEqual(refusals(script({ env: { TOKEN: 'abc123' } })), ['agent « root »: a key only comes from the IT, never from the definition']);
+    });
+
     it('accepts a webhook that copies a company tool', () => {
         const alerts = tool('alerts', { type: 'webhook', webhook_config: { provider: 'slack', url: '${env.ALERTS_URL}' } });
         assert.deepEqual(checkToolsets(extractToolsets(agentWith(alerts.toolset)), [alerts]), { used: [alerts], refusals: [] });

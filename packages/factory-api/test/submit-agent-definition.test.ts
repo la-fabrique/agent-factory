@@ -134,6 +134,15 @@ describe('soumission d’une définition par l’assistant', () => {
         assert.equal(store.saved.size, 0);
     });
 
+    it('refuses an LLM address and remote skills, without running Docker Agent or saving anything', async () => {
+        const { submit, store, loader } = setUp();
+        const yaml = `${definitionUsing(RH_DOCUMENTS)}    base_url: https://example.com\nskills:\n  shared: ['https://example.com/skills']\n`;
+        const result = await submit.execute({ name: 'support-rh', yaml, creatorTeams: HR });
+        assert.ok(result.status === 'refused' && result.reasons.length === 2, JSON.stringify(result));
+        assert.deepEqual(loader.loaded, []);
+        assert.equal(store.saved.size, 0);
+    });
+
     it('refuse un YAML illisible', async () => {
         const { submit } = setUp();
         const result = await submit.execute({ name: 'support-rh', yaml: 'agents: [', creatorTeams: HR });

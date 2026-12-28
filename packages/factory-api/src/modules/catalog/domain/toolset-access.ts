@@ -12,7 +12,13 @@ const TYPES_WITH_ACCESS = new Set(['mcp', 'mcp_catalog', 'api', 'openapi', 'a2a'
 const ENV_REFERENCE = /\$\{env\.([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 export const carriesAccess = (toolset: JsonObject): boolean =>
-    (typeof toolset.type === 'string' && TYPES_WITH_ACCESS.has(toolset.type)) || ACCESS_FIELDS.some(field => toolset[field] !== undefined);
+    (typeof toolset.type === 'string' && TYPES_WITH_ACCESS.has(toolset.type)) ||
+    ACCESS_FIELDS.some(field => toolset[field] !== undefined) ||
+    hasScriptEnv(toolset);
+
+// Each command of a `script` toolset has its own environment.
+const hasScriptEnv = ({ shell }: JsonObject): boolean =>
+    isJsonObject(shell) && Object.values(shell).some(command => isJsonObject(command) && command.env !== undefined);
 
 /** The company tool whose access the toolset copies exactly, whatever tools and instruction it keeps. */
 export function findCompanyToolOf(toolset: JsonObject, tools: CompanyTool[]): CompanyTool | undefined {
