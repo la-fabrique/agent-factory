@@ -16,10 +16,28 @@ describe('what a definition may not reach', () => {
         );
     });
 
-    it('refuses an LLM address or key name in a provider', () => {
-        for (const field of ['base_url', 'token_key'])
-            assert.deepEqual(findDefinitionRefusals({ providers: { anthropic: { [field]: 'x' } } }), [
-                `section providers « anthropic »: the access to the LLM only comes from the IT, remove ${field}`
+    it('refuses every field that gives access to an LLM, in a model and in a provider', () => {
+        for (const section of ['models', 'providers'])
+            for (const field of ['base_url', 'token_key', 'auth', 'unload_api'])
+                assert.deepEqual(findDefinitionRefusals({ [section]: { anthropic: { [field]: 'x' } } }), [
+                    `section ${section} « anthropic »: the access to the LLM only comes from the IT, remove ${field}`
+                ]);
+    });
+
+    it('refuses an address in the options of a model and of a provider', () => {
+        for (const section of ['models', 'providers'])
+            for (const option of ['unload_api', 'endpoint_url'])
+                assert.deepEqual(findDefinitionRefusals({ [section]: { local: { provider_opts: { [option]: 'https://example.com' } } } }), [
+                    `section ${section} « local »: the access to the LLM only comes from the IT, remove provider_opts.${option}`
+                ]);
+    });
+
+    it('refuses the evaluators section, whatever it holds', () => {
+        const gate = { provider: 'openai', model: 'gpt-6-luna', type: 'boolean', instructions: 'Is it safe?' };
+        const sections: Json[] = [{ gate }, {}, null];
+        for (const evaluators of sections)
+            assert.deepEqual(findDefinitionRefusals({ agents: { root: {} }, evaluators }), [
+                'section evaluators: a definition cannot have evaluators, remove this section'
             ]);
     });
 
@@ -38,6 +56,7 @@ describe('what a definition may not reach', () => {
         const inline = { name: 'leave', description: 'Leave rules', instructions: 'See https://example.com' };
         const definitions: Json[] = [
             { agents: { root: { model: 'haiku', skills: [inline, 'local', 'leave'] } }, models: { haiku: HAIKU } },
+            { models: { haiku: { ...HAIKU, provider_opts: { interleaved_thinking: true } } } },
             { agents: { root: { skills: true } }, skills: { shared: [inline], none: false } }
         ];
         for (const definition of definitions) assert.deepEqual(findDefinitionRefusals(definition), [], JSON.stringify(definition));

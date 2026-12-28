@@ -2,13 +2,17 @@ import { isJsonObject, type Json } from '../../../shared/json.ts';
 import { findExternalAgentReferences } from './agent-references.ts';
 import { findFlavorRefusals } from './definition-toolsets.ts';
 
-const LLM_ACCESS_FIELDS = ['base_url', 'token_key'] as const;
+const LLM_ACCESS_FIELDS = ['base_url', 'token_key', 'auth', 'unload_api'];
+
+// Addresses that Docker Agent reads among the free options of a model or a provider.
+const LLM_ACCESS_OPTIONS = ['unload_api', 'endpoint_url'];
 
 /** Why the definition is refused whatever the company tools are: it reaches something the IT has not prepared. */
 export const findDefinitionRefusals = (definition: Json): string[] => [
     ...findFlavorRefusals(definition),
     ...findExternalAgentReferences(definition),
     ...findLlmAccessRefusals(definition),
+    ...findEvaluatorRefusals(definition),
     ...findRemoteSkills(definition)
 ];
 
@@ -18,12 +22,23 @@ function findLlmAccessRefusals(definition: Json): string[] {
     if (!isJsonObject(definition)) return [];
     return (['models', 'providers'] as const).flatMap(section =>
         entriesOf(definition[section]).flatMap(([name, entry]) =>
-            LLM_ACCESS_FIELDS.filter(field => isJsonObject(entry) && entry[field] !== undefined).map(
-                field => `section ${section} « ${name} »: the access to the LLM only comes from the IT, remove ${field}`
-            )
+            llmAccessIn(entry).map(field => `section ${section} « ${name} »: the access to the LLM only comes from the IT, remove ${field}`)
         )
     );
 }
+
+function llmAccessIn(entry: Json): string[] {
+    if (!isJsonObject(entry)) return [];
+    const { provider_opts: options } = entry;
+    return [
+        ...LLM_ACCESS_FIELDS.filter(field => entry[field] !== undefined),
+        ...LLM_ACCESS_OPTIONS.filter(option => isJsonObject(options) && options[option] !== undefined).map(option => `provider_opts.${option}`)
+    ];
+}
+
+// An evaluator calls a model of its own while the agent runs, at an address and with a key that its entry can choose.
+const findEvaluatorRefusals = (definition: Json): string[] =>
+    isJsonObject(definition) && definition.evaluators !== undefined ? ['section evaluators: a definition cannot have evaluators, remove this section'] : [];
 
 // The instructions of a remote skill can change after the agent is published.
 function findRemoteSkills(definition: Json): string[] {

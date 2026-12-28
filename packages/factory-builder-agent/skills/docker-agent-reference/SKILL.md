@@ -66,10 +66,10 @@ Never set `env` on `shell` or `script`, nor on a command of a `script`, nor `hea
 
 `sub_agents`, `handoffs` and `force_handoff` name only agents of the same YAML file, each with its own `model`,
 `description` and `instruction`. `handoffs` is an agent option, never a toolset: do not write `type: handoff`. Never
-write a root `flavors:` section: the factory refuses it.
+write a root `flavors:` or `evaluators:` section: the factory refuses it.
 
-Never set `base_url` or `token_key` in `models:` or `providers:`, nor an `http://` or `https://` address in `skills`: the
-factory refuses them.
+Never set `base_url`, `token_key`, `auth`, `unload_api`, `provider_opts.unload_api` or `provider_opts.endpoint_url` in
+`models:` or `providers:`, nor an `http://` or `https://` address in `skills`: the factory refuses them.
 
 ```yaml
 agents:
