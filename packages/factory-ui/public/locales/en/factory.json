@@ -160,8 +160,6 @@
         "loading": "Loading…",
         "signingIn": "Signing in…",
         "signInAgain": "Sign in again",
-        "ended": "Session ended, sign in again",
-        "endedLead": "Copy what you were writing first: signing in brings you back to this page.",
         "unavailable": "The factory is unavailable"
     },
     "reserved": {

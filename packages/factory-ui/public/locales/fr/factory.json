@@ -160,8 +160,6 @@
         "loading": "Chargement…",
         "signingIn": "Connexion…",
         "signInAgain": "Se reconnecter",
-        "ended": "Session terminée, reconnectez-vous",
-        "endedLead": "Copiez d'abord ce que vous étiez en train d'écrire : après la connexion, vous reviendrez sur cette page.",
         "unavailable": "La factory est indisponible"
     },
     "reserved": {
