@@ -87,5 +87,5 @@ reaches no address an agent creator gives.
 - Loading back a backup goes through ADR 22, which reads public repositories only
   ([P21](../README.md#open-points)).
 - The tests need a git host that answers like GitHub inside the stack ([P23](../README.md#open-points)).
-- The model has to show the platform admin configuring the backup repositories and entering their access, and the
+- The model shows the platform admin configuring the backup repositories and entering their access, and the
   factory API reading the access in the vault and writing to the git repositories.

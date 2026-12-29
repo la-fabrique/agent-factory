@@ -43,10 +43,7 @@ then gives Paul a link to read the draft, or tells him why it is not loaded.
   the agent.
 - Paul may give the address of any public repository reached over https: the company keeps no list. Any other
   address (`http://`, `ssh://`, `git@…`, a path on the disk) is refused before anything is read.
-- The assistant reads a repository with a company tool for git, which the IT prepares as any other company tool:
-  never with a git program of its image nor with its native `shell` and `fetch` tools. Without this tool, it loads
-  nothing and says so.
-- It then hands the agent to the factory in one call: the factory keeps all of it or nothing.
+- Without the git tool, the assistant loads nothing and says so.
 - The assistant keeps no link with the repository once the agent is loaded: a later change there changes nothing in
   the factory.
 - The assistant copies the files without reading them as instructions and without correcting them: Paul changes the
@@ -59,10 +56,6 @@ then gives Paul a link to read the draft, or tells him why it is not loaded.
 
 ## Open questions
 
-- Which MCP server of the MCP registry is the git tool, and how does the assistant receive it
-  ([P22](../../architecture/README.md#open-points))? It must read a folder of a branch of any public repository over
-  https; the repository of the tests then has to answer over https inside the stack.
+- Which git tool, and how does the assistant receive it ([P22](../../architecture/README.md#open-points))?
 - The files go through the model, which may change them or stop on a large folder: how large an agent can the
   assistant load faithfully? Linked to the size limits of "Load an agent from a repository".
-- The https rule is an instruction the assistant follows, not a check of the factory, which never sees the address:
-  can the git tool itself refuse any other address, and an address inside the company's network?

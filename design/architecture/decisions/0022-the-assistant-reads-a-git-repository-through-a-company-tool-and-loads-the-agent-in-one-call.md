@@ -77,5 +77,5 @@ submits again. The factory never reads a repository and does not keep where an a
 - Without the git tool, the assistant loads nothing and says so; building an agent step by step still works.
 - Still to decide: which MCP server of the MCP registry, and how the assistant receives a company tool
   ([P22](../README.md#open-points)).
-- The model has to show the git repositories as an external system, the assistant calling the git company tool, and
-  the loading among the factory's tools.
+- The model shows the git repositories as an external system, the assistant calling the git company tool, and the
+  loading among the factory's tools.

@@ -166,13 +166,13 @@
       {
         "from": "assistant",
         "to": "mcpToolsServer",
-        "description": "Starts, writes, loads, submits and publishes agents, relaying the person's token, via",
+        "description": "Writes and publishes agents with the person's token via",
         "technology": "MCP"
       },
       {
         "from": "assistant",
         "to": "validatedMcpServers",
-        "description": "Reads the folder of an agent to load, through its git company tool, via",
+        "description": "Reads the folder of an agent to load via",
         "technology": "MCP"
       },
       {

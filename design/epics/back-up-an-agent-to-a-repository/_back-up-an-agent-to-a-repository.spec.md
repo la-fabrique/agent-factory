@@ -49,9 +49,7 @@ does not offer it.
 - A person who maintains the platform configures the repositories, several if needed, each with a name Paul reads and
   the kind of git host, with the existing role `platform-admin`: no new role, and the IT (`resource-admin`) does not
   configure them. The factory keeps the list; the access to write is entered in the vault, as for a company tool.
-- The factory writes to a git host through one interface of its own; each kind of host is one implementation of it.
-  The first is GitHub: it pushes the branch and opens the pull request. With no repository configured, the backup
-  does not exist: the factory does not offer it and refuses it if asked.
+- The first kind of git host is GitHub.
 - Before copying, the factory shows Paul the repository, the folder and the branch, and waits for his agreement.
   With one repository configured, it is the one shown; with several, Paul chooses.
 - The factory looks in the repository for the agent, and keeps nothing itself: an agent is there when a folder holds
@@ -60,15 +58,7 @@ does not offer it.
 - An agent the repository holds is backed up to its folder, which Paul cannot change. For any other, the factory
   proposes a folder named after the agent, at the root; Paul may give another, inside the repository and not one that
   holds another agent.
-- The content of the folder is what "Load an agent from a repository" takes, the need included:
-
-  ```
-  support-rh
-  ├─ need.md
-  ├─ support-rh.yaml
-  └─ .agents/skills/maternity-leave/SKILL.md
-  ```
-
+- The content of the folder is what "Load an agent from a repository" takes, the need included.
 - The branch is named after the agent, `backup/support-rh`, and starts from the default branch. The backup of one
   agent never touches the folder of another.
 - A new backup adds a commit to the branch, never rewrites it: the folder then holds exactly the workspace, so a file
@@ -85,11 +75,9 @@ does not offer it.
   replace it, in a pull request a person reads before merging. Accepted?
 - How does Paul move an agent to another folder of the repository? Assumed: in the repository itself.
 - Does every agent creator see every configured repository, or only those of his teams, as for the company tools?
-- Is the pull request required of every git host, or only of those that have one, such as GitHub
-  ([P23](../../architecture/README.md#open-points))?
+- What does Paul get on a git host without pull requests ([P23](../../architecture/README.md#open-points))?
 - Under which account the factory commits and opens the pull request, and does the commit name Paul?
 - A workspace keeps text only: is there a size limit to a backup?
-- Which git host stands for GitHub inside the stack of the tests ([P23](../../architecture/README.md#open-points))?
 - An agent deleted from the factory: is its backup kept in the repository? Assumed yes, the factory removes nothing
   there.
 - The name of a deleted agent can be given again: the new agent then backs up to the same folder and branch as the

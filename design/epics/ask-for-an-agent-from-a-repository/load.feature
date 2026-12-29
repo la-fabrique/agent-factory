@@ -26,22 +26,17 @@ Feature: Ask to load an agent
   Rule: Paul says where the folder of the agent is, from the root of the repository
 
     @todo
-    Scenario: The HR support agent is in the folder "agents"
-      Given Paul's repository holds the agent "support-rh" in the folder "agents/support-rh"
+    Scenario: Only the HR support agent is loaded from the folder "agents"
+      Given Paul's repository holds the agents "support-rh" and "suivi-conges" in the folder "agents"
       When Paul asks the assistant to load the agent from the folder "agents/support-rh" of his repository
       Then the agent "support-rh" is a draft
+      And the factory does not show the agent "suivi-conges"
 
     @todo
     Scenario: The HR support agent is at the root of the repository
       Given Paul's repository holds the agent "support-rh" in the folder "support-rh"
       When Paul asks the assistant to load the agent from the folder "support-rh" of his repository
       Then the agent "support-rh" is a draft
-
-    @todo
-    Scenario: The other agents of the repository are not loaded
-      Given Paul's repository holds the agents "support-rh" and "suivi-conges" in the folder "agents"
-      When Paul asks the assistant to load the agent from the folder "agents/support-rh" of his repository
-      Then the factory does not show the agent "suivi-conges"
 
     @todo
     Scenario: The repository has no such folder
@@ -59,13 +54,13 @@ Feature: Ask to load an agent
 
     @todo
     Scenario: An address that is not https is refused
-      When Paul asks the assistant to load the agent from the folder "support-rh" of the repository "http://git.example.com/paul/agents"
+      When Paul asks the assistant to load the agent from the folder "support-rh" of a repository whose address is not https
       Then the assistant tells Paul that it reads a repository over https only
       And the assistant has read no repository
 
     @todo
     Scenario: A folder of the disk is refused
-      When Paul asks the assistant to load the agent from the folder "support-rh" of the repository "file:///work"
+      When Paul asks the assistant to load the agent from the folder "support-rh" of a repository on the disk
       Then the assistant tells Paul that it reads a repository over https only
       And the assistant has read no repository
 
@@ -130,7 +125,7 @@ Feature: Ask to load an agent
       Given Paul is signed in to the factory
       And Paul has asked the assistant to load the agent from the folder "support-rh" of his repository
       When Paul opens the link the assistant gave him
-      Then the factory shows the agent "support-rh" as a draft
+      Then the factory shows the agent "support-rh" in the state "Draft"
 
   Rule: Paul learns why his agent is not loaded
 
@@ -138,7 +133,7 @@ Feature: Ask to load an agent
     Scenario: The factory refuses the payroll agent
       Given Paul's repository holds the agent "suivi-paie" in the folder "suivi-paie" that uses the tool "Payroll data"
       When Paul asks the assistant to load the agent from the folder "suivi-paie" of his repository
-      Then the assistant tells Paul that his team may not use the tool "Payroll data"
+      Then Paul sees that his team may not use the tool "Payroll data"
       And the factory does not show the agent "suivi-paie"
 
     @todo

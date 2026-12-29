@@ -7,6 +7,7 @@ Feature: Back up an agent
   Background:
     Given the validated MCP servers are "rh-documents" and "calendrier-equipe"
     And a platform administrator has configured the repository "agents-backup" for the backups
+    And Paul is signed in to the factory
 
   @ADR-16
   Rule: A platform administrator configures the repositories of the backups
@@ -40,7 +41,6 @@ Feature: Back up an agent
     Scenario: No repository is configured
       Given a platform administrator has configured no repository for the backups
       And the HR support agent is ready
-      And Paul is signed in to the factory
       When Paul opens the agent "support-rh" in the factory
       Then the factory does not offer to back up the agent "support-rh"
 
@@ -51,10 +51,9 @@ Feature: Back up an agent
       When Paul backs up the agent "support-rh" in the factory
       Then Paul sees why the agent is not backed up
 
-    @todo @e2e
+    @todo
     Scenario: A repository is configured
       Given the HR support agent is ready
-      And Paul is signed in to the factory
       When Paul opens the agent "support-rh" in the factory
       Then the factory offers to back up the agent "support-rh"
 
@@ -64,7 +63,6 @@ Feature: Back up an agent
     Scenario: Paul backs up the HR support agent to the repository of the HR team
       Given a platform administrator has configured the repository "hr-agents" for the backups
       And the HR support agent is ready
-      And Paul is signed in to the factory
       When Paul backs up the agent "support-rh" to the repository "hr-agents" in the factory
       Then the repository "hr-agents" holds the backup of the agent "support-rh"
       And the repository "agents-backup" holds no backup of the agent "support-rh"
@@ -80,7 +78,6 @@ Feature: Back up an agent
     @todo @e2e
     Scenario: The factory shows Paul where the HR support agent goes
       Given the HR support agent is ready
-      And Paul is signed in to the factory
       When Paul asks to back up the agent "support-rh" in the factory
       Then the factory asks Paul to confirm the repository "agents-backup", the folder "support-rh" and the branch "backup/support-rh"
       And the repository "agents-backup" holds no backup of the agent "support-rh"
@@ -88,7 +85,6 @@ Feature: Back up an agent
     @todo @e2e
     Scenario: Paul gives up
       Given the HR support agent is ready
-      And Paul is signed in to the factory
       And Paul has asked to back up the agent "support-rh" in the factory
       When Paul does not confirm the backup
       Then the repository "agents-backup" holds no backup of the agent "support-rh"
@@ -104,7 +100,6 @@ Feature: Back up an agent
     @todo @e2e
     Scenario: Paul gives another folder
       Given the HR support agent is ready
-      And Paul is signed in to the factory
       When Paul backs up the agent "support-rh" to the folder "agents/hr/support-rh" in the factory
       Then the backup of the agent "support-rh" holds the file "agents/hr/support-rh/support-rh.yaml"
       And the backup of the agent "support-rh" does not hold the file "support-rh/support-rh.yaml"
@@ -129,7 +124,6 @@ Feature: Back up an agent
     Scenario: The repository holds the HR support agent, which the factory never backed up
       Given the repository "agents-backup" holds the agent "support-rh" in the folder "agents/hr/support-rh"
       And the HR support agent is ready
-      And Paul is signed in to the factory
       When Paul asks to back up the agent "support-rh" in the factory
       Then the factory asks Paul to confirm the repository "agents-backup", the folder "agents/hr/support-rh" and the branch "backup/support-rh"
       And the factory does not offer to change the folder
@@ -163,7 +157,8 @@ Feature: Back up an agent
       And the repository "agents-backup" holds the agent "support-rh" in the folder "agents/hr/support-rh"
       And the HR support agent is ready
       When Paul backs up the agent "support-rh" to the repository "hr-agents" in the factory
-      Then the repository "hr-agents" holds the agent "support-rh" in the folder "support-rh"
+      Then the repository "hr-agents" holds the backup of the agent "support-rh"
+      And the backup of the agent "support-rh" holds the file "support-rh/support-rh.yaml"
 
   @ADR-5
   Rule: Paul backs up an agent from the factory, whatever its state
@@ -171,7 +166,6 @@ Feature: Back up an agent
     @todo @e2e
     Scenario: Paul backs up the published HR support agent
       Given the HR support agent is published
-      And Paul is signed in to the factory
       When Paul backs up the agent "support-rh" in the factory
       Then the backup of the agent "support-rh" holds the file "support-rh/support-rh.yaml"
       And the factory gives Paul a link to the pull request of the backup of the agent "support-rh"
@@ -186,19 +180,14 @@ Feature: Back up an agent
   Rule: The backup holds the files of the workspace as they are
 
     @todo
-    Scenario: The need, the definition and the skill are in the backup
+    Scenario: The need, the definition and the skill are in the backup, unchanged
       Given the HR support agent is ready and has the skill "maternity-leave"
       And the assistant has written the file "need.md" of the agent "support-rh"
       When Paul backs up the agent "support-rh" in the factory
       Then the backup of the agent "support-rh" holds the file "support-rh/need.md"
       And the backup of the agent "support-rh" holds the file "support-rh/support-rh.yaml"
       And the backup of the agent "support-rh" holds the file "support-rh/.agents/skills/maternity-leave/SKILL.md"
-
-    @todo
-    Scenario: The files arrive unchanged
-      Given the HR support agent is ready and has the skill "maternity-leave"
-      When Paul backs up the agent "support-rh" in the factory
-      Then every file of the backup of the agent "support-rh" is the one of the factory
+      And every file of the backup of the agent "support-rh" is the one of the factory
 
     @todo
     Scenario: The other agents are not in the backup
@@ -210,17 +199,12 @@ Feature: Back up an agent
   Rule: A backup arrives on a branch of its own, with a pull request Paul can open
 
     @todo
-    Scenario: The backup of the HR support agent is on its branch
+    Scenario: The backup of the HR support agent is on its branch, with its pull request
       Given the HR support agent is ready
       When Paul backs up the agent "support-rh" in the factory
       Then the repository "agents-backup" holds the agent "support-rh" on the branch "backup/support-rh"
       And the default branch of the repository "agents-backup" does not hold the agent "support-rh"
-
-    @todo
-    Scenario: The factory gives Paul the pull request of the backup
-      Given the HR support agent is ready
-      When Paul backs up the agent "support-rh" in the factory
-      Then the factory gives Paul a link to the pull request of the backup of the agent "support-rh"
+      And the factory gives Paul a link to the pull request of the backup of the agent "support-rh"
 
   Rule: A new backup of an agent replaces the previous one on the same branch
 

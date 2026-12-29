@@ -35,9 +35,6 @@ it again.
 
 ## Decisions
 
-- The assistant hands the agent over with one tool of its own, which takes the name, the definition and all the other
-  files together. Writing them one by one, as when it builds an agent, would leave a started agent behind when the
-  definition is refused.
 - The factory never reads a repository, and does not keep where an agent comes from: only the assistant writes a
   workspace, here as elsewhere.
 - What the assistant hands over is the agent's workspace as it is. Only the definition is required:
