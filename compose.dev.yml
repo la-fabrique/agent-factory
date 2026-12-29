@@ -52,6 +52,8 @@ services:
   # http://localhost:8081 (npm run stack:up). FACTORY_UI_PORT moves the host port only, to start a second stack
   # beside this one: Keycloak accepts the sign-in of the factory on http://localhost:8081 alone.
   factory-ui:
+    environment:
+      OIDC_AUTHORITY: http://keycloak.chat.local:8180/realms/agents
     ports:
       - "127.0.0.1:${FACTORY_UI_PORT:-8081}:8080"
     # The texts, mounted over those of the image: a language is added or a text fixed without a new build.

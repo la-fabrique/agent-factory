@@ -91,7 +91,9 @@ deployer as `agent-publisher`.
 
 factory-api requires the person's token on `/api` and on the assistant's tools (`/mcp`), audience `factory-api`, with
 the realm role `agent-editor`. The
-factory UI gets it through its client `factory-ui`. The assistant declares `la-fabrique.github.io/person-audience:
+factory UI gets it through its client `factory-ui`, from the identity server its container is given at start:
+`OIDC_AUTHORITY` (required) and `OIDC_CLIENT_ID` (`factory-ui` by default), written into `/config.json` beside
+`EVALUATOR_UI_URL`; the Vite server serves the development realm without them. The assistant declares `la-fabrique.github.io/person-audience:
 factory-api`: the chat exchanges the person's token for the `factory-api` scope (optional scope of `chat-api`) and
 sends it in `X-Forwarded-Access-Token` on each run; the assistant's `mcp` toolset relays it as `Authorization`, which
 the Docker Agent fork supports under `serve ag-ui`. `dev-test-agent` does the same as the chat, and calls `/mcp` with

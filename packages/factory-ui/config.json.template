@@ -1,1 +1,1 @@
-{"evaluatorUrl":"${EVALUATOR_UI_URL}"}
+{"oidcAuthority":"${OIDC_AUTHORITY}","oidcClientId":"${OIDC_CLIENT_ID}","evaluatorUrl":"${EVALUATOR_UI_URL}"}

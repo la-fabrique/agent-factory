@@ -2,19 +2,26 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { themeScriptPlugin } from 'core-ui/vite';
-import { defineConfig, type Plugin } from 'vite';
+import { type Connect, defineConfig, type Plugin } from 'vite';
 
 const api = { '/api': { target: process.env.FACTORY_API_URL ?? 'http://localhost:8080' } };
 
-// The same /config.json as the image's, from the environment of the development server.
+// The same /config.json as the image's, from the environment of the development server; without it, the identity
+// server of the development stack.
+const serveDeploymentConfig: Connect.NextHandleFunction = (_request, response) => {
+    response.setHeader('content-type', 'application/json');
+    response.end(
+        JSON.stringify({
+            oidcAuthority: process.env.OIDC_AUTHORITY ?? 'http://keycloak.chat.local:8180/realms/agents',
+            oidcClientId: process.env.OIDC_CLIENT_ID ?? 'factory-ui',
+            evaluatorUrl: process.env.EVALUATOR_UI_URL ?? ''
+        })
+    );
+};
 const deploymentConfig: Plugin = {
     name: 'deployment-config',
-    configureServer(server) {
-        server.middlewares.use('/config.json', (_request, response) => {
-            response.setHeader('content-type', 'application/json');
-            response.end(JSON.stringify({ evaluatorUrl: process.env.EVALUATOR_UI_URL ?? '' }));
-        });
-    }
+    configureServer: server => void server.middlewares.use('/config.json', serveDeploymentConfig),
+    configurePreviewServer: server => void server.middlewares.use('/config.json', serveDeploymentConfig)
 };
 
 export default defineConfig({
