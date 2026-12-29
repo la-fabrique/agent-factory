@@ -300,7 +300,7 @@ platform that the factory never prepared has none.
 ## Agent workspace
 
 Each agent has one workspace in the factory's database (see [Factory database](#factory-database)): the files the assistant writes for it
-(need, scripts…) and its definition. The assistant acts on it through three MCP tools of factory-api:
+(need, scripts…) and its definition. The assistant acts on it through four MCP tools of factory-api:
 
 - `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
   taken is refused with a free one offered (`conges-rh-2`).
@@ -310,6 +310,11 @@ Each agent has one workspace in the factory's database (see [Factory database](#
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
   workspace is refused, one too long for a file system too (255 bytes per name, 1024 in all), and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
   checks it.
+- `load_agent {name, files}`: takes a whole new agent in one call, each file as `{path, content}`, `<name>.yaml` among
+  them, and keeps all of it as a draft or nothing. The checks are those of `write_workspace_file` on each path and of
+  `submit_agent_definition` on the definition; the files hold 1 MB at most in all. A name that is not an agent name is
+  refused, not made readable, and so is a taken one; a deleted agent's name is free again, as with `start_agent`.
+  Returns the agent's address in the factory.
 
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
 answers 405 to any method other than GET on `/api/agents/<name>/files`. Without `file`, the page opens the need. It

@@ -1,6 +1,6 @@
 ---
 name: Load an agent from a repository
-status: todo
+status: done
 milestone: F13
 priority: 19
 adr: [3, 4, 5, 20, 22]
@@ -32,6 +32,7 @@ it again.
 - A loaded agent is checked like any other, then kept as a draft
 - A refused agent leaves nothing in the factory
 - Loading never replaces an agent of the factory
+- A loaded agent holds 1 MB at most
 
 ## Decisions
 
@@ -52,8 +53,9 @@ it again.
   outside the workspace refuses the whole agent.
 - A script is a file like any other, in a skill or elsewhere: the factory has no check for scripts today, and one to
   come would apply to all of them alike.
+- The size of a loaded agent is that of all its files together, the definition included: they arrive in one call, and
+  all go through the model.
 
 ## Open questions
 
-- Size limits of a loaded file and of a loaded agent, which arrives in one call: the same question as in "Keep the
-  agent workspace".
+- Size limit of one file, loaded or written: the same question as in "Keep the agent workspace".

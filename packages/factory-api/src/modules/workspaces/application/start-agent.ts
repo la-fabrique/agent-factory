@@ -1,4 +1,4 @@
-import { AGENT_NAME_RULE, freeNameFor, normalizeAgentName } from '../domain/agent-name.ts';
+import { freeNameFor, invalidNameReason, normalizeAgentName } from '../domain/agent-name.ts';
 import type { WorkspaceStorage } from './ports.ts';
 
 export type AgentStart = { status: 'started'; name: string; uid: string } | { status: 'refused'; reason: string; suggestedName?: string };
@@ -12,8 +12,8 @@ export class StartAgent {
 
     async execute(requestedName: string): Promise<AgentStart> {
         const name = normalizeAgentName(requestedName);
-        if (name === undefined) return { status: 'refused', reason: `nom d'agent invalide « ${requestedName} » : ${AGENT_NAME_RULE}` };
-        if (await this.storage.create(name)) return { status: 'started', name, uid: await this.uidOf(name) };
+        if (name === undefined) return { status: 'refused', reason: invalidNameReason(requestedName) };
+        if (await this.storage.create(name, new Map())) return { status: 'started', name, uid: await this.uidOf(name) };
         const taken = new Set(await this.storage.names());
         const suggestedName = freeNameFor(name, candidate => taken.has(candidate));
         return {

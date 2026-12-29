@@ -18,9 +18,9 @@ export function inMemoryStorage(): WorkspaceStorage & {
         workspaces,
         versions,
         names: async () => [...workspaces.keys()],
-        create: async name => {
+        create: async (name, files) => {
             if (workspaces.has(name)) return false;
-            workspace(name);
+            workspaces.set(name, new Map(files));
             deleted.delete(name);
             uids.set(name, `uid-${++lastUid}`);
             return true;

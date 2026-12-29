@@ -1,4 +1,5 @@
 import type { Json } from '../../../shared/json.ts';
+import type { AgentFiles } from '../../workspaces/index.ts';
 
 export type Outcome<T = undefined> = { ok: true; value: T } | { ok: false; reason: string };
 
@@ -14,6 +15,12 @@ export interface DefinitionLoader {
 // Only a definition that passed the checks is saved, in the agent's workspace.
 export interface DefinitionStore {
     save(name: string, yaml: string): Promise<void>;
+}
+
+// Only an agent whose definition passed the checks is kept.
+export interface NewAgentStore {
+    /** Keeps the agent with all its files, or nothing: false when the name is taken. */
+    create(name: string, files: AgentFiles): Promise<boolean>;
 }
 
 // The agents the factory keeps, and the last definition it accepted for each.

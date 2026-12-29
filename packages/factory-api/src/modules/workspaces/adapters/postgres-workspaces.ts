@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { digestOf } from '../../../shared/digest.ts';
 import type { DeclaredDefinition, FileSaving, WorkspaceStorage } from '../application/ports.ts';
+import type { AgentFiles } from '../domain/loaded-agent-files.ts';
 import { type VersionFile, versionDigestOf } from '../domain/version-digest.ts';
 import { writingAgent } from './postgres-database.ts';
 
@@ -16,11 +17,17 @@ export class PostgresWorkspaces implements WorkspaceStorage {
         return rows.map(row => row.name);
     }
 
-    create(name: string): Promise<boolean> {
+    create(name: string, files: AgentFiles): Promise<boolean> {
         return writingAgent(this.pool, name, async client => {
             const { rowCount } = await client.query('INSERT INTO factory.agents (name) VALUES ($1) ON CONFLICT DO NOTHING', [name]);
+            if (rowCount !== 1) return false;
             await client.query('DELETE FROM factory.deleted_agents WHERE name = $1', [name]);
-            return rowCount === 1;
+            await client.query('INSERT INTO factory.draft_files (agent, path, content) SELECT $1, * FROM unnest($2::text[], $3::bytea[])', [
+                name,
+                [...files.keys()],
+                [...files.values()].map(content => Buffer.from(content, 'utf8'))
+            ]);
+            return true;
         });
     }
 

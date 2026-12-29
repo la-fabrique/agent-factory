@@ -1,4 +1,4 @@
-import { AGENT_NAME_RULE, definitionPath, deletedAgentReason, isValidAgentName } from '../domain/agent-name.ts';
+import { definitionPath, deletedAgentReason, invalidNameReason, isValidAgentName } from '../domain/agent-name.ts';
 import { skillNameOf } from '../domain/agent-skill.ts';
 import type { WorkspaceStorage } from './ports.ts';
 
@@ -19,7 +19,7 @@ export class ChangeAgent {
     }
 
     async execute(name: string): Promise<AgentChange> {
-        if (!isValidAgentName(name)) return { status: 'refused', reason: `nom d'agent invalide « ${name} » : ${AGENT_NAME_RULE}` };
+        if (!isValidAgentName(name)) return { status: 'refused', reason: invalidNameReason(name) };
         const files = await this.storage.files(name);
         if (files === undefined) return { status: 'refused', reason: await this.unknownReason(name) };
         const [need, definition, skills] = await Promise.all([

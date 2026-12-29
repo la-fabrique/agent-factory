@@ -9,7 +9,7 @@ import { prepareReadyAgent, publishPreparedAgent, SUPPORT_RH_YAML } from './publ
 import type { ScenarioWorld } from './world.ts';
 
 const SKILLS_FOLDER = '.agents/skills/';
-const skillPath = (skill: string): string => `${SKILLS_FOLDER}${skill}/SKILL.md`;
+export const skillPath = (skill: string): string => `${SKILLS_FOLDER}${skill}/SKILL.md`;
 
 // Paul names the skill himself: a real LLM would choose a name of its own.
 const PROCEDURE =
@@ -19,9 +19,9 @@ const STEPS_OF_THE_PROCEDURE = [/certificat/i, /accouchement/i, /paie/i];
 
 // Docker Agent turns the skills of the workspace on with this line only.
 const USES_ITS_SKILLS = /^ +skills: true$/m;
-const SKILLED_SUPPORT_RH_YAML = SUPPORT_RH_YAML.replace('    toolsets:\n', '    skills: true\n    toolsets:\n');
+export const SKILLED_SUPPORT_RH_YAML = SUPPORT_RH_YAML.replace('    toolsets:\n', '    skills: true\n    toolsets:\n');
 
-const PUBLISHED_SKILL = `---
+export const PUBLISHED_SKILL = `---
 name: maternity-leave
 description: How to handle a maternity leave. Use it when an employee asks about maternity leave.
 ---

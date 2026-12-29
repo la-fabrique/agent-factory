@@ -1,4 +1,5 @@
 import { definitionPath, isValidAgentName } from '../domain/agent-name.ts';
+import type { AgentFiles } from '../domain/loaded-agent-files.ts';
 import { NEED_PATH } from './change-agent.ts';
 import type { WorkspaceStorage } from './ports.ts';
 import { unsavedReason, unstartedAgentReason } from './unstarted-agent.ts';
@@ -51,6 +52,12 @@ export class AgentWorkspaces {
         if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
         const saving = await this.storage.write(name, definitionPath(name), yaml);
         if (saving.status !== 'written') throw new Error(unsavedReason(name, definitionPath(name), saving));
+    }
+
+    /** Keeps a new agent with all its files, whose definition is checked; false, and nothing kept, when the name is taken. */
+    async createWith(name: string, files: AgentFiles): Promise<boolean> {
+        if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);
+        return this.storage.create(name, files);
     }
 
     readyDigestOf(name: string): Promise<string | undefined> {

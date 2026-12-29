@@ -9,6 +9,8 @@ export const isValidAgentName = (name: string): boolean => NAME.test(name);
 
 export const AGENT_NAME_RULE = 'minuscules, chiffres et tirets, 63 caractères au plus, sans tiret au début';
 
+export const invalidNameReason = (name: string): string => `nom d'agent invalide « ${name} » : ${AGENT_NAME_RULE}`;
+
 // Starting it again behind the user's back would bring back an agent they chose to delete.
 export const deletedAgentReason = (name: string): string =>
     `l'agent « ${name} » a été supprimé dans la factory : dites-le à l'utilisateur et demandez-lui s'il veut recommencer un agent, et sous quel nom`;

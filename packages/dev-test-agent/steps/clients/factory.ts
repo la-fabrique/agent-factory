@@ -217,6 +217,11 @@ export async function writeWorkspaceFile(agent: string, path: string, content: s
     return replyOf(await callTool(factoryApiUrl, 'write_workspace_file', { agent, path, content }));
 }
 
+/** The tool that hands the factory a whole agent, its definition among its files, called directly. */
+export async function loadAgent(name: string, files: Record<string, string>): Promise<ToolReply> {
+    return replyOf(await callTool(factoryApiUrl, 'load_agent', { name, files: Object.entries(files).map(([path, content]) => ({ path, content })) }));
+}
+
 /** The files the factory shows in the agent's workspace, undefined when it shows no workspace for it. */
 export async function listWorkspaceFiles(agent: string): Promise<string[] | undefined> {
     const response = await fetch(`${factoryApiUrl}/api/agents/${encodeURIComponent(agent)}/files`, await asPaul());
@@ -256,6 +261,6 @@ async function callAssistantTool(name: string, args: Record<string, string>): Pr
 }
 
 // As the assistant does for Paul: it relays his token, which the factory requires to know his teams.
-async function callTool(baseUrl: string, name: string, args: Record<string, string | string[]>, person = 'paul'): Promise<ToolResult> {
+async function callTool(baseUrl: string, name: string, args: Record<string, unknown>, person = 'paul'): Promise<ToolResult> {
     return callMcpTool(`${baseUrl}/mcp`, name, args, await factoryTokenOf(person));
 }

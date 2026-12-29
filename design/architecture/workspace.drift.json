@@ -1,10 +1,9 @@
 {
   "model": "design/architecture/workspace.json",
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "scope": {
-    "request": "containers of factory-builder-agent, factory-api and dev-llm-proxy (epic give-skills-to-an-agent); dev-llm-proxy is test tooling, outside the model",
+    "request": "factory-api (epic load-an-agent-from-a-repository, F13)",
     "elements": [
-      "assistant",
       "factoryApi",
       "restApi",
       "mcpToolsServer",
@@ -17,6 +16,7 @@
       "agentEvaluations",
       "agentWorkspaces",
       "appLinks",
+      "agentBackups",
       "factoryDatabase"
     ],
     "notAssessed": [
@@ -25,13 +25,6 @@
     ]
   },
   "mapping": [
-    {
-      "element": "assistant",
-      "kind": "code",
-      "code": [
-        "packages/factory-builder-agent/"
-      ]
-    },
     {
       "element": "factoryApi",
       "kind": "code",
@@ -122,9 +115,22 @@
       "code": [
         "packages/factory-api/src/main.ts:44"
       ]
+    },
+    {
+      "element": "agentBackups",
+      "kind": "code",
+      "code": []
     }
   ],
-  "elements": [],
+  "elements": [
+    {
+      "status": "noCode",
+      "element": "agentBackups",
+      "code": null,
+      "model": "systems/ai-factory.json#/model/softwareSystems/0/containers/1/components/11",
+      "summary": "no code found for the agent backups"
+    }
+  ],
   "links": [
     {
       "status": "matched",
@@ -134,15 +140,6 @@
       "code": "packages/factory-builder-agent/factory-builder-agent.yaml:19",
       "model": "/model/relationships/9",
       "summary": "mcp toolset on http://factory-api:8080/mcp, streamable, relaying the person token"
-    },
-    {
-      "status": "matched",
-      "from": "agentChat",
-      "to": "assistant",
-      "external": true,
-      "code": "packages/factory-builder-agent/Dockerfile:20",
-      "model": "/model/relationships/14",
-      "summary": "docker-agent serve ag-ui with an auth token"
     },
     {
       "status": "matched",
@@ -506,36 +503,60 @@
     },
     {
       "status": "matched",
-      "from": "assistant",
-      "to": "llm",
-      "external": true,
-      "code": "packages/factory-builder-agent/factory-builder-agent.yaml:218",
-      "model": "systems/ai-builder.json#/model/relationships/0",
-      "summary": "the assistant calls the Anthropic API through Docker Agent model configuration"
-    },
-    {
-      "status": "matched",
       "from": "agentEvaluator",
       "to": "restApi",
       "external": true,
       "code": "packages/factory-api/src/api/rest/evaluation-route.ts:2",
       "model": "systems/agent-evaluator.json#/model/relationships/1",
       "summary": "evaluation routes serve the agent to evaluate and take results"
+    },
+    {
+      "status": "missing",
+      "from": "agentBackups",
+      "to": "gitRepositories",
+      "external": true,
+      "code": null,
+      "model": "/model/relationships/24",
+      "summary": "no backup to a git repository in the code"
+    },
+    {
+      "status": "missing",
+      "from": "agentBackups",
+      "to": "vault",
+      "external": true,
+      "code": null,
+      "model": "/model/relationships/25",
+      "summary": "no access of a backup repository read in the code"
+    },
+    {
+      "status": "missing",
+      "from": "restApi",
+      "to": "agentBackups",
+      "external": false,
+      "code": null,
+      "model": "systems/ai-factory.json#/model/relationships/42",
+      "summary": "no backup route in the code"
+    },
+    {
+      "status": "missing",
+      "from": "agentBackups",
+      "to": "agentWorkspaces",
+      "external": false,
+      "code": null,
+      "model": "systems/ai-factory.json#/model/relationships/43",
+      "summary": "no backup reads the workspaces in the code"
+    },
+    {
+      "status": "missing",
+      "from": "agentBackups",
+      "to": "factoryDatabase",
+      "external": false,
+      "code": null,
+      "model": "systems/ai-factory.json#/model/relationships/44",
+      "summary": "no backup repository kept in the code"
     }
   ],
   "decisions": [
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md",
-      "elements": [
-        "assistant",
-        "producedAgent",
-        "aguiAgent",
-        "agentChat"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
     {
       "status": "consistent",
       "adr": "design/architecture/decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md",
@@ -574,36 +595,13 @@
       "summary": "the ADR keeps the agents' files on a volume, the model in PostgreSQL"
     },
     {
-      "status": "contradicts",
+      "status": "consistent",
       "adr": "design/architecture/decisions/0005-in-progress-draft-ready-published.md",
       "elements": [
         "agentStates",
         "agentWorkspaces",
         "factoryDatabase",
         "agentRegistry"
-      ],
-      "model": "systems/ai-factory.json#/model/relationships/26",
-      "summary": "the ADR keeps the agents' files on a volume, the model in PostgreSQL"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0006-native-tools-in-hardened-container.md",
-      "elements": [
-        "assistant",
-        "producedAgent"
-      ],
-      "model": null,
-      "summary": "the model matches the decision"
-    },
-    {
-      "status": "consistent",
-      "adr": "design/architecture/decisions/0007-llm-configured-in-docker-agent-one-key-per-agent.md",
-      "elements": [
-        "assistant",
-        "producedAgent",
-        "agentDeployer",
-        "llm",
-        "llmKeyRegistry"
       ],
       "model": null,
       "summary": "the model matches the decision"
@@ -793,6 +791,35 @@
         "agentPublication",
         "producedAgent",
         "imageRegistry"
+      ],
+      "model": null,
+      "summary": "the model matches the decision"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0022-the-assistant-reads-a-git-repository-through-a-company-tool-and-loads-the-agent-in-one-call.md",
+      "elements": [
+        "assistant",
+        "mcpToolsServer",
+        "factoryApi",
+        "agentWorkspaces",
+        "validatedMcpServers",
+        "gitRepositories"
+      ],
+      "model": null,
+      "summary": "the model matches the decision"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0023-the-factory-backs-up-an-agent-to-a-configured-git-repository-through-a-git-host-port.md",
+      "elements": [
+        "agentBackups",
+        "factoryUi",
+        "factoryDatabase",
+        "agentWorkspaces",
+        "vault",
+        "gitRepositories",
+        "platformAdmin"
       ],
       "model": null,
       "summary": "the model matches the decision"
