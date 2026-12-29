@@ -47,6 +47,11 @@ export class AgentWorkspaces {
         return isValidAgentName(name) ? this.storage.read(name, definitionPath(name)) : Promise.resolve(undefined);
     }
 
+    /** Every file of the agent with its content, as they are at one moment; undefined for an unknown agent. */
+    filesOf(name: string): Promise<AgentFiles | undefined> {
+        return isValidAgentName(name) ? this.storage.contents(name) : Promise.resolve(undefined);
+    }
+
     // Only a checked definition reaches this point. An agent the assistant never started gets its workspace here.
     async saveDefinition(name: string, yaml: string): Promise<void> {
         if (!isValidAgentName(name)) throw new Error(`nom d'agent invalide « ${name} »`);

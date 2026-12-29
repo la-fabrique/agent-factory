@@ -18,6 +18,8 @@ export interface WorkspaceStorage {
     uidOf(name: string): Promise<string | undefined>;
     /** Every file of the workspace, by path relative to it; undefined when the workspace does not exist. */
     files(name: string): Promise<string[] | undefined>;
+    /** Every file with its content, as they are at one moment; undefined when the workspace does not exist. */
+    contents(name: string): Promise<AgentFiles | undefined>;
     read(name: string, path: string): Promise<string | undefined>;
     /** Creates the workspace when missing, except that of a deleted agent; replaces the file. */
     write(name: string, path: string, content: string): Promise<FileSaving>;

@@ -1,5 +1,5 @@
 import { AppShell, type ShellCrumb, type ShellNavItem } from 'core-ui/AppShell';
-import { Bot, ClipboardCheck, Library, LinkIcon, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
+import { Bot, ClipboardCheck, FolderGit2, Library, LinkIcon, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,11 +7,11 @@ import { workspaceLinkOf } from '../features/agents/index.ts';
 import type { AppLink } from '../shared/api/factory.ts';
 import { logout } from '../shared/model/auth.ts';
 import { useDeploymentConfig } from '../shared/model/deployment.ts';
-import { type Access, useMe } from '../shared/model/session.tsx';
+import { type Access, opensWholeFactory, useMe } from '../shared/model/session.tsx';
 import { assistantLinkOf, useSettings } from '../shared/model/settings.ts';
-import { PAGES, type Page } from './pages.ts';
+import { type Page, pagesOf } from './pages.ts';
 
-const ICONS: Record<string, ReactNode> = { '/agents': <Library />, '/mcp-servers': <Server /> };
+const ICONS: Record<string, ReactNode> = { '/agents': <Library />, '/mcp-servers': <Server />, '/backup-repositories': <FolderGit2 /> };
 
 /** The navigation button renders its icon and label inside the link it is given. */
 function NavLink(props: ComponentProps<'a'>) {
@@ -22,11 +22,11 @@ function NavLink(props: ComponentProps<'a'>) {
 export function Layout({ page, access, children }: { page: Page; access: Access; children: ReactNode }) {
     const { t } = useTranslation();
     const me = useMe();
-    const wholeFactory = access === 'factory';
+    const wholeFactory = opensWholeFactory(access);
     const { chatUrl, appLinks = [] } = useSettings(access !== 'none');
     const { evaluatorUrl } = useDeploymentConfig();
     // The home page is reached by the logo, not by the menu.
-    const pages: ShellNavItem[] = (wholeFactory ? PAGES : [])
+    const pages: ShellNavItem[] = pagesOf(access)
         .filter(item => item.path !== '/')
         .map(item => ({
             label: t(item.titleKey),

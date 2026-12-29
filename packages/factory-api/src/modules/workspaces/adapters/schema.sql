@@ -36,6 +36,13 @@ CREATE TABLE IF NOT EXISTS factory.publications (
     CHECK ((tools IS NULL) <> (deactivation IS NULL))
 );
 
+-- Where agents are backed up. The access to each is in the vault, at its name.
+CREATE TABLE IF NOT EXISTS factory.backup_repositories (
+    name    text PRIMARY KEY,
+    host    text NOT NULL,
+    address text NOT NULL
+);
+
 -- What the agent deployer and the evaluator read: a contract with their repositories. A change they would not support
 -- goes to a new schema, served beside this one until both have moved.
 CREATE SCHEMA IF NOT EXISTS agent_files_v1;

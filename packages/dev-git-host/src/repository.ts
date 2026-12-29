@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
+import { git } from './git.ts';
 
 /** The files of each branch, by path, in base64. */
 export type RepositoryContent = { defaultBranch: string; branches: Record<string, Record<string, string>> };
@@ -25,13 +25,4 @@ function commitOf(branch: string, files: Record<string, string>): Buffer[] {
             return [Buffer.from(`M 100644 inline ${path}\ndata ${content.length}\n`), content, Buffer.from('\n')];
         })
     ];
-}
-
-function git(args: string[], input?: Buffer): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const child = spawn('git', args, { stdio: ['pipe', 'inherit', 'inherit'] });
-        child.on('error', reject);
-        child.on('close', code => (code === 0 ? resolve() : reject(new Error(`git ${args.join(' ')}: exit ${code}`))));
-        child.stdin.end(input);
-    });
 }

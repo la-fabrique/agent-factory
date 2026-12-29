@@ -6,6 +6,17 @@ services:
     environment:
       EVALUATION_REQUIRED: "true"
       APP_LINKS_FILE: /etc/factory-api/app-links.json
+      # The repositories of the backups are on the simulated git host.
+      NODE_EXTRA_CA_CERTS: /certificates/git-host.pem
+      # A scenario waits that long for a repository that does not respond.
+      GIT_HOST_TIMEOUT_MS: "3000"
+    volumes:
+      - git-host-certificate:/certificates:ro
+    depends_on:
+      git-host:
+        condition: service_healthy
+        # Its certificate changes at each start, and the factory reads it only at its own.
+        restart: true
     configs:
       - source: factory-app-links
         target: /etc/factory-api/app-links.json
@@ -67,7 +78,8 @@ services:
       interval: 2s
       retries: 15
 
-  # Paul's git repository, over https with a certificate the assistant is told to trust, as for a company's own host.
+  # Paul's git repository and those of the backups, over https with a certificate the assistant and the factory are told
+  # to trust, as for a company's own host.
   git-host:
     build: packages/dev-git-host
     image: ai-build-dev-git-host:dev
@@ -158,6 +170,8 @@ services:
       FACTORY_API_WITHOUT_EVALUATOR_URL: http://factory-api-without-evaluator:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
+      GIT_HOST_URL: http://git-host:8080
+      VAULT_URL: http://openbao:8200
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
       FACTORY_DATABASE_URL: postgres://factory:factory@postgres:5432/factory

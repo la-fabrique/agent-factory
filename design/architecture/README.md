@@ -99,7 +99,7 @@ None for now.
 - **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
 - **P20.** The factory checks a definition with its own Docker Agent, and the agent runs on the deployer's: how do the two stay on compatible versions, beyond comparing the pinned versions by hand ([ADR 21](decisions/0021-the-agent-deployer-keeps-the-image-the-published-agents-run-from.md))?
 - **P21.** The assistant loads an agent from a public git repository only: how does it read a private one, and who enters the access, which agent creators never see?
-- **P23.** The factory backs up an agent through a port to the git hosts, with GitHub as the first one ([ADR 23](decisions/0023-the-factory-backs-up-an-agent-to-a-configured-git-repository-through-a-git-host-port.md)): which git host answers like GitHub inside the test stack, and is the pull request required of every host or only of those that have one?
+- **P23.** The factory backs up an agent through a port to the git hosts, with GitHub as the first one ([ADR 23](decisions/0023-the-factory-backs-up-an-agent-to-a-configured-git-repository-through-a-git-host-port.md)): is the pull request required of every host or only of those that have one?
 
 ## Glossary
 

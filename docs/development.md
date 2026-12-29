@@ -15,15 +15,15 @@ a container. Scope: `design/vision.md`.
 
 | Package | Role |
 |---|---|
-| `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives |
+| `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives; backs an agent up to a git repository |
 | `factory-builder-agent` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/factory-builder-agent`, and its opening message makes it speak first in each new chat conversation |
-| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat), "Back up" on an agent's page, page of the backup repositories for a platform administrator, tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
 | `dev-agent-deployer` | simulated agent deployer, contract `design/architecture/contracts/agent-deployer.openapi.yaml`: declares the published agents in the agent registry and runs none; refuses a request that breaks the contract, and tells what the factory asked for (`GET /requests`); scenarios only (`compose.test.yml`), `stack:up` runs the real one |
-| `dev-git-host` | simulated git host: Paul's repository, served over https by git's own server with a certificate made at start; scenarios only (`compose.test.yml`) |
-| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the factory's database |
+| `dev-git-host` | simulated git host: Paul's repository, served over https by git's own server with a certificate made at start, and the repositories of the backups, behind the part of GitHub's API the factory calls; scenarios only (`compose.test.yml`) |
+| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents, empties the factory's database and removes the repositories of the simulated git host; enters the access of the backup repositories in the vault as `alice` |
 
 The agent registry is Agent Registry, a product of its own (https://github.com/la-fabrique/agent-registry): the stack
 runs its released image (`agent-registry` service of `compose.yml`, version pinned there), a catalog that runs no agent
@@ -66,7 +66,7 @@ tool, with its access) or the platform; the level is `viewer`, `editor` or `admi
 | `resource-editor` | services, through `agent-publisher` | change every resource of the agent registry, see every agent | in place |
 | `agent-editor` | agent creators | use the assistant and the factory: create, evaluate, publish and delete agents | in place |
 | `resource-admin` | people of the IT | prepare the company tools: declare and withdraw them, choose their teams, enter their access; in the agent registry, the rights of `resource-editor` and the secrets | in place |
-| `platform-admin` | people who maintain the platform | change the assistant, see and withdraw any agent; holds the two roles above | in the realm, as a composite of the two roles above; nothing gives it a right of its own yet |
+| `platform-admin` | people who maintain the platform | change the assistant, see and withdraw any agent; configure the repositories of the backups and enter their access; holds the two roles above | in place for the backups, as a composite of the two roles above; nothing else gives it a right of its own yet |
 | `agent-viewer`, `agent-admin`, `resource-viewer` | nobody | none: names kept for a later need | kept for later |
 
 Any change to these roles is reported here. Who reads them:
@@ -74,9 +74,9 @@ Any change to these roles is reported here. Who reads them:
 | Where | Rule |
 |---|---|
 | agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-editor` applies and deletes every resource and sees every agent; a `resource-admin` does the same and reads the secrets. The roles are read in the claim `AGENT_REGISTRY_OIDC_ROLES_CLAIM` names (`realm_access.roles` behind Keycloak) |
-| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) and the settings (`/api/settings`) also answer a token with `resource-admin` |
-| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests and the links to the chat and the other apps with `resource-admin`, a "reserved" page otherwise |
-| OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it |
+| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) and the settings (`/api/settings`) also answer a token with `resource-admin`; configuring or withdrawing a repository of the backups (`PUT` and `DELETE /api/backup-repositories/<name>`) takes `platform-admin` |
+| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the page of the backup repositories with `platform-admin` on top, the tool requests and the links to the chat and the other apps with `resource-admin`, a "reserved" page otherwise |
+| OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it; one that carries `platform-admin` does the same for the repositories of the backups (role `platform-admin`) |
 
 A person of the IT has no web app yet: in development, the public client `company-tools-cli` gives them a token
 against their password, for the agent registry (scope `agent-registry`) or the vault (scope `openbao`).
@@ -169,7 +169,7 @@ A published agent stays Published while Paul changes it: `GET /api/agents` gives
 The factory shows it as a "New version" mark next to the state, and brings back "Declare ready" for a draft one.
 
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
-`GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
+`GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET|POST /api/agents/<name>/backup`, `GET /api/backup-repositories`, `PUT|DELETE /api/backup-repositories/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
 
 ### Links to other apps
@@ -249,6 +249,27 @@ and deactivation of one agent run one after the other, even with several factory
 each agent it published before it kept them, read from the agent's last accepted definition. An agent it published but
 has no definition of (published before the factory kept the agents in PostgreSQL) is named in its log: it stays
 published even when the IT withdraws one of its tools. Delete such agents, or create and publish them again.
+
+## Backup repositories
+
+An agent creator backs an agent up from its page: the factory copies the files of its workspace to the branch
+`backup/<agent>` of a git repository and opens a pull request. The repositories must be on GitHub (github.com or GitHub
+Enterprise Server). To add one, a platform administrator (realm role `platform-admin`, `alice` in development):
+
+1. enters an access token of the git host in OpenBao, in the kv v2 mount `backup-repositories`, at
+   `backup-repositories/<name>`, under the key `token`; it must be able to write the contents and the pull requests of
+   the repository;
+2. configures the repository, with the same name and its `https` address, on the "Backup repositories" page of the
+   factory.
+
+factory-api reads the token at each backup and never gives it to anyone. Every agent creator sees every configured
+repository; without one, the factory does not offer the backup. Withdrawing a repository deletes nothing on the git
+host nor in OpenBao.
+
+| Variable of factory-api | Default | |
+|---|---|---|
+| `OPENBAO_BACKUP_REPOSITORIES_MOUNT` | `backup-repositories` | mount of the tokens |
+| `GIT_HOST_TIMEOUT_MS` | `30000` | how long it waits for each answer of the git host |
 
 ## Requested tools
 

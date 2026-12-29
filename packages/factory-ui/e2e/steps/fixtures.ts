@@ -2,6 +2,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { Client } from 'pg';
 import { test as base, createBdd } from 'playwright-bdd';
+import { emptyGitHost } from './git-host.ts';
+import { PlatformAdministrator } from './platform-administrator.ts';
+import { signIn } from './sign-in.ts';
 
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 /** The same factory, started without an evaluator attached. */
@@ -80,7 +83,7 @@ async function emptyFactory(): Promise<void> {
     const client = new Client({ connectionString: factoryDatabaseUrl });
     await client.connect();
     try {
-        await client.query('TRUNCATE factory.agents, factory.deleted_agents CASCADE');
+        await client.query('TRUNCATE factory.agents, factory.deleted_agents, factory.backup_repositories CASCADE');
     } finally {
         await client.end();
     }
@@ -88,16 +91,6 @@ async function emptyFactory(): Promise<void> {
 
 /** The company's chat the factory leads to; the test container cannot reach it, only see the browser leave for it. */
 export const chatUrl = process.env.CHAT_URL ?? 'http://localhost:5175';
-
-/** Signs a person of the development realm in, whose password is their username, on the way to a page. */
-export async function signIn(page: Page, username: string, path: string): Promise<void> {
-    await page.goto(path);
-    await page.waitForURL(/\/realms\/agents\/protocol\/openid-connect\/auth/);
-    await page.locator('#username').fill(username);
-    await page.locator('#password').fill(username);
-    await page.locator('#kc-login').click();
-    await expect(page.getByTestId('current-user')).toContainText(username, { ignoreCase: true });
-}
 
 export class Paul {
     readonly page: Page;
@@ -257,9 +250,10 @@ export class Stack {
         expect(content.status, JSON.stringify(content)).toBe('published');
     }
 
-    /** No draft nor ready agent, no requested tool, and the registry's own agents only, whatever the previous scenario left. */
+    /** No draft nor ready agent, no requested tool, no repository for the backups, and the registry's own agents only, whatever the previous scenario left. */
     async reset(): Promise<void> {
         await emptyFactory();
+        await emptyGitHost();
         await this.withdrawPublishedAgents();
         await this.removeToolRequests();
     }
@@ -334,9 +328,15 @@ export class Stack {
     }
 }
 
-export const test = base.extend<{ paul: Paul; stack: Stack }>({
+export const test = base.extend<{ paul: Paul; stack: Stack; administrator: PlatformAdministrator }>({
     paul: async ({ page }, use) => use(new Paul(page)),
-    stack: async ({ request }, use) => use(new Stack(request))
+    stack: async ({ request }, use) => use(new Stack(request)),
+    // In a browser of their own: Paul stays signed in to his.
+    administrator: async ({ browser, baseURL }, use) => {
+        const context = await browser.newContext({ baseURL, locale: 'en-US' });
+        await use(new PlatformAdministrator(await context.newPage()));
+        await context.close();
+    }
 });
 
 export const { Given, When, Then, Before } = createBdd(test);

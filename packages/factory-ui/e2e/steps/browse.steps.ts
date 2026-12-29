@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
-import { Before, chatUrl, Given, signIn, Then, When } from './fixtures.ts';
+import { Before, chatUrl, Given, Then, When } from './fixtures.ts';
 import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
+import { signIn } from './sign-in.ts';
 
 Before(async ({ stack }) => {
     await stack.reset();

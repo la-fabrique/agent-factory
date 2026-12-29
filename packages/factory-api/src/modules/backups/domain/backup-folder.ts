@@ -1,0 +1,50 @@
+/** The files of a branch: the git blob id of each, by path. */
+export type BranchFiles = ReadonlyMap<string, string>;
+
+export type FolderOutcome = { ok: true; folder: string } | { ok: false; reason: string };
+
+// What git servers and the file systems of those who clone the repository accept.
+const MAX_SEGMENT_BYTES = 255;
+const MAX_FOLDER_BYTES = 1024;
+const DEFINITION_NAME = /^([a-z0-9][a-z0-9-]*)\.yaml$/;
+
+const isInside = (path: string, folder: string): boolean => folder === '' || path.startsWith(`${folder}/`);
+const parentOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
+
+/** The folder Paul asks for, "agents/hr/" read as "agents/hr"; refused when it is the root or leaves the repository. */
+export function folderOf(requested: string): FolderOutcome {
+    const folder = requested.trim().replace(/\/+$/, '');
+    if (folder === '') return { ok: false, reason: "indiquez un dossier du dépôt : un agent n'est pas sauvegardé à la racine" };
+    const segments = folder.split('/');
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: git keeps such a name, but nobody could read the folder
+    const isUnusable = /[\\\u0000-\u001f\u007f]/.test(folder);
+    if (isUnusable || segments.some(segment => ['', '.', '..', '.git'].includes(segment.toLowerCase())))
+        return { ok: false, reason: `le dossier « ${requested} » n'est pas un dossier du dépôt : seul un chemin relatif à l'intérieur est admis` };
+    if (segments.some(segment => Buffer.byteLength(segment) > MAX_SEGMENT_BYTES) || Buffer.byteLength(folder) > MAX_FOLDER_BYTES)
+        return { ok: false, reason: `le chemin du dossier est trop long : ${MAX_SEGMENT_BYTES} octets au plus par nom, ${MAX_FOLDER_BYTES} au total` };
+    return { ok: true, folder };
+}
+
+/** The folders that hold the definition. One inside another is part of the agent the outer one holds. */
+export function foldersHolding(files: BranchFiles, definition: string): string[] {
+    const folders = [...files.keys()].filter(path => path === definition || path.endsWith(`/${definition}`)).map(parentOf);
+    return folders.filter(folder => !folders.some(other => other !== folder && isInside(folder, other)));
+}
+
+/** Why the agent cannot take a folder that does not hold it yet; undefined when nothing is there. A backup removes what
+ * is in its folder and not in the workspace: it never takes a folder that holds anything. */
+export function occupiedReason(files: BranchFiles, folder: string): string | undefined {
+    const paths = [...files.keys()];
+    const inTheWay = paths.find(path => path === folder || isInside(folder, path));
+    if (inTheWay !== undefined) return `« ${inTheWay} » est un fichier du dépôt, pas un dossier : indiquez un autre dossier`;
+    const around = paths.find(path => parentOf(path) !== '' && isInside(folder, parentOf(path)) && definedBy(path) !== undefined);
+    const within = paths.filter(path => isInside(path, folder));
+    const other = around ?? within.find(path => definedBy(path) !== undefined);
+    if (other !== undefined) return `le dossier « ${parentOf(other)} » du dépôt contient déjà l'agent « ${definedBy(other)} » : indiquez un autre dossier`;
+    return within.length > 0 ? `le dossier « ${folder} » du dépôt contient déjà d'autres fichiers : indiquez un autre dossier` : undefined;
+}
+
+/** The agent whose definition would be removed with the files that left the workspace, undefined without one. */
+export const agentAmong = (removed: string[]): string | undefined => removed.map(definedBy).find(agent => agent !== undefined);
+
+const definedBy = (path: string): string | undefined => DEFINITION_NAME.exec(path.slice(path.lastIndexOf('/') + 1))?.[1];

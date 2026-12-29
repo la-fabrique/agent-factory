@@ -13,9 +13,9 @@ async function queryAll<Row extends object>(variable: string, text: string, valu
     }
 }
 
-/** Forgets every agent, draft, ready or deleted, and the published versions. */
+/** Forgets every agent, draft, ready or deleted, the published versions and the repositories of the backups. */
 export async function emptyFactory(): Promise<void> {
-    await queryAll('FACTORY_DATABASE_URL', 'TRUNCATE factory.agents, factory.deleted_agents CASCADE');
+    await queryAll('FACTORY_DATABASE_URL', 'TRUNCATE factory.agents, factory.deleted_agents, factory.backup_repositories CASCADE');
 }
 
 /** The YAML of every definition the factory keeps, draft or published. */

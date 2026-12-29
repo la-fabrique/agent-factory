@@ -31,6 +31,11 @@ services:
       - OPENBAO_URL
       - OPENBAO_TOKEN
       - OPENBAO_COMPANY_TOOLS_MOUNT
+      # Where a platform administrator enters the access of each repository of the backups, under the key "token", at
+      # <OPENBAO_BACKUP_REPOSITORIES_MOUNT>/<repository> (backup-repositories by default): the factory's token reads it.
+      - OPENBAO_BACKUP_REPOSITORIES_MOUNT
+      # How long the factory waits for each answer of a git host (30000 ms by default).
+      - GIT_HOST_TIMEOUT_MS
       # How often the factory withdraws the published agents whose company tool the IT withdrew (60000 ms by default).
       - PUBLISHED_TOOLS_CHECK_INTERVAL_MS
       # Base address of the company's chat, where the factory leads: a published agent opens at <CHAT_URL>/?agent=<name>.

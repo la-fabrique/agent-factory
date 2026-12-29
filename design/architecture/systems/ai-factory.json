@@ -164,7 +164,13 @@
                 "id": "agentBackups",
                 "name": "Agent backups",
                 "description": "Copies an agent's workspace to a branch of a configured git repository and opens a pull request",
-                "technology": "TypeScript"
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/backups"
+                  }
+                ]
               }
             ],
             "properties": [

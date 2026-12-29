@@ -6,8 +6,10 @@ import { start } from './auth.ts';
 
 export type Me = { username: string; name?: string };
 
-/** What the person's realm roles open: the whole factory, the tool requests alone, or nothing. */
-export type Access = 'factory' | 'tool-requests' | 'none';
+/** What the person's realm roles open: the whole factory with its administration, without it, the tool requests alone, or nothing. */
+export type Access = 'administration' | 'factory' | 'tool-requests' | 'none';
+
+export const opensWholeFactory = (access: Access): boolean => access === 'administration' || access === 'factory';
 
 export type SessionState = { status: 'loading' } | { status: 'signed-in'; me: Me; access: Access } | { status: 'error'; message: string };
 
@@ -17,6 +19,8 @@ function accessOf(user: User): Access {
     const realm = accessTokenClaims(user).realm_access;
     const roles: unknown = typeof realm === 'object' && realm !== null ? (realm as { roles?: unknown }).roles : undefined;
     const held = Array.isArray(roles) ? roles : [];
+    // The realm gives the platform administrators the role of the agent creators too.
+    if (held.includes('platform-admin')) return 'administration';
     if (held.includes('agent-editor')) return 'factory';
     return held.includes('resource-admin') ? 'tool-requests' : 'none';
 }

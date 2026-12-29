@@ -44,6 +44,16 @@ export class PostgresWorkspaces implements WorkspaceStorage {
         return rows[0]?.paths;
     }
 
+    async contents(name: string): Promise<AgentFiles | undefined> {
+        const { rows } = await this.pool.query<{ path: string | null; content: Buffer | null }>(
+            'SELECT path, content FROM factory.agents LEFT JOIN factory.draft_files ON agent = name WHERE name = $1',
+            [name]
+        );
+        if (rows.length === 0) return undefined;
+        // An agent without a file still has its row, whose path is empty.
+        return new Map(rows.flatMap(({ path, content }) => (path === null || content === null ? [] : [[path, content.toString('utf8')]])));
+    }
+
     async read(name: string, path: string): Promise<string | undefined> {
         const { rows } = await this.pool.query<{ content: Buffer }>('SELECT content FROM factory.draft_files WHERE agent = $1 AND path = $2', [name, path]);
         return rows[0]?.content.toString('utf8');

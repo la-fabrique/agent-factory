@@ -1,5 +1,6 @@
 # Secrets vault of the development stack: holds the token of each published agent, at agent-tokens/<agent>, and the
-# access of each company tool, at company-tools/<tool>. The agent deployer writes the token when it starts the agent;
+# access of each company tool, at company-tools/<tool>, and the one of each repository of the backups, at
+# backup-repositories/<repository>. The agent deployer writes the token when it starts the agent;
 # the company's chat reads it to call the agent. A person of the IT, signed in with Keycloak, enters the access of a
 # tool; the factory only sees which
 # values exist; the agent deployer reads them to start the agents that use the tool, the evaluator runner to evaluate
@@ -143,13 +144,26 @@ initialize "company-tools" {
   }
 }
 
-# The factory blocks a publication whose tool misses a value: it reads which keys exist, never a value.
+# One entry per repository agents are backed up to: its "token" writes there.
+initialize "backup-repositories" {
+  request "mount-backup-repositories" {
+    operation = "update"
+    path      = "sys/mounts/backup-repositories"
+    data = {
+      type    = "kv"
+      options = { version = "2" }
+    }
+  }
+}
+
+# The factory blocks a publication whose tool misses a value: it reads which keys exist, never a value. It writes the
+# backups itself, so it reads the access of their repositories.
 initialize "factory-api" {
   request "read-company-tool-keys" {
     operation = "update"
     path      = "sys/policies/acl/factory-api"
     data = {
-      policy = "path \"company-tools/subkeys/*\" { capabilities = [\"read\"] }"
+      policy = "path \"company-tools/subkeys/*\" { capabilities = [\"read\"] }\npath \"backup-repositories/data/*\" { capabilities = [\"read\"] }"
     }
   }
   request "factory-api-token" {
@@ -208,6 +222,31 @@ initialize "resource-admin" {
       # A JSON pointer into the token: the role must be among the person's realm roles.
       bound_claims   = { "/realm_access/roles" = ["resource-admin"] }
       token_policies = ["resource-admin"]
+      token_ttl      = "5m"
+    }
+  }
+}
+
+# A person who maintains the platform enters or removes the access of the repositories of the backups, without reading
+# it, as the IT does for the company tools.
+initialize "platform-admin" {
+  request "enter-backup-repository-access" {
+    operation = "update"
+    path      = "sys/policies/acl/platform-admin"
+    data = {
+      policy = "path \"backup-repositories/data/*\" { capabilities = [\"create\", \"update\"] }\npath \"backup-repositories/metadata/*\" { capabilities = [\"delete\"] }"
+    }
+  }
+  request "platform-admin-role" {
+    operation = "update"
+    path      = "auth/jwt/role/platform-admin"
+    data = {
+      role_type       = "jwt"
+      user_claim      = "sub"
+      bound_audiences = ["openbao"]
+      # A JSON pointer into the token: the role must be among the person's realm roles.
+      bound_claims   = { "/realm_access/roles" = ["platform-admin"] }
+      token_policies = ["platform-admin"]
       token_ttl      = "5m"
     }
   }
