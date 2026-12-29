@@ -7,6 +7,7 @@ import { login } from '../shared/model/auth.ts';
 import { MeContext, useSession } from '../shared/model/session.tsx';
 import { Layout } from './layout.tsx';
 import { pageAt } from './pages.ts';
+import { SessionEndedNotice } from './session-ended-notice.tsx';
 
 export function App() {
     const { t } = useTranslation();
@@ -32,6 +33,7 @@ export function App() {
         <MeContext.Provider value={session.me}>
             <Toaster label={t('feedback.notifications')} closeLabel={t('feedback.close')}>
                 <Layout page={page} access={session.access}>
+                    <SessionEndedNotice />
                     <page.Component />
                 </Layout>
             </Toaster>

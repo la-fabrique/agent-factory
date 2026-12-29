@@ -9,6 +9,7 @@ const auth = createOidcAuth({
     scope: 'openid profile'
 });
 
-export const { start, currentUser } = auth;
+export const { start, onSessionEnded, isSessionEnded } = auth;
+export const fetchAsPerson = auth.fetch;
 export const login = () => auth.signIn();
 export const logout = () => auth.signOut();

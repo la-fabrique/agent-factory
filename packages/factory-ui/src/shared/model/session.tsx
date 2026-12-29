@@ -1,8 +1,8 @@
 // Signed-in person, shared by the screens once the Keycloak session is established. factory-api has no identity
 // endpoint: the name comes from the ID token claims.
 import { accessTokenClaims, type User } from 'core-ui/auth';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { start } from './auth.ts';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { isSessionEnded, onSessionEnded, start } from './auth.ts';
 
 export type Me = { username: string; name?: string };
 
@@ -42,6 +42,9 @@ export function useSession(): SessionState {
     }, []);
     return state;
 }
+
+/** Whether the identity provider refused to renew the session: signed out from another app, or session revoked. */
+export const useSessionEnded = (): boolean => useSyncExternalStore(onSessionEnded, isSessionEnded);
 
 export const MeContext = createContext<Me | null>(null);
 
