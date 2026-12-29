@@ -1,5 +1,5 @@
-# Source: pkg/creator/instructions.txt and pkg/creator/agent.go of docker/docker-agent, tag v1.167.0, Apache 2.0 license
-# (https://github.com/docker/docker-agent/tree/v1.167.0/pkg/creator). The upstream text is kept as is; each
+# Source: pkg/creator/instructions.txt and pkg/creator/agent.go of docker/docker-agent, tag v1.174.0, Apache 2.0 license
+# (https://github.com/docker/docker-agent/tree/v1.174.0/pkg/creator). The upstream text is kept as is; each
 # factory-specific passage is wrapped in "[factory] … [/factory]", so the prompt can be resynced by diff on every
 # Docker Agent upgrade.
 agents:

@@ -97,7 +97,7 @@ factory UI gets it through its client `factory-ui`, from the identity server its
 `EVALUATOR_UI_URL`; the Vite server serves the development realm without them. The assistant declares `la-fabrique.github.io/person-audience:
 factory-api`: the chat exchanges the person's token for the `factory-api` scope (optional scope of `chat-api`) and
 sends it in `X-Forwarded-Access-Token` on each run; the assistant's `mcp` toolset relays it as `Authorization`, which
-the Docker Agent fork supports under `serve ag-ui`. `dev-test-agent` does the same as the chat, and calls `/mcp` with
+Docker Agent supports under `serve ag-ui`. `dev-test-agent` does the same as the chat, and calls `/mcp` with
 Paul's token.
 
 ## Commands
@@ -106,8 +106,7 @@ Paul's token.
 |---|---|
 | `npm run stack:up` | stack with the real LLM (`ANTHROPIC_API_KEY` in `.env`, not versioned) |
 | `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
-| `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; run by `stack:up` before Compose; the assistant and factory-api take their binary from it |
-| `npm run images:build [-- [--push] <repository> <tag>...]` | build Docker Agent if needed, then the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
+| `npm run images:build [-- [--push] <repository> <tag>...]` | build the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
 | `npm run landing:serve` | preview the public website on http://localhost:8090 |
@@ -144,7 +143,7 @@ reachable from the agents network. An agent already running gets it at its next 
 | `OTEL_RESOURCE_ATTRIBUTES` | assistant | more attributes on its traces |
 
 - **Which agent ran**: the resource attribute `agent_factory.agent.name` (`support-rh`, or `factory-builder-agent` for the
-  assistant). The `invoke_agent` span of each run carries the agent's key in its YAML, often `root`.
+  assistant). Only an agent another one delegates to has an `invoke_agent` span, which carries its key in the YAML.
 - **A collector that requires a credential**: published agents do not get the headers, since an agent with a shell could
   read them, so it refuses their traces. Point the endpoint at your own collector, which adds the credential.
 - **Errors**: the text of tool and LLM errors is always in the traces, even without the capture. It may quote what a
@@ -481,8 +480,9 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   deployer. They check what the factory asks for and the version it stored, never a running agent. To try a published
   agent, start the complete stack with `stack:up` or `stack:up:dev-llm-proxy`.
 - The published agents run from the `produced-agent` image released with Agent Deployer, under the same version; the
-  deployer pulls it when missing. Its Docker Agent must be at the commit pinned in `scripts/docker-agent-build.sh`,
-  which checks the definitions: compare the two when either changes.
+  deployer pulls it when missing. Its Docker Agent must be compatible with the version pinned in the
+  Dockerfiles of `factory-api`, which checks the definitions, and `factory-builder-agent`: compare them when either
+  changes, and keep `scripts/docs-review.sh` on the same version.
 - A new release of the deployer restarts no agent. To move an agent to its image, for example after a security fix,
   publish it again, even unchanged: it does not answer while the new container starts, and the previous one comes back
   when the new one does not start.

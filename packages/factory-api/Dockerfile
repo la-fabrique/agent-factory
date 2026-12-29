@@ -1,5 +1,6 @@
-# Built by scripts/docker-agent-build.sh: the Docker Agent that runs the definitions checks them.
-FROM ai-build-docker-agent:dev AS docker-agent
+# The same version as the assistant's and the published agents' image: the Docker Agent that runs the definitions checks
+# them.
+FROM docker/docker-agent:1.174.0 AS docker-agent
 
 FROM node:24.11-alpine
 COPY --from=docker-agent /docker-agent /usr/local/bin/docker-agent

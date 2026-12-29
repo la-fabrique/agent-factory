@@ -48,24 +48,6 @@ jobs:
         with:
           node-version: 24.11
 
-      # Building Docker Agent takes about half of the job: its image is kept from one run to the next, until the
-      # commit pinned in the build script changes.
-      - id: docker-agent
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/docker-agent.tar
-          key: docker-agent-${{ hashFiles('scripts/docker-agent-build.sh') }}
-      - if: steps.docker-agent.outputs.cache-hit == 'true'
-        run: docker load --quiet --input "$RUNNER_TEMP/docker-agent.tar"
-      - if: steps.docker-agent.outputs.cache-hit != 'true'
-        run: npm run docker-agent:build && docker save --output "$RUNNER_TEMP/docker-agent.tar" ai-build-docker-agent:dev
-      # Saved before the scenarios: a run they fail still spares the build to the next one.
-      - if: steps.docker-agent.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/docker-agent.tar
-          key: ${{ steps.docker-agent.outputs.cache-primary-key }}
-
       - run: npm run ci:stack
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
