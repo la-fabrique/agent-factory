@@ -141,6 +141,20 @@ Epics:
 
 - Bring an existing skill
 
+### B9. Paul loads his agent by asking the assistant
+
+Demo: Paul asks the assistant to load "support-rh" from his git repository. The assistant asks him for the address and
+the branch, the main one unless he chooses another, then gives him a link to read the draft in the factory. For
+"suivi-paie", which uses a tool his team may not use, the assistant tells him why it is refused.
+
+Requires: F13.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Ask for an agent from a repository
+
 ## Factory
 
 ### F1. The factory keeps Paul's agent until he declares it ready
@@ -320,6 +334,35 @@ Hypotheses to resolve: none.
 Epics:
 
 - Use the skills of the team
+
+### F13. Paul loads an agent he keeps in a git repository
+
+Demo: Paul keeps "support-rh" in a git repository, in its own folder: its need, its definition and its skill
+"maternity-leave". He has it loaded: the factory checks it like any other agent and keeps it as a draft, with all its
+files, which Paul reads before he declares it ready. "suivi-paie", which uses a tool his team may not use, is refused:
+nothing is kept, and Paul reads why. A later change in the repository does not change the agent in the factory.
+
+Requires: B7.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Load an agent from a repository
+
+### F14. Paul updates his agent from its git repository
+
+Demo: "support-rh" is published; Paul changed its need and its definition in his git repository. He has it updated: the
+factory checks the new version like any other and keeps it as a draft, while Marie still talks with the published one.
+A new version the factory refuses changes nothing, and Paul reads why.
+
+Requires: nothing.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Update an agent from its repository
 
 ## Journeys
 

@@ -94,6 +94,7 @@ None for now.
 - **P17.** Nothing gives `platform-admin` a right of its own yet: no tool changes the assistant, the factory shows every agent to every agent creator, and it does not refuse an agent named after the assistant, whose publication would replace it. Where does a platform admin change the assistant and withdraw an agent ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
 - **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
 - **P20.** The factory checks a definition with its own Docker Agent, and the agent runs on the deployer's: how do the two stay on compatible versions, beyond comparing the pinned commits by hand ([ADR 21](decisions/0021-the-agent-deployer-keeps-the-image-the-published-agents-run-from.md))?
+- **P21.** The factory loads an agent from a public git repository only: how does it read a private one, and who enters the access, which agent creators never see?
 
 ## Glossary
 
