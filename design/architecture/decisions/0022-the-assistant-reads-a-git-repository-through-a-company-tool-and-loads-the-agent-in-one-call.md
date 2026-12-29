@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-29
 elements: [assistant, mcpToolsServer, factoryApi, agentWorkspaces, validatedMcpServers, gitRepositories]
 supersedes: "0002"
-superseded-by: null
+superseded-by: "0024"
 ---
 # 0022. The assistant reads a git repository through a company tool and loads the agent in one call
 

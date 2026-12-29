@@ -4,6 +4,7 @@ import { listFactoryPublishedAgents, SOMEONE as PAUL, sendToAgent } from './clie
 import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
 import { emptyFactory } from './clients/factory-database.ts';
 import type { AgentReading, AgentToEvaluate } from './clients/factory-evaluation.ts';
+import { emptyGitHost, type Repository } from './clients/git-host.ts';
 import { removeScenarioTools } from './clients/it.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
 
@@ -31,6 +32,8 @@ export class ScenarioWorld extends World {
     openedLink: string | undefined;
     /** What the last factory tool called for the assistant told it. */
     toolReply: ToolReply | undefined;
+    /** Paul's git repository, as the scenario filled it. */
+    repository: Repository = { defaultBranch: 'main', branches: {} };
     /** The agent's workspace Paul opened in the factory, and the file he opened in it. */
     workspace: { agent: string; files: string[]; file?: string } | undefined;
     /** The name the assistant proposed for the agent, before Paul agrees to it. */
@@ -107,11 +110,12 @@ BeforeStep(function (this: ScenarioWorld, { pickleStep }) {
 });
 
 // Each scenario starts from the LLM mock's default replies, the registry's own agents and MCP servers only, no
-// requested tool, and no draft nor ready agent, whatever the previous one selected, requested, prepared or published.
+// requested tool, no draft nor ready agent, and no git repository, whatever the previous one selected, requested, prepared or published.
 Before(async () => {
     await expectReplies('build-support-rh');
     for (const agent of await listFactoryPublishedAgents()) await removeDeployedAgent(agent);
     await removeScenarioTools();
     await selectDeployerScenario('dev');
     await emptyFactory();
+    await emptyGitHost();
 });

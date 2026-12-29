@@ -127,7 +127,7 @@ export class Paul {
     }
 
     /** The factory gives the address Paul's browser knows the UI under; the test browser reaches it under its service name. */
-    async opensFileLink(address: string | undefined): Promise<void> {
+    async opensLink(address: string | undefined): Promise<void> {
         expect(address, 'the factory gave no link').toBeDefined();
         const link = new URL(address ?? '');
         await this.page.goto(`${link.pathname}${link.search}`);
@@ -173,8 +173,8 @@ export class Paul {
 
 export class Stack {
     private readonly request: APIRequestContext;
-    /** The address the factory gave for the last file written, the one the assistant hands Paul in the chat. */
-    lastFileLink: string | undefined;
+    /** The address the factory gave for the last file written or agent loaded, the one the assistant hands Paul in the chat. */
+    lastLink: string | undefined;
 
     constructor(request: APIRequestContext) {
         this.request = request;
@@ -199,7 +199,14 @@ export class Stack {
     async writeWorkspaceFile(agent: string, path: string, content: string): Promise<void> {
         const result = (await this.callAssistantTool('write_workspace_file', { agent, path, content })) as { status?: string; link?: string };
         expect(result.status, JSON.stringify(result)).toBe('written');
-        this.lastFileLink = result.link;
+        this.lastLink = result.link;
+    }
+
+    // As the assistant does with what it read in Paul's repository.
+    async loadAgent(name: string, files: { path: string; content: string }[]): Promise<void> {
+        const result = (await this.callAssistantTool('load_agent', { name, files })) as { status?: string; link?: string };
+        expect(result.status, JSON.stringify(result)).toBe('loaded');
+        this.lastLink = result.link;
     }
 
     async declareAgentReady(name: string): Promise<void> {
@@ -316,7 +323,7 @@ export class Stack {
     }
 
     // As the assistant does for Paul: it relays his token to the factory, which reads his teams from it.
-    private async callAssistantTool(name: string, args: Record<string, string>): Promise<unknown> {
+    private async callAssistantTool(name: string, args: Record<string, unknown>): Promise<unknown> {
         const token = await paulFactoryToken();
         const response = await this.request.post(`${factoryApiUrl}/mcp`, {
             headers: { accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },

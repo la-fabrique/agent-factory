@@ -171,14 +171,8 @@
       },
       {
         "from": "assistant",
-        "to": "validatedMcpServers",
-        "description": "Reads the folder of an agent to load via",
-        "technology": "MCP"
-      },
-      {
-        "from": "validatedMcpServers",
         "to": "gitRepositories",
-        "description": "Reads public repositories, for the git company tool, over",
+        "description": "Reads the folder of an agent to load in",
         "technology": "Git over HTTPS"
       },
       {

@@ -15,6 +15,8 @@ When('Paul browses the agents in the factory', async ({ paul }) => {
 });
 
 Then('the factory shows the agent "{word}" in the state "{word}"', async ({ paul }, agent: string, state: string) => {
+    // The page of an agent does not show its state: the list does.
+    if (new URL(paul.page.url()).pathname === `/agents/${agent}`) await paul.opens('/agents');
     await expect(paul.agentState(agent)).toHaveText(state);
 });
 

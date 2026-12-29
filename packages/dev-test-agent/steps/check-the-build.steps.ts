@@ -7,6 +7,8 @@ import type { ScenarioWorld } from './world.ts';
 const PROPOSED_NAMES = /[«"“`']\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*[»"”`']/g;
 const FILE_LINK = /https?:\/\/\S+\/agents\/[^\s?]+\?file=[^\s)>»"]+/g;
 
+const AGENT_LINK = /https?:\/\/\S+\/agents\/([a-z0-9-]+)(?![^\s]*\?file=)/;
+
 export function namesIn(reply: string): string[] {
     return [...reply.matchAll(PROPOSED_NAMES)].map(match => match[1] ?? '');
 }
@@ -37,8 +39,16 @@ Then('the assistant asks Paul to check the need', function (this: ScenarioWorld)
     assert.ok(fileLinkIn(this.lastReply(), 'need.md') !== undefined, `no link to need.md in the reply: ${this.lastReply()}`);
 });
 
+// The link to the need, or to the whole agent once it is loaded.
 When('Paul opens the link the assistant gave him', async function (this: ScenarioWorld) {
-    await openFileLink(this, 'need.md');
+    const reply = this.lastReply();
+    if (fileLinkIn(reply, 'need.md') !== undefined) {
+        await openFileLink(this, 'need.md');
+        return;
+    }
+    const agent = AGENT_LINK.exec(reply)?.[1];
+    assert.ok(agent !== undefined, `no link in the reply: ${reply}`);
+    this.workspace = { agent, files: (await listWorkspaceFiles(agent)) ?? [] };
 });
 
 Then('the need of the agent {quoted} mentions {quoted}', async (agent: string, text: string) => {

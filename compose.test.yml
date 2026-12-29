@@ -67,6 +67,36 @@ services:
       interval: 2s
       retries: 15
 
+  # Paul's git repository, over https with a certificate the assistant is told to trust, as for a company's own host.
+  git-host:
+    build: packages/dev-git-host
+    image: ai-build-dev-git-host:dev
+    networks:
+      default:
+        aliases: [git.dev.internal]
+    volumes:
+      - git-host-certificate:/certificates
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
+      interval: 2s
+      retries: 15
+
+  factory-builder-agent:
+    environment:
+      GIT_SSL_CAINFO: /certificates/git-host.pem
+      # A scenario waits that long for a repository that does not respond.
+      READ_AGENT_FOLDER_TIMEOUT_SECONDS: "5"
+    volumes:
+      - git-host-certificate:/certificates:ro
+    depends_on:
+      git-host:
+        condition: service_healthy
+
   # The test profile keeps the runners out of `up`: started only by `compose run`, otherwise every start would
   # play a full run.
   test-agent:
@@ -91,6 +121,7 @@ services:
       FACTORY_API_WITHOUT_DEPLOYER_URL: http://factory-api-without-deployer:8080
       # Where the scenarios read what the factory asked the deployer for, and withdraw the published agents between scenarios.
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
+      GIT_HOST_URL: http://git-host:8080
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # The factory's round on the published agents' tools: a scenario waits that long for an agent to stay offered.
       PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
@@ -136,6 +167,9 @@ services:
     depends_on:
       factory-ui:
         condition: service_started
+
+volumes:
+  git-host-certificate:
 
 configs:
   # The company's other apps, one for everyone and one for the IT. Nothing answers at these addresses.

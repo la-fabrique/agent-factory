@@ -22,6 +22,7 @@ a container. Scope: `design/vision.md`.
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
 | `dev-agent-deployer` | simulated agent deployer, contract `design/architecture/contracts/agent-deployer.openapi.yaml`: declares the published agents in the agent registry and runs none; refuses a request that breaks the contract, and tells what the factory asked for (`GET /requests`); scenarios only (`compose.test.yml`), `stack:up` runs the real one |
+| `dev-git-host` | simulated git host: Paul's repository, served over https by git's own server with a certificate made at start; scenarios only (`compose.test.yml`) |
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the factory's database |
 
 The agent registry is Agent Registry, a product of its own (https://github.com/la-fabrique/agent-registry): the stack
@@ -315,6 +316,15 @@ Each agent has one workspace in the factory's database (see [Factory database](#
   `submit_agent_definition` on the definition; the files hold 1 MB at most in all. A name that is not an agent name is
   refused, not made readable, and so is a taken one; a deleted agent's name is free again, as with `start_agent`.
   Returns the agent's address in the factory.
+
+The assistant reads an agent kept in a git repository with `read_agent_folder {address, folder, branch?}`, a tool of its
+own ([Script Tool](https://docs.docker.com/ai/docker-agent/tools/script/)): the command
+`packages/factory-builder-agent/bin/read-agent-folder` of its image, the only one it can run. It clones the last commit
+of the branch, over https and without an access, and gives the text files of the folder, which the assistant hands to
+`load_agent`, and the paths it leaves out: what is not UTF-8 text, links and submodules. It refuses a repository over
+100 MB and an agent over 1 MB, and gives up after `READ_AGENT_FOLDER_TIMEOUT_SECONDS` (60 by default). A git host whose
+certificate comes from the company's own authority needs `GIT_SSL_CAINFO` on `factory-builder-agent`, the path of a
+mounted file with the authorities to trust.
 
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
 answers 405 to any method other than GET on `/api/agents/<name>/files`. Without `file`, the page opens the need. It

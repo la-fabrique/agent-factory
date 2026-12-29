@@ -3,10 +3,11 @@ FROM ai-build-docker-agent:dev AS docker-agent
 
 # The assistant, served over AG-UI to the company's chat.
 FROM debian:bookworm-slim
-# HTTPS to the real LLM.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
+# HTTPS to the real LLM and to the git repositories; git and jq for the command that reads them.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git jq && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 1000 docker-agent && useradd -u 1000 -g docker-agent -M -s /usr/sbin/nologin docker-agent
 COPY --from=docker-agent /docker-agent /docker-agent
+COPY bin/read-agent-folder /usr/local/bin/read-agent-folder
 COPY factory-builder-agent.yaml /agents/factory-builder-agent.yaml
 # One skill per build step, loaded by Docker Agent from the home of the user it runs as.
 COPY skills/ /home/docker-agent/.agents/skills/
