@@ -105,7 +105,7 @@
         "id": "gitRepositories",
         "name": "Git repositories",
         "external": true,
-        "description": "Public git repositories where agent creators keep their agents, one folder each"
+        "description": "Git repositories where agent creators keep their agents and the factory backs them up"
       }
     ],
     "relationships": [
@@ -142,7 +142,7 @@
       {
         "from": "platformAdmin",
         "to": "factoryUi",
-        "description": "Browses and prepares agents, as a creator, with",
+        "description": "Prepares agents and declares backup repositories with",
         "technology": "Browser"
       },
       {
@@ -251,6 +251,24 @@
         "to": "factoryUi",
         "description": "Links agent creators to",
         "technology": "Browser link"
+      },
+      {
+        "from": "agentBackups",
+        "to": "gitRepositories",
+        "description": "Finds the agent, pushes a branch, opens a pull request in",
+        "technology": "HTTPS, GitHub REST API"
+      },
+      {
+        "from": "agentBackups",
+        "to": "vault",
+        "description": "Reads the access of a backup repository in",
+        "technology": "HTTP/JSON, KV API"
+      },
+      {
+        "from": "platformAdmin",
+        "to": "vault",
+        "description": "Enters the access of each backup repository in",
+        "technology": "Browser, OpenBao UI"
       }
     ]
   },

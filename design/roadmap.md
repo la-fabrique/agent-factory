@@ -365,6 +365,23 @@ Epics:
 
 - Update an agent from its repository
 
+### F15. Paul backs up his agent to the company's git repository
+
+Demo: a platform administrator configured the git repositories "agents-backup" and "hr-agents" for the backups. From
+the page of "support-rh", Paul backs it up: he chooses "hr-agents" and keeps the folder "support-rh" the factory
+proposes; the factory copies its need, its definition and its skill "maternity-leave", unchanged, to the branch
+"backup/support-rh" and gives him a link to the pull request. The agent stays published; the next backup reuses the
+folder where the repository holds the agent. In a factory with no repository configured, the page does not offer the
+backup.
+
+Requires: nothing.
+
+Hypotheses to resolve: none.
+
+Epics:
+
+- Back up an agent to a repository
+
 ## Journeys
 
 ### J1. Paul creates and publishes his agent, which Marie uses in the chat (on hold)

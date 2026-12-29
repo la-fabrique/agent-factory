@@ -23,7 +23,7 @@ it again.
 - Private repositories: later ([P21](../../architecture/README.md#open-points)).
 - Updating an agent of the factory from its repository: epic "Update an agent from its repository" (F14).
 - A button in the factory to load an agent: later, with the same rules.
-- Writing an agent of the factory to a repository.
+- Writing an agent of the factory to a repository: epic "Back up an agent to a repository" (F15).
 - Loading a skill alone: epic "Bring an existing skill" (B8).
 
 ## Business rules
