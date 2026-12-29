@@ -1,4 +1,4 @@
-import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
+import { isValidAgentName, invalidNameReason as reasonOfInvalidName } from '../../workspaces/index.ts';
 import { type Readiness, readinessOf } from '../domain/agent-state.ts';
 import type { Workspaces } from './ports.ts';
 
@@ -16,5 +16,4 @@ export class AgentReadiness {
     }
 }
 
-export const invalidNameReason = (name: string): string | undefined =>
-    isValidAgentName(name) ? undefined : `nom d'agent invalide « ${name} » : ${AGENT_NAME_RULE}`;
+export const invalidNameReason = (name: string): string | undefined => (isValidAgentName(name) ? undefined : reasonOfInvalidName(name));

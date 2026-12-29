@@ -39,8 +39,8 @@ export function createBackupRepositoriesHandler(repositories: ConfigureBackupRep
 
 async function configure(repositories: ConfigureBackupRepositories, name: string, declared: Json | undefined, response: Response): Promise<void> {
     const outcome = await repositories.configure(name, declared);
-    if ('refused' in outcome) sendJson(response, 400, { error: outcome.refused });
-    else sendJson(response, 200, outcome);
+    if (outcome.ok) sendJson(response, 200, { repository: outcome.repository });
+    else sendJson(response, 400, { error: outcome.reason });
 }
 
 async function withdraw(repositories: ConfigureBackupRepositories, name: string, response: Response): Promise<void> {

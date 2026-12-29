@@ -9,8 +9,8 @@ const agent = { definition: DEFINITION, files: new Map([[DEFINITION, 'v1']]) };
 
 const filesOf = (files: Record<string, string>) => new Map(Object.entries(files).map(([path, content]) => [path, blobIdOf(content)]));
 const stateOf = (onDefault: Record<string, string>, onBackup?: Record<string, string>, pullRequest?: string, message = ''): RepositoryState => ({
-    defaultBranch: { name: 'main', commit: 'main-1', files: filesOf(onDefault) },
-    ...(onBackup === undefined ? {} : { backupBranch: { commit: 'backup-1', message, files: filesOf(onBackup) } }),
+    defaultBranch: { name: 'main', commit: 'main-1', tree: 'main-tree', files: filesOf(onDefault) },
+    ...(onBackup === undefined ? {} : { backupBranch: { commit: 'backup-1', tree: 'backup-tree', message, files: filesOf(onBackup) } }),
     pullRequest
 });
 const refusalOf = (state: RepositoryState, folder: string): string => {
@@ -59,19 +59,19 @@ describe('the folder of a backup', () => {
 
 describe('the folder where a repository holds the agent', () => {
     it('is the one of its definition, on the default branch or on its backup branch', () => {
-        assert.deepEqual(heldFolderOf(stateOf({ 'README.md': 'r' }), DEFINITION), { folder: undefined });
-        assert.deepEqual(heldFolderOf(stateOf({ 'agents/hr/support-rh.yaml': 'v' }), DEFINITION), { folder: 'agents/hr' });
-        assert.deepEqual(heldFolderOf(stateOf({}, { 'hr/support-rh.yaml': 'v' }, 'pr'), DEFINITION), { folder: 'hr' });
-        assert.deepEqual(heldFolderOf(stateOf({}, { 'hr/support-rh.yaml': 'v' }), DEFINITION), { folder: 'hr' });
+        assert.deepEqual(heldFolderOf(stateOf({ 'README.md': 'r' }), DEFINITION), { ok: true, folder: undefined });
+        assert.deepEqual(heldFolderOf(stateOf({ 'agents/hr/support-rh.yaml': 'v' }), DEFINITION), { ok: true, folder: 'agents/hr' });
+        assert.deepEqual(heldFolderOf(stateOf({}, { 'hr/support-rh.yaml': 'v' }, 'pr'), DEFINITION), { ok: true, folder: 'hr' });
+        assert.deepEqual(heldFolderOf(stateOf({}, { 'hr/support-rh.yaml': 'v' }), DEFINITION), { ok: true, folder: 'hr' });
     });
 
     it('is not told by another agent whose name ends the same way', () => {
-        assert.deepEqual(heldFolderOf(stateOf({ 'x/new-support-rh.yaml': 'v' }), DEFINITION), { folder: undefined });
+        assert.deepEqual(heldFolderOf(stateOf({ 'x/new-support-rh.yaml': 'v' }), DEFINITION), { ok: true, folder: undefined });
     });
 
     it('is the one of the default branch once the pull request is merged and the folder moved', () => {
         const [moved, before] = [{ 'new/support-rh.yaml': 'v' }, { 'old/support-rh.yaml': 'v' }];
-        assert.deepEqual(heldFolderOf(stateOf(moved, before), DEFINITION), { folder: 'new' });
+        assert.deepEqual(heldFolderOf(stateOf(moved, before), DEFINITION), { ok: true, folder: 'new' });
         assert.match(JSON.stringify(heldFolderOf(stateOf(moved, before, 'pr'), DEFINITION)), /plusieurs dossiers/);
     });
 
@@ -81,7 +81,7 @@ describe('the folder where a repository holds the agent', () => {
     });
 
     it('is the outer one when the agent keeps a copy of its definition', () => {
-        assert.deepEqual(heldFolderOf(stateOf({ 'a/support-rh.yaml': 'v', 'a/old/support-rh.yaml': 'v' }), DEFINITION), { folder: 'a' });
+        assert.deepEqual(heldFolderOf(stateOf({ 'a/support-rh.yaml': 'v', 'a/old/support-rh.yaml': 'v' }), DEFINITION), { ok: true, folder: 'a' });
     });
 });
 
@@ -92,7 +92,7 @@ describe('an agent still being described, without a definition', () => {
 
     it('is backed up again to the folder its branch records, merged or not', () => {
         for (const state of [stateOf({}, own, 'pr', message), stateOf(own, own, undefined, message)]) {
-            assert.deepEqual(heldFolderOf(state, 'x.yaml'), { folder: 'hr/x' });
+            assert.deepEqual(heldFolderOf(state, 'x.yaml'), { ok: true, folder: 'hr/x' });
             assert.equal(planBackup(state, 'hr/x', described).status, 'planned');
         }
     });
@@ -103,7 +103,7 @@ describe('an agent still being described, without a definition', () => {
     });
 
     it('ignores a recorded folder that leaves the repository', () => {
-        assert.deepEqual(heldFolderOf(stateOf({}, own, 'pr', commitMessageOf('Back up', '../x')), 'x.yaml'), { folder: undefined });
+        assert.deepEqual(heldFolderOf(stateOf({}, own, 'pr', commitMessageOf('Back up', '../x')), 'x.yaml'), { ok: true, folder: undefined });
     });
 });
 
@@ -112,7 +112,7 @@ describe('the commit of a backup', () => {
         const state = stateOf({ 'README.md': 'r', 'hr/support-rh.yaml': 'v0', 'hr/old.md': 'o' });
         assert.deepEqual(planBackup(state, 'hr', agent), {
             status: 'planned',
-            commit: { base: 'main-1', parents: ['main-1'], changes: { written: new Map([['hr/support-rh.yaml', 'v1']]), removed: ['hr/old.md'] } }
+            commit: { baseTree: 'main-tree', parents: ['main-1'], changes: { written: new Map([['hr/support-rh.yaml', 'v1']]), removed: ['hr/old.md'] } }
         });
     });
 
@@ -123,13 +123,13 @@ describe('the commit of a backup', () => {
     it('follows the backup branch while its pull request is open', () => {
         const plan = planBackup(stateOf({}, { 'hr/support-rh.yaml': 'v0' }, 'pr'), 'hr', agent);
         assert.ok(plan.status === 'planned');
-        assert.deepEqual([plan.commit.base, plan.commit.parents], ['backup-1', ['backup-1']]);
+        assert.deepEqual([plan.commit.baseTree, plan.commit.parents], ['backup-tree', ['backup-1']]);
     });
 
     it('takes in the default branch once the pull request is merged or closed', () => {
         const plan = planBackup(stateOf({ 'hr/support-rh.yaml': 'v0' }, { 'hr/support-rh.yaml': 'v0' }), 'hr', agent);
         assert.ok(plan.status === 'planned');
-        assert.deepEqual([plan.commit.base, plan.commit.parents], ['main-1', ['backup-1', 'main-1']]);
+        assert.deepEqual([plan.commit.baseTree, plan.commit.parents], ['main-tree', ['backup-1', 'main-1']]);
     });
 
     it('is not made when nothing changes', () => {
@@ -146,16 +146,19 @@ describe('a repository a platform administrator declares', () => {
     it('is kept by the address of its page', () => {
         for (const address of ['https://github.com/acme/hr-agents', 'https://github.com/acme/hr-agents.git', ' https://github.com/acme/hr-agents/ '])
             assert.deepEqual(repositoryOf('hr-agents', { host: 'github', address }), {
-                name: 'hr-agents',
-                host: 'github',
-                address: 'https://github.com/acme/hr-agents'
+                ok: true,
+                repository: { name: 'hr-agents', host: 'github', address: 'https://github.com/acme/hr-agents' }
             });
     });
 
     it('is refused with an unusable name, host or address', () => {
         const address = 'https://github.com/acme/hr-agents';
-        assert.match(String(repositoryOf('../hr', { host: 'github', address })), /nom de dépôt invalide/);
-        assert.match(String(repositoryOf('hr', { host: 'svn', address })), /hébergeur git inconnu/);
+        const reasonOf = (name: string, declared: { host: string; address: string }): string => {
+            const outcome = repositoryOf(name, declared);
+            return outcome.ok ? assert.fail(`not refused: ${name}`) : outcome.reason;
+        };
+        assert.match(reasonOf('../hr', { host: 'github', address }), /nom de dépôt invalide/);
+        assert.match(reasonOf('hr', { host: 'svn', address }), /hébergeur git inconnu/);
         for (const wrong of [
             'http://github.com/acme/hr',
             'https://user:secret@github.com/acme/hr',
@@ -163,6 +166,6 @@ describe('a repository a platform administrator declares', () => {
             'https://github.com/a/b/c',
             `${address}?x=1`
         ])
-            assert.match(String(repositoryOf('hr', { host: 'github', address: wrong })), /adresse de dépôt invalide/, wrong);
+            assert.match(reasonOf('hr', { host: 'github', address: wrong }), /adresse de dépôt invalide/, wrong);
     });
 });

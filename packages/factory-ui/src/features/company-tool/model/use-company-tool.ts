@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type CompanyTool, openCompanyTool } from '../../../shared/api/factory.ts';
+import { messageOf } from '../../../shared/model/message-of.ts';
 
 export type OpenedCompanyTool =
     | { status: 'loading' }
@@ -8,8 +9,6 @@ export type OpenedCompanyTool =
 
 /** The tool named by the address /tools/<name>. */
 export const toolNameOf = (location: Pick<Location, 'pathname'>): string => decodeURIComponent(location.pathname.split('/')[2] ?? '');
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function useCompanyTool(name: string): OpenedCompanyTool {
     const [opened, setOpened] = useState<OpenedCompanyTool>({ status: 'loading' });

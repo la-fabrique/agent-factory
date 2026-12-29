@@ -34,19 +34,14 @@ export async function withdrawCompanyTool(name: string): Promise<void> {
     await removeCompanyTool(name);
 }
 
-// A tool withdrawn by a scenario is no longer in the registry: its access is removed all the same.
-const enteredByScenarios = new Set<string>();
-
 /** Enters the values of a company tool's variables, as the IT does in the vault. */
-export async function enterAccess(tool: string, values: Record<string, string>): Promise<void> {
-    enteredByScenarios.add(tool);
-    await companyToolAccess.enter(tool, values);
-}
+export const enterAccess = (tool: string, values: Record<string, string>): Promise<void> => companyToolAccess.enter(tool, values);
 
 export const removeAccess = (tool: string): Promise<void> => companyToolAccess.remove(tool);
 
 /** Removes what scenarios prepared, in the registry and in the vault: the company's own tools stay. */
 export async function removeScenarioTools(): Promise<void> {
-    for (const tool of new Set([...(await removeScenarioCompanyTools()), ...enteredByScenarios])) await removeAccess(tool);
-    enteredByScenarios.clear();
+    for (const tool of await removeScenarioCompanyTools()) await removeAccess(tool);
+    // A tool withdrawn by a scenario is no longer in the registry: its access is removed all the same.
+    await companyToolAccess.removeEntered();
 }

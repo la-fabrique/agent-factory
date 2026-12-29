@@ -56,7 +56,7 @@ describe('what the backups ask other systems', () => {
     it('reads the branches of a repository, the backup branch missing', async () => {
         answers = withDefaultBranch();
         assert.deepEqual(await new GitHubHost(1000).read(repository(), 'backup/x'), {
-            defaultBranch: { name: 'main', commit: 'c1', files: new Map([['hr/a.md', 'b1']]) },
+            defaultBranch: { name: 'main', commit: 'c1', tree: 't1', files: new Map([['hr/a.md', 'b1']]) },
             backupBranch: undefined,
             pullRequest: undefined
         });
@@ -70,7 +70,6 @@ describe('what the backups ask other systems', () => {
 
     it('adds a commit to an existing branch without rewriting it', async () => {
         answers = {
-            [`GET ${REPO}/git/commits/c1`]: ok({ tree: { sha: 't1' } }),
             [`POST ${REPO}/git/trees`]: { status: 201, body: { sha: 't9' } },
             [`POST ${REPO}/git/commits`]: { status: 201, body: { sha: 'c9' } },
             [`PATCH ${REPO}/git/refs/heads/backup/x`]: ok({})
@@ -79,12 +78,12 @@ describe('what the backups ask other systems', () => {
         await new GitHubHost(1000).write(repository(), {
             branch: 'backup/x',
             isNew: false,
-            commit: { base: 'c1', parents: ['c0', 'c1'], changes },
+            commit: { baseTree: 't1', parents: ['c0', 'c1'], changes },
             message: 'm'
         });
         const file = { mode: '100644', type: 'blob' };
         assert.deepEqual(
-            received.slice(1).map(({ body }) => body),
+            received.map(({ body }) => body),
             [
                 {
                     base_tree: 't1',

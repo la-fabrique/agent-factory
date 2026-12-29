@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BackupRepository, DEFAULT_BRANCH, type Pull, type TreeEntry } from './backup-repository.ts';
+import { HOST } from './certificate.ts';
 import { readJson, send } from './json.ts';
 
 export const OWNER = 'company';
@@ -20,12 +21,11 @@ export async function serveGitHub(request: IncomingMessage, url: URL, response: 
     const repository = repositories.get(name);
     // Silent: the connection stays open, without an answer.
     if (repository?.isSilent) return;
-    const { status, body } = await answerOf(request, url, { repository, path });
+    const { status, body } = await answerOf(request, url, repository, path);
     send(response, status, body);
 }
 
-async function answerOf(request: IncomingMessage, url: URL, asked: { repository: BackupRepository | undefined; path: string }): Promise<Answer> {
-    const { repository, path } = asked;
+async function answerOf(request: IncomingMessage, url: URL, repository: BackupRepository | undefined, path: string): Promise<Answer> {
     if (repository === undefined) return NOT_FOUND;
     if (request.headers.authorization !== `Bearer ${repository.token}`) return { status: 401, body: { message: 'Bad credentials' } };
     if (request.method === 'GET') return read(repository, path, url.searchParams);
@@ -88,16 +88,17 @@ const shown = ({ name }: BackupRepository, pull: Pull) => ({
     ...pull,
     head: { ref: pull.head },
     base: { ref: pull.base },
-    html_url: `https://git.dev.internal/${OWNER}/${name}/pull/${pull.number}`
+    html_url: `https://${HOST}/${OWNER}/${name}/pull/${pull.number}`
 });
-
-export async function removeBackupRepositories(): Promise<void> {
-    repositories.clear();
-    await BackupRepository.removeAll();
-}
 
 /** What the scenarios set up and read; false when the route is not one of these. */
 export async function controlBackupRepositories(request: IncomingMessage, response: ServerResponse): Promise<boolean> {
+    if (`${request.method} ${request.url}` === 'DELETE /backup-repositories') {
+        repositories.clear();
+        await BackupRepository.removeAll();
+        send(response, 200, {});
+        return true;
+    }
     const [, name = '', merge] = CONTROL.exec(request.url ?? '') ?? [];
     const route = `${request.method}${merge ?? ''}`;
     if (name === '') return false;

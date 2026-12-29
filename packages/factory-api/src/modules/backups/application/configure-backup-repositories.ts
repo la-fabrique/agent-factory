@@ -14,11 +14,10 @@ export class ConfigureBackupRepositories {
     }
 
     /** Adds the repository or replaces the one of the same name; gives why when it cannot. */
-    async configure(name: string, declared: Json | undefined): Promise<{ repository: BackupRepository } | { refused: string }> {
-        const repository = repositoryOf(name, declared);
-        if (typeof repository === 'string') return { refused: repository };
-        await this.storage.save(repository);
-        return { repository };
+    async configure(name: string, declared: Json | undefined): Promise<ReturnType<typeof repositoryOf>> {
+        const outcome = repositoryOf(name, declared);
+        if (outcome.ok) await this.storage.save(outcome.repository);
+        return outcome;
     }
 
     /** What was backed up there stays there. False when there is no such repository. */

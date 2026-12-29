@@ -14,7 +14,6 @@ const FILE = { mode: '100644', type: 'blob' };
 export class GitHubHost implements GitHost {
     private readonly timeoutMs: number;
 
-    /** timeoutMs: how long each call may last. */
     constructor(timeoutMs: number) {
         this.timeoutMs = timeoutMs;
     }
@@ -29,14 +28,13 @@ export class GitHubHost implements GitHost {
             api.get<PullRequest[]>(`/pulls?${open}`)
         ]);
         if (defaultBranch === undefined) throw new BackupFailure("le dépôt n'a pas de branche par défaut : il faut y créer un premier fichier");
-        const { commit, files } = defaultBranch;
-        return { defaultBranch: { name, commit, files }, backupBranch, pullRequest: pullRequests[0]?.html_url };
+        const { commit, tree, files } = defaultBranch;
+        return { defaultBranch: { name, commit, tree, files }, backupBranch, pullRequest: pullRequests[0]?.html_url };
     }
 
     async write(repository: OpenedRepository, backup: { branch: string; isNew: boolean; commit: BackupCommit; message: string }): Promise<void> {
         const api = this.apiOf(repository);
-        const { base, parents, changes } = backup.commit;
-        const { sha: baseTree } = (await api.get<Commit>(`/git/commits/${base}`)).tree;
+        const { baseTree, parents, changes } = backup.commit;
         const tree = await api.send<Tree>('POST', '/git/trees', {
             base_tree: baseTree,
             tree: [
@@ -68,5 +66,5 @@ async function branchOf(api: GitHubApi, name: string): Promise<(Branch & { messa
     const listed = await api.get<Tree>(`/git/trees/${tree.sha}?recursive=1`);
     // Part of the files unseen, the backup could take the folder of another agent.
     if (listed.truncated) throw new BackupFailure('le dépôt contient trop de fichiers pour y chercher les agents');
-    return { commit, message, files: new Map(listed.tree.filter(entry => entry.type !== 'tree').map(entry => [entry.path, entry.sha])) };
+    return { commit, tree: tree.sha, message, files: new Map(listed.tree.filter(entry => entry.type !== 'tree').map(entry => [entry.path, entry.sha])) };
 }

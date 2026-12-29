@@ -24,3 +24,9 @@ export async function send(path: string, init?: RequestInit): Promise<Response> 
 export async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
     return (await (await send(path, init)).json()) as T;
 }
+
+export const sending = (method: string, body: unknown): RequestInit => ({
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+});

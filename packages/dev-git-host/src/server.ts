@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createServer as createSecureServer } from 'node:https';
-import { makeCertificate } from './certificate.ts';
-import { controlBackupRepositories, removeBackupRepositories, serveGitHub } from './github.ts';
+import { HOST, makeCertificate } from './certificate.ts';
+import { controlBackupRepositories, serveGitHub } from './github.ts';
 import { serveGit } from './http-backend.ts';
 import { readJson, send } from './json.ts';
 import { REPOSITORY_PATH, type RepositoryContent, removeRepository, writeRepository } from './repository.ts';
@@ -19,7 +19,7 @@ createServer((request, response) => {
 }).listen(8080);
 
 function git(request: IncomingMessage, response: ServerResponse): void {
-    const url = new URL(request.url ?? '/', 'https://git.dev.internal');
+    const url = new URL(request.url ?? '/', `https://${HOST}`);
     if (url.pathname.startsWith('/api/v3/')) {
         void serveGitHub(request, url, response).catch(error => send(response, 500, { message: String(error) }));
         return;
@@ -46,9 +46,6 @@ async function control(request: IncomingMessage, response: ServerResponse): Prom
         state = 'missing';
         requestCount = 0;
         send(response, 200, { state });
-    } else if (route === 'DELETE /backup-repositories') {
-        await removeBackupRepositories();
-        send(response, 200, {});
     } else if (!(await controlBackupRepositories(request, response))) send(response, 404, { error: `${route}: unknown route` });
 }
 

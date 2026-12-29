@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { type BackupDestination, type BackupDone, backUpAgent, readBackupDestination } from '../../../shared/api/backups.ts';
 import { messageOf } from '../../../shared/model/message-of.ts';
 
-export type BackupStep =
+type BackupStep =
     | { status: 'reading' }
     /** refusal: why the last attempt copied nothing. */
     | { status: 'to-confirm'; destination: BackupDestination; refusal?: string }

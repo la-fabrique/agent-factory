@@ -1,20 +1,21 @@
 import { createHash } from 'node:crypto';
 import { agentAmong, type BranchFiles, folderOf, foldersHolding, occupiedReason } from './backup-folder.ts';
 
-export type Branch = { commit: string; files: BranchFiles };
+/** tree: the id of the tree of its commit. */
+export type Branch = { commit: string; tree: string; files: BranchFiles };
 
 /** The repository as a backup of the agent finds it. pullRequest: the address of the open one, undefined without one. */
 export type RepositoryState = { defaultBranch: Branch & { name: string }; backupBranch?: Branch & { message: string }; pullRequest?: string };
 
 /** The agent to back up: its files by path in the workspace, definition being the path of its definition there. */
-export type AgentToBackUp = { definition: string; files: ReadonlyMap<string, string> };
+type AgentToBackUp = { definition: string; files: ReadonlyMap<string, string> };
 
 export type FolderChanges = { written: Map<string, string>; removed: string[] };
 
-/** The commit a backup adds: the tree of base with the changes, after the parents. */
-export type BackupCommit = { base: string; parents: string[]; changes: FolderChanges };
+/** The commit a backup adds: the tree baseTree with the changes, after the parents. */
+export type BackupCommit = { baseTree: string; parents: string[]; changes: FolderChanges };
 
-export type BackupPlan = { status: 'planned'; commit: BackupCommit } | { status: 'up-to-date' } | { status: 'refused'; reason: string };
+type BackupPlan = { status: 'planned'; commit: BackupCommit } | { status: 'up-to-date' } | { status: 'refused'; reason: string };
 
 export const backupBranchOf = (agent: string): string => `backup/${agent}`;
 
@@ -29,17 +30,17 @@ function recordedFolderOf({ backupBranch }: RepositoryState): string | undefined
 }
 
 /** Where the repository holds the agent: undefined when it does not; refused when a backup cannot tell or go there. */
-export function heldFolderOf(state: RepositoryState, definition: string): { folder?: string } | { refused: string } {
+export function heldFolderOf(state: RepositoryState, definition: string): { ok: true; folder?: string } | { ok: false; reason: string } {
     const onDefault = foldersHolding(state.defaultBranch.files, definition);
     const onBackup = state.backupBranch === undefined ? [] : foldersHolding(state.backupBranch.files, definition);
     // Once its pull request is merged or closed, the backup branch tells where the agent was, not where it is.
     const merged = state.pullRequest === undefined && onDefault.length > 0;
     const folders = [...new Set(merged ? onDefault : [...onDefault, ...onBackup])];
     if (folders.length > 1) {
-        return { refused: `le dépôt contient l'agent dans plusieurs dossiers (${folders.map(shown).join(', ')}) : n'en gardez qu'un dans le dépôt` };
+        return { ok: false, reason: `le dépôt contient l'agent dans plusieurs dossiers (${folders.map(shown).join(', ')}) : n'en gardez qu'un dans le dépôt` };
     }
-    if (folders[0] === '') return { refused: "le dépôt contient l'agent à sa racine : déplacez-le dans un dossier du dépôt" };
-    return { folder: folders[0] ?? recordedFolderOf(state) };
+    if (folders[0] === '') return { ok: false, reason: "le dépôt contient l'agent à sa racine : déplacez-le dans un dossier du dépôt" };
+    return { ok: true, folder: folders[0] ?? recordedFolderOf(state) };
 }
 
 /** What makes the folder equal to the workspace. */
@@ -54,7 +55,7 @@ export function planBackup(state: RepositoryState, folder: string, agent: AgentT
         return { status: 'refused', reason: `le dossier « ${folder} » du dépôt contient aussi l'agent « ${other} » : séparez-les dans le dépôt` };
     }
     if (changes.written.size === 0 && changes.removed.length === 0) return { status: 'up-to-date' };
-    return { status: 'planned', commit: { base: base.commit, parents, changes } };
+    return { status: 'planned', commit: { baseTree: base.tree, parents, changes } };
 }
 
 // Files that others added to the default branch since are not the agent's to replace.

@@ -1,7 +1,6 @@
+import { callVault, type VaultAccess } from '../../../shared/vault-access.ts';
 import type { RepositoryAccess } from '../application/ports.ts';
 import { BackupFailure } from '../domain/backup-failure.ts';
-
-export type VaultAccess = { url: URL; token: string; mount: string };
 
 const TIMEOUT_MS = 10_000;
 
@@ -14,9 +13,7 @@ export class OpenBaoRepositoryAccess implements RepositoryAccess {
     }
 
     async of(repository: string): Promise<string> {
-        const url = new URL(`v1/${this.vault.mount}/data/${encodeURIComponent(repository)}`, this.vault.url);
-        const headers = { 'X-Vault-Token': this.vault.token };
-        const response = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => undefined);
+        const response = await callVault(this.vault, `data/${encodeURIComponent(repository)}`, TIMEOUT_MS);
         if (response === undefined) throw new BackupFailure('le coffre qui garde les accès aux dépôts ne répond pas');
         if (response.status !== 404 && !response.ok)
             throw new BackupFailure(`le coffre qui garde les accès aux dépôts a refusé de répondre (HTTP ${response.status})`);

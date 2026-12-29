@@ -3,7 +3,12 @@ import { itTokenFor } from './oidc.ts';
 
 const vaultUrl = process.env.VAULT_URL ?? 'http://localhost:8200';
 
-export type AccessMount = { enter: (name: string, values: Record<string, string>) => Promise<void>; remove: (name: string) => Promise<void> };
+type AccessMount = {
+    enter: (name: string, values: Record<string, string>) => Promise<void>;
+    remove: (name: string) => Promise<void>;
+    /** Removes what was entered since the last call, so that no scenario leaves an access to the next one. */
+    removeEntered: () => Promise<void>;
+};
 
 type Keeper = { mount: string; role: string; person: string };
 
@@ -15,16 +20,23 @@ export function accessMount(keeper: Keeper): AccessMount {
             headers: { 'x-vault-token': await vaultTokenOf(keeper), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
             ...(body === undefined ? {} : { body })
         });
-    return {
+    const entered = new Set<string>();
+    const mount: AccessMount = {
         async enter(name, values) {
+            entered.add(name);
             const response = await call('POST', `data/${encodeURIComponent(name)}`, JSON.stringify({ data: values }));
             if (!response.ok) throw new Error(`vault: access of ${name} not entered: HTTP ${response.status} ${await response.text()}`);
         },
         async remove(name) {
             const response = await call('DELETE', `metadata/${encodeURIComponent(name)}`);
             if (!response.ok && response.status !== 404) throw new Error(`vault: access of ${name} not removed: HTTP ${response.status}`);
+            entered.delete(name);
+        },
+        async removeEntered() {
+            for (const name of entered) await mount.remove(name);
         }
     };
+    return mount;
 }
 
 // The vault gives the person a short-lived token of its own against their Keycloak token: one sign-in per call, as the

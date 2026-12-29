@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type CompanyTool, listCompanyTools } from '../../../shared/api/factory.ts';
+import { messageOf } from '../../../shared/model/message-of.ts';
 
 export type McpServersList =
     | { status: 'loading' }
     | { status: 'listed'; servers: CompanyTool[] }
     | { status: 'unavailable'; reason: string; retry: () => void };
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function useMcpServers(): McpServersList {
     const [list, setList] = useState<McpServersList>({ status: 'loading' });

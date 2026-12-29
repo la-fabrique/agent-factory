@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, readFileSync } from 'node:fs';
 
-const HOST = 'git.dev.internal';
+export const HOST = 'git.dev.internal';
 const KEY_FILE = '/tmp/git-host.key';
 const CERTIFICATE_FILE = '/tmp/git-host.pem';
 

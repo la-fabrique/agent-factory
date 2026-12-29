@@ -30,7 +30,7 @@ type Setup = { configured?: BackupRepository[]; state?: Partial<RepositoryState>
 function factory({ configured = [HR_AGENTS], state = {}, read }: Setup = {}) {
     const calls: unknown[] = [];
     const host: GitHost = {
-        read: read ?? (async () => ({ defaultBranch: { name: 'main', commit: 'main-1', files: new Map() }, ...state })),
+        read: read ?? (async () => ({ defaultBranch: { name: 'main', commit: 'main-1', tree: 'main-tree', files: new Map() }, ...state })),
         write: async (repository, backup) => void calls.push(['write', repository.access, backup]),
         openPullRequest: async (_, request) => {
             calls.push(['pull-request', request]);
@@ -71,7 +71,11 @@ describe('backing up an agent', () => {
                 {
                     branch: 'backup/support-rh',
                     isNew: true,
-                    commit: { base: 'main-1', parents: ['main-1'], changes: { written: new Map([['hr/support-rh/support-rh.yaml', 'v1']]), removed: [] } },
+                    commit: {
+                        baseTree: 'main-tree',
+                        parents: ['main-1'],
+                        changes: { written: new Map([['hr/support-rh/support-rh.yaml', 'v1']]), removed: [] }
+                    },
                     message: `Back up the agent support-rh\n\n${text}\n\nBackup-Folder: hr/support-rh`
                 }
             ],
@@ -80,7 +84,7 @@ describe('backing up an agent', () => {
     });
 
     it('keeps the open pull request', async () => {
-        const backupBranch = { commit: 'backup-1', message: '', files: new Map([['support-rh/support-rh.yaml', 'other']]) };
+        const backupBranch = { commit: 'backup-1', tree: 'backup-tree', message: '', files: new Map([['support-rh/support-rh.yaml', 'other']]) };
         const { calls, backUp } = factory({ state: { backupBranch, pullRequest: 'https://github.com/acme/hr-agents/pull/7' } });
         const { body } = await backUp('support-rh', { repository: 'hr-agents' });
         assert.deepEqual(body, { status: 'backed-up', pullRequest: 'https://github.com/acme/hr-agents/pull/7' });
@@ -88,7 +92,7 @@ describe('backing up an agent', () => {
     });
 
     it('is refused, and writes nothing, without a repository, a file, or the folder the repository holds the agent in', async () => {
-        const held = { defaultBranch: { name: 'main', commit: 'c', files: new Map([['hr/support-rh.yaml', 'x']]) } };
+        const held = { defaultBranch: { name: 'main', commit: 'c', tree: 't', files: new Map([['hr/support-rh.yaml', 'x']]) } };
         for (const [setup, agent, body, reason] of [
             [{ configured: [] }, 'support-rh', { repository: 'hr-agents' }, /aucun dépôt de sauvegarde/],
             [{}, 'support-rh', { repository: 'paul-agents' }, /« paul-agents » n'est pas configuré/],

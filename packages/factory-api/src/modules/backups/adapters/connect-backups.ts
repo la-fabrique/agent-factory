@@ -1,9 +1,10 @@
 import type { Pool } from 'pg';
+import type { VaultAccess } from '../../../shared/vault-access.ts';
 import { BackUpAgent } from '../application/back-up-agent.ts';
 import { ConfigureBackupRepositories } from '../application/configure-backup-repositories.ts';
 import type { WorkspaceFiles } from '../application/ports.ts';
 import { GitHubHost } from './github-host.ts';
-import { OpenBaoRepositoryAccess, type VaultAccess } from './openbao-repository-access.ts';
+import { OpenBaoRepositoryAccess } from './openbao-repository-access.ts';
 import { PostgresBackupRepositories } from './postgres-backup-repositories.ts';
 
 export type BackupsConfig = { database: Pool; vault: VaultAccess; workspaces: WorkspaceFiles; gitHostTimeoutMs: number };

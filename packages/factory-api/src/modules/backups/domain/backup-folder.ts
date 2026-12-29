@@ -1,7 +1,7 @@
 /** The files of a branch: the git blob id of each, by path. */
 export type BranchFiles = ReadonlyMap<string, string>;
 
-export type FolderOutcome = { ok: true; folder: string } | { ok: false; reason: string };
+type FolderOutcome = { ok: true; folder: string } | { ok: false; reason: string };
 
 // What git servers and the file systems of those who clone the repository accept.
 const MAX_SEGMENT_BYTES = 255;

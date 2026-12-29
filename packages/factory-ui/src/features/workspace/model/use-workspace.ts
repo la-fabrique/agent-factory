@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listWorkspaceFiles, readWorkspaceFile } from '../../../shared/api/factory.ts';
+import { messageOf } from '../../../shared/model/message-of.ts';
 import { firstFileOf } from './workspace-files.ts';
 
 type Loaded<T> = { status: 'loading' } | { status: 'unavailable'; reason: string; retry: () => void } | ({ status: 'loaded' } & T);
 
 export type WorkspaceFiles = Loaded<{ files: string[] }>;
 export type OpenedFile = Loaded<{ content: string }>;
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The agent and the file are read from the address: each file Paul opens is a link he can share. */
 export function workspaceAddressOf(location: Location): { agent: string; file?: string } {

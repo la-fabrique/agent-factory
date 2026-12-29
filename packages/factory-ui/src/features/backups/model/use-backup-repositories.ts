@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { type BackupRepository, configureBackupRepository, listBackupRepositories, withdrawBackupRepository } from '../../../shared/api/backups.ts';
 import { messageOf } from '../../../shared/model/message-of.ts';
 
-export type BackupRepositoriesList =
+type BackupRepositoriesList =
     | { status: 'loading' }
     | { status: 'listed'; repositories: BackupRepository[] }
     | { status: 'unavailable'; reason: string; retry: () => void };

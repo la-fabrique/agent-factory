@@ -1,13 +1,9 @@
-import { slugOf } from '../../../shared/slug.ts';
+import { isSlugName, SLUG_NAME_MAX_LENGTH as MAX_LENGTH, SLUG_NAME_RULE, slugOf } from '../../../shared/slug.ts';
 
-// Used as a folder name where the agent runs and as the agent's name in the registry: no path or special character may get
-// through.
-const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const MAX_LENGTH = 63;
+// Used as a folder name where the agent runs and as the agent's name in the registry.
+export const isValidAgentName = isSlugName;
 
-export const isValidAgentName = (name: string): boolean => NAME.test(name);
-
-export const AGENT_NAME_RULE = 'minuscules, chiffres et tirets, 63 caractères au plus, sans tiret au début';
+export const AGENT_NAME_RULE = SLUG_NAME_RULE;
 
 export const invalidNameReason = (name: string): string => `nom d'agent invalide « ${name} » : ${AGENT_NAME_RULE}`;
 

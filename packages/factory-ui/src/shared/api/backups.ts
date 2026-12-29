@@ -1,5 +1,5 @@
 // Copy of the factory-api contract: a package does not import another package.
-import { readJson, send } from './http.ts';
+import { readJson, send, sending } from './http.ts';
 
 /** A repository of the company agents are backed up to; its access stays in the vault. */
 export type BackupRepository = { name: string; address: string };
@@ -12,12 +12,6 @@ export type BackupDone = { status: 'backed-up' | 'up-to-date'; pullRequest?: str
 
 const repositoryPath = (name: string): string => `/api/backup-repositories/${encodeURIComponent(name)}`;
 const backupPath = (agent: string): string => `/api/agents/${encodeURIComponent(agent)}/backup`;
-
-const sending = (method: string, body: unknown): RequestInit => ({
-    method,
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body)
-});
 
 export async function listBackupRepositories(): Promise<BackupRepository[]> {
     return (await readJson<{ repositories: BackupRepository[] }>('/api/backup-repositories')).repositories;

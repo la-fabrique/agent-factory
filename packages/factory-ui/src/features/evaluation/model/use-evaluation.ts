@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type Evaluation, readEvaluation } from '../../../shared/api/factory.ts';
+import { messageOf } from '../../../shared/model/message-of.ts';
 
 export type LoadedEvaluation =
     | { status: 'loading' }
@@ -8,8 +9,6 @@ export type LoadedEvaluation =
 
 /** The agent is read from the address, /agents/<name>/evaluation: Paul can share the link. */
 export const evaluatedAgentOf = (location: Location): string => decodeURIComponent(location.pathname.replace(/^\/agents\/([^/]+)\/evaluation$/, '$1'));
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function useEvaluation(agent: string): LoadedEvaluation {
     const [loaded, setLoaded] = useState<LoadedEvaluation>({ status: 'loading' });

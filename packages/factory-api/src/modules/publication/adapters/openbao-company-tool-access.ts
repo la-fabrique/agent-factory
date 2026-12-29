@@ -1,6 +1,5 @@
+import { callVault, type VaultAccess } from '../../../shared/vault-access.ts';
 import type { CompanyToolAccess } from '../application/ports.ts';
-
-export type VaultAccess = { url: URL; token: string; mount: string };
 
 // The subkeys endpoint of a version 2 key/value mount gives the names of an entry's keys with null values: the factory
 // learns which access the IT entered without ever receiving it.
@@ -12,8 +11,7 @@ export class OpenBaoCompanyToolAccess implements CompanyToolAccess {
     }
 
     async enteredVariablesOf(tool: string): Promise<string[]> {
-        const url = new URL(`v1/${this.vault.mount}/subkeys/${encodeURIComponent(tool)}?depth=1`, this.vault.url);
-        const response = await fetch(url, { headers: { 'X-Vault-Token': this.vault.token } }).catch(() => undefined);
+        const response = await callVault(this.vault, `subkeys/${encodeURIComponent(tool)}?depth=1`);
         if (response === undefined) throw new Error('vault unreachable');
         if (response.status === 404) return [];
         if (!response.ok) throw new Error(`vault unavailable (HTTP ${response.status})`);

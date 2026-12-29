@@ -4,7 +4,7 @@ import { backupBranchOf, commitMessageOf, heldFolderOf, planBackup, type Reposit
 import type { BackupRepository, GitHostKind } from '../domain/backup-repository.ts';
 import type { BackupRepositoryStorage, GitHost, OpenedRepository, RepositoryAccess, WorkspaceFiles } from './ports.ts';
 
-export type BackupDependencies = {
+type BackupDependencies = {
     repositories: BackupRepositoryStorage;
     access: RepositoryAccess;
     hosts: Record<GitHostKind, GitHost>;
@@ -15,9 +15,9 @@ type NotDone = { status: 'unknown-agent' } | { status: 'refused'; reason: string
 
 /** Where a backup would go; the folder is fixed when the repository already holds the agent. */
 export type BackupDestination = { repository: string; folder: string; isFolderFixed: boolean; branch: string };
-export type DestinationOutcome = { status: 'found'; destination: BackupDestination } | NotDone;
+type DestinationOutcome = { status: 'found'; destination: BackupDestination } | NotDone;
 
-export type BackupRequest = { agent: string; repository: string; folder?: string; person: string };
+type BackupRequest = { agent: string; repository: string; folder?: string; person: string };
 /** pullRequest: undefined when the default branch already holds the agent as it is. */
 export type BackupOutcome = { status: 'backed-up'; pullRequest: string } | { status: 'up-to-date'; pullRequest?: string } | NotDone;
 
@@ -81,7 +81,7 @@ export class BackUpAgent {
         const opened = await this.open(repository);
         const state = await host.read(opened, backupBranchOf(agent));
         const held = heldFolderOf(state, definitionPath(agent));
-        return 'refused' in held ? { status: 'refused', reason: held.refused } : { status: 'found', host, opened, state, held: held.folder, files };
+        return held.ok ? { status: 'found', host, opened, state, held: held.folder, files } : { status: 'refused', reason: held.reason };
     }
 
     private async open({ name, address }: BackupRepository): Promise<OpenedRepository> {
