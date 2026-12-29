@@ -1,14 +1,17 @@
-// OIDC sign-in to the "agents" realm with the public "factory-ui" client, through the core-ui mechanism shared by
-// every web app.
+// OIDC sign-in with the identity server and the public client the deployment names, through the core-ui mechanism
+// shared by every web app: one build of the web app serves any company.
 import { createOidcAuth } from 'core-ui/auth';
+import { readDeploymentConfig } from '../api/deployment.ts';
 
+const config = await readDeploymentConfig();
 const auth = createOidcAuth({
-    authority: 'http://keycloak.chat.local:8180/realms/agents',
-    clientId: 'factory-ui',
+    authority: config.oidcAuthority,
+    clientId: config.oidcClientId,
     homePath: '/',
     scope: 'openid profile'
 });
 
-export const { start, currentUser } = auth;
+export const { start } = auth;
+export const fetchAsPerson = auth.fetch;
 export const login = () => auth.signIn();
 export const logout = () => auth.signOut();

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { type DeploymentConfig, readDeploymentConfig } from '../api/deployment.ts';
 
-/** The deployment's addresses, empty until read or when they cannot be. */
-export function useDeploymentConfig(): DeploymentConfig {
-    const [config, setConfig] = useState<DeploymentConfig>({});
+type Addresses = Pick<DeploymentConfig, 'evaluatorUrl'>;
+
+/** The deployment's addresses of the other apps, empty until read or when they cannot be. */
+export function useDeploymentConfig(): Addresses {
+    const [config, setConfig] = useState<Addresses>({});
     useEffect(() => {
         let cancelled = false;
         void readDeploymentConfig().then(

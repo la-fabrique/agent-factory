@@ -160,7 +160,6 @@
         "loading": "Chargement…",
         "signingIn": "Connexion…",
         "signInAgain": "Se reconnecter",
-        "expired": "session expirée",
         "unavailable": "La factory est indisponible"
     },
     "reserved": {

@@ -160,7 +160,6 @@
         "loading": "Loading…",
         "signingIn": "Signing in…",
         "signInAgain": "Sign in again",
-        "expired": "session expired",
         "unavailable": "The factory is unavailable"
     },
     "reserved": {
