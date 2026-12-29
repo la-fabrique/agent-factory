@@ -143,9 +143,10 @@ Epics:
 
 ### B9. Paul loads his agent by asking the assistant
 
-Demo: Paul asks the assistant to load "support-rh" from his git repository. The assistant asks him for the address and
-the branch, the main one unless he chooses another, then gives him a link to read the draft in the factory. For
-"suivi-paie", which uses a tool his team may not use, the assistant tells him why it is refused.
+Demo: Paul asks the assistant to load "support-rh" from his git repository. The assistant asks him for the address,
+the folder of the agent and the branch, the default one unless he chooses another, then gives him a link to read the
+draft in the factory. For "suivi-paie", which uses a tool his team may not use, the assistant tells him why it is
+refused.
 
 Requires: F13.
 

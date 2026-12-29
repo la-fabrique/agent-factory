@@ -3,7 +3,7 @@ name: Load an agent from a repository
 status: todo
 milestone: F13
 priority: 19
-adr: [2, 3, 4, 5, 20]
+adr: [3, 4, 5, 20, 22]
 packages: [factory-api]
 ---
 
@@ -12,13 +12,14 @@ packages: [factory-api]
 ## Goal
 
 Paul, agent creator, keeps his agents in a git repository, one folder each: the need, the definition and the other
-files, such as the skills. In the chat, he asks the assistant to load one; the factory reads the folder itself and
-checks the agent like any other, so that Paul does not have to describe it again.
+files, such as the skills. The assistant reads the folder and hands the whole agent to the factory in one go; the
+factory checks it like any other and keeps all of it as a draft, or nothing, so that Paul does not have to describe
+it again.
 
 ## Out of scope
 
-- How Paul and the assistant talk about the loading, such as the assistant asking him which branch to load: epic
-  "Ask for an agent from a repository" (B9).
+- Reading the repository: its address, the folder of the agent, the branch, the files left out, and how Paul and the
+  assistant talk about it: epic "Ask for an agent from a repository" (B9).
 - Private repositories: later ([P21](../../architecture/README.md#open-points)).
 - Updating an agent of the factory from its repository: epic "Update an agent from its repository" (F14).
 - A button in the factory to load an agent: later, with the same rules.
@@ -27,30 +28,35 @@ checks the agent like any other, so that Paul does not have to describe it again
 
 ## Business rules
 
-- The factory loads the whole folder of the agent, under the name of the folder
-- The factory loads the main branch, unless Paul chose another
-- A file the factory cannot keep is left out, and Paul is told
+- The factory takes the whole agent in one go, under the name the assistant gives
 - A loaded agent is checked like any other, then kept as a draft
 - A refused agent leaves nothing in the factory
 - Loading never replaces an agent of the factory
-- The loaded agent no longer depends on the repository
 
 ## Decisions
 
-- The folder is the agent's workspace as it is. Only the definition is required:
+- The assistant hands the agent over with one tool of its own, which takes the name, the definition and all the other
+  files together. Writing them one by one, as when it builds an agent, would leave a started agent behind when the
+  definition is refused.
+- The factory never reads a repository, and does not keep where an agent comes from: only the assistant writes a
+  workspace, here as elsewhere.
+- What the assistant hands over is the agent's workspace as it is. Only the definition is required:
 
   ```
-  agents/support-rh/
+  support-rh
   ├─ need.md
-  ├─ support-rh.yaml                            the definition, named after the folder
+  ├─ support-rh.yaml                            the definition, named after the agent
   └─ .agents/skills/maternity-leave/SKILL.md    the folder Docker Agent loads the skills from
   ```
 
-- A folder whose name is not a valid agent name is refused, not renamed: its definition carries the same name.
-- The factory copies the files itself: they never go through the assistant, which could change them.
-- Paul may give the address of any public repository: the company keeps no list.
-- A loaded skill may hold scripts, unlike those the assistant writes: they run in the agent's isolated container only.
+- A name that is not a valid agent name is refused, not made readable as when an agent is started: the definition
+  carries the same name.
+- Each file follows the rules of a file the assistant writes one by one (epic "Keep the agent workspace"): a path
+  outside the workspace refuses the whole agent.
+- A script is a file like any other, in a skill or elsewhere: the factory has no check for scripts today, and one to
+  come would apply to all of them alike.
 
 ## Open questions
 
-None for now.
+- Size limits of a loaded file and of a loaded agent, which arrives in one call: the same question as in "Keep the
+  agent workspace".
