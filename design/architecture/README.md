@@ -13,8 +13,12 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
 
 - Every agent, assistant included, is a Docker Agent agent served over AG-UI and reached from the company's chat
   ([ADR 1](decisions/0001-every-agent-is-a-docker-agent-agent-over-ag-ui.md)).
-- The assistant acts only through the factory's MCP tools
-  ([ADR 2](decisions/0002-the-assistant-acts-only-through-factory-mcp-tools.md)).
+- The assistant writes an agent only through the factory's MCP tools, and reads a git repository only through a
+  company tool for git
+  ([ADR 22](decisions/0022-the-assistant-reads-a-git-repository-through-a-company-tool-and-loads-the-agent-in-one-call.md)).
+- The factory backs up an agent itself, without a model, to a git repository a platform admin declared, through a
+  port to the git hosts
+  ([ADR 23](decisions/0023-the-factory-backs-up-an-agent-to-a-configured-git-repository-through-a-git-host-port.md)).
 - The company tools are `CompanyTool` resources of the agent registry, each prepared by the IT for some teams
   ([ADR 3](decisions/0003-a-company-tool-is-a-companytool-resource-of-the-agent-registry.md)); a definition is checked
   against those of its creator's teams, then by `docker agent run --dry-run`, before it is saved in the agent's workspace, one per agent, behind a
@@ -91,9 +95,12 @@ None for now.
 - **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
 - **P16.** With one runtime per installation, an agent that requires a guarantee the installed deployer lacks (secret outside the agent, limited egress) cannot be published there: is that acceptable, or must every deployer keep these guarantees ([exploration](explorations/runtime-abstraction.md))?
-- **P17.** Nothing gives `platform-admin` a right of its own yet: no tool changes the assistant, the factory shows every agent to every agent creator, and it does not refuse an agent named after the assistant, whose publication would replace it. Where does a platform admin change the assistant and withdraw an agent ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
+- **P17.** The only right `platform-admin` has of its own is to declare the backup repositories and enter their access ([ADR 23](decisions/0023-the-factory-backs-up-an-agent-to-a-configured-git-repository-through-a-git-host-port.md)): no tool changes the assistant, the factory shows every agent to every agent creator, and it does not refuse an agent named after the assistant, whose publication would replace it. Where does a platform admin change the assistant and withdraw an agent ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
 - **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 16](decisions/0016-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
 - **P20.** The factory checks a definition with its own Docker Agent, and the agent runs on the deployer's: how do the two stay on compatible versions, beyond comparing the pinned commits by hand ([ADR 21](decisions/0021-the-agent-deployer-keeps-the-image-the-published-agents-run-from.md))?
+- **P21.** The assistant loads an agent from a public git repository only: how does it read a private one, and who enters the access, which agent creators never see?
+- **P22.** The assistant reads a git repository with a company tool for git ([ADR 22](decisions/0022-the-assistant-reads-a-git-repository-through-a-company-tool-and-loads-the-agent-in-one-call.md)): which MCP server of the MCP registry reads a folder of a branch of a public repository over https and itself refuses any other address, one inside the company's network included, how does a repository of the tests answer it over https inside the stack, and how does the assistant receive it, when a company tool is prepared for the agents of a team and the assistant runs outside the agent deployer?
+- **P23.** The factory backs up an agent through a port to the git hosts, with GitHub as the first one ([ADR 23](decisions/0023-the-factory-backs-up-an-agent-to-a-configured-git-repository-through-a-git-host-port.md)): which git host answers like GitHub inside the test stack, and is the pull request required of every host or only of those that have one?
 
 ## Glossary
 
@@ -128,6 +135,7 @@ The words used across the vision, the roadmap, the epics and the architecture. U
 | Published        | State of an agent running on the platform, offered in the chat.                          |
 | Declare ready    | A human's act, in the chat or the factory, that makes a draft ready.                     |
 | Publish          | Run a ready agent on the platform and offer it in the chat.                              |
+| Backup           | A copy of an agent's workspace on a branch of a git repository a platform admin declared.|
 | Agent registry   | Lists the agents and the company tools, and deploys the published agents.                |
 | LLM key registry | Knows each published agent's LLM key, by its hash, and the models it may call.            |
 

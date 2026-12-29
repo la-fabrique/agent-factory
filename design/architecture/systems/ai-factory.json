@@ -159,6 +159,12 @@
                     "value": "src/modules/app-links"
                   }
                 ]
+              },
+              {
+                "id": "agentBackups",
+                "name": "Agent backups",
+                "description": "Copies an agent's workspace to a branch of a configured git repository and opens a pull request",
+                "technology": "TypeScript"
               }
             ],
             "properties": [
@@ -200,7 +206,7 @@
       {
         "from": "factoryUi",
         "to": "restApi",
-        "description": "Reads, declares ready, deletes agents, updates requests via",
+        "description": "Reads, declares ready, deletes, backs up agents via",
         "technology": "HTTP/JSON"
       },
       {
@@ -406,6 +412,22 @@
         "from": "agentEvaluations",
         "to": "definitionCheck",
         "description": "Reads the LLM of the definition with"
+      },
+      {
+        "from": "restApi",
+        "to": "agentBackups",
+        "description": "Has an agent backed up, lists and declares repositories with"
+      },
+      {
+        "from": "agentBackups",
+        "to": "agentWorkspaces",
+        "description": "Reads the files of the agent to back up from"
+      },
+      {
+        "from": "agentBackups",
+        "to": "factoryDatabase",
+        "description": "Keeps the declared backup repositories in",
+        "technology": "SQL"
       }
     ]
   },

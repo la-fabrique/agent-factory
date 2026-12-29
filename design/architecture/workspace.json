@@ -100,6 +100,12 @@
         "name": "AG-UI agent",
         "external": true,
         "description": "Any other agent declared in the registry and reachable over AG-UI, published by the factory or not"
+      },
+      {
+        "id": "gitRepositories",
+        "name": "Git repositories",
+        "external": true,
+        "description": "Git repositories where agent creators keep their agents and the factory backs them up"
       }
     ],
     "relationships": [
@@ -136,7 +142,7 @@
       {
         "from": "platformAdmin",
         "to": "factoryUi",
-        "description": "Browses and prepares agents, as a creator, with",
+        "description": "Prepares agents and declares backup repositories with",
         "technology": "Browser"
       },
       {
@@ -160,8 +166,25 @@
       {
         "from": "assistant",
         "to": "mcpToolsServer",
-        "description": "Starts, writes, submits and publishes agents, relaying the person's token, via",
+        "description": "Writes and publishes agents with the person's token via",
         "technology": "MCP"
+      },
+      {
+        "from": "assistant",
+        "to": "validatedMcpServers",
+        "description": "Reads the folder of an agent to load via",
+        "technology": "MCP"
+      },
+      {
+        "from": "validatedMcpServers",
+        "to": "gitRepositories",
+        "description": "Reads public repositories, for the git company tool, over",
+        "technology": "Git over HTTPS"
+      },
+      {
+        "from": "agentCreator",
+        "to": "gitRepositories",
+        "description": "Keeps his agents in"
       },
       {
         "from": "agentChat",
@@ -228,6 +251,24 @@
         "to": "factoryUi",
         "description": "Links agent creators to",
         "technology": "Browser link"
+      },
+      {
+        "from": "agentBackups",
+        "to": "gitRepositories",
+        "description": "Finds the agent, pushes a branch, opens a pull request in",
+        "technology": "HTTPS, GitHub REST API"
+      },
+      {
+        "from": "agentBackups",
+        "to": "vault",
+        "description": "Reads the access of a backup repository in",
+        "technology": "HTTP/JSON, KV API"
+      },
+      {
+        "from": "platformAdmin",
+        "to": "vault",
+        "description": "Enters the access of each backup repository in",
+        "technology": "Browser, OpenBao UI"
       }
     ]
   },
