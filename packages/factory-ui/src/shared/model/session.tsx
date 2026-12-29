@@ -2,7 +2,7 @@
 // endpoint: the name comes from the ID token claims.
 import { accessTokenClaims, type User } from 'core-ui/auth';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { login, onSessionEnded, start } from './auth.ts';
+import { start } from './auth.ts';
 
 export type Me = { username: string; name?: string };
 
@@ -33,8 +33,6 @@ export function useSession(): SessionState {
                 // Without a user, the page leaves to sign in: the screen stays loading.
                 const user = await start();
                 if (!user) return;
-                // Signed out from another app, or session revoked: this tab must not go on as this person.
-                onSessionEnded(() => void login());
                 const { preferred_username, name, sub } = user.profile;
                 setState({ status: 'signed-in', me: { username: preferred_username ?? sub, name }, access: accessOf(user) });
             } catch (e) {
