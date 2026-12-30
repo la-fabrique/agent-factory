@@ -23,8 +23,7 @@ does not offer it.
 - Backing up without being asked, such as on each publication: later, if needed.
 - Backing up the previous versions the factory kept of a published agent: the backup is the workspace as it is now.
 - Merging the pull request: a person does it on the git host.
-- Loading a backup back into the factory: epic "Load an agent from a repository" (F13), which reads public
-  repositories only ([P21](../../architecture/README.md#open-points)).
+- Loading a backup back into the factory: epic "Load an agent from a repository" (F13), from the same repositories.
 - Rights on an agent (who may back it up): anyone signed in to the factory can back up any agent.
 
 ## Business rules
