@@ -1,4 +1,5 @@
 import { isUtf8 } from 'node:buffer';
+import { isExecutableFile } from '../../workspaces/index.ts';
 import type { FolderContent, FolderToRead, GitHost, OpenedRepository } from '../application/ports.ts';
 import type { BackupCommit, Branch, PullRequest, RepositoryState } from '../domain/backup-plan.ts';
 import { RepositoryFailure } from '../domain/repository-failure.ts';
@@ -11,6 +12,7 @@ type Pull = { html_url: string; state: 'open' | 'closed'; merged_at: string | nu
 type Blob = { content: string; encoding: string };
 
 const FILE = { mode: '100644', type: 'blob' };
+const EXECUTABLE_FILE = { ...FILE, mode: '100755' };
 // GitHub limits how many calls it takes at once.
 const FILES_READ_AT_ONCE = 8;
 
@@ -76,7 +78,7 @@ export class GitHubHost implements GitHost {
         const tree = await api.send<Tree>('POST', '/git/trees', {
             base_tree: baseTree,
             tree: [
-                ...[...changes.written].map(([path, content]) => ({ path, ...FILE, content })),
+                ...[...changes.written].map(([path, content]) => ({ path, ...(isExecutableFile(content) ? EXECUTABLE_FILE : FILE), content })),
                 ...changes.removed.map(path => ({ path, ...FILE, sha: null }))
             ]
         });

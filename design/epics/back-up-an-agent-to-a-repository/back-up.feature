@@ -188,6 +188,13 @@ Feature: Back up an agent
       And the backup of the agent "support-rh" holds the file "support-rh/.agents/skills/maternity-leave/SKILL.md"
       And every file of the backup of the agent "support-rh" is the one of the factory
 
+    @todo @ADR-26
+    Scenario: A script of the agent is a program in the repository
+      Given the HR support agent is ready
+      And the assistant has written the script "scripts/leave-dates.sh" of the agent "support-rh"
+      When Paul backs up the agent "support-rh" in the factory
+      Then the file "support-rh/scripts/leave-dates.sh" of the backup of the agent "support-rh" is a program
+
     Scenario: A file of the repository that is not text stays in the folder of the agent
       Given the repository "agents-backup" holds the agent "support-rh" in the folder "agents/hr/support-rh"
       And the repository "agents-backup" holds the image "agents/hr/support-rh/logo.png"

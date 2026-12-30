@@ -3,7 +3,7 @@ name: Load an agent from a repository
 status: done
 milestone: F13
 priority: 19
-adr: [3, 4, 5, 20, 23, 24, 25]
+adr: [3, 4, 5, 20, 23, 24, 25, 26]
 packages: [factory-api, factory-ui]
 ---
 

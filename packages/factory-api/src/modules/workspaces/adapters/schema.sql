@@ -47,8 +47,10 @@ CREATE TABLE IF NOT EXISTS factory.backup_repositories (
 -- goes to a new schema, served beside this one until both have moved.
 CREATE SCHEMA IF NOT EXISTS agent_files_v1;
 
+-- executable: the content starts with "#!". A mode is not kept, so that the digest of a version covers it.
 CREATE OR REPLACE VIEW agent_files_v1.published_version_files AS
-    SELECT agent, digest, path, content FROM factory.published_version_files;
+    SELECT agent, digest, path, content, substring(content FROM 1 FOR 2) = '\x2321'::bytea AS executable
+    FROM factory.published_version_files;
 
 CREATE OR REPLACE VIEW agent_files_v1.draft_files AS
-    SELECT agent, path, content FROM factory.draft_files;
+    SELECT agent, path, content, substring(content FROM 1 FOR 2) = '\x2321'::bytea AS executable FROM factory.draft_files;

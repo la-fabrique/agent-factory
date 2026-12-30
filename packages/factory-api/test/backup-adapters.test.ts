@@ -111,7 +111,13 @@ describe('what the backups ask other systems', () => {
             [`POST ${REPO}/git/commits`]: { status: 201, body: { sha: 'c9' } },
             [`PATCH ${REPO}/git/refs/heads/backup/x`]: ok({})
         };
-        const changes = { written: new Map([['x/é.md', 'Congés\r\n']]), removed: ['x/old.md'] };
+        const changes = {
+            written: new Map([
+                ['x/é.md', 'Congés\r\n'],
+                ['x/run.sh', '#!/bin/sh\n']
+            ]),
+            removed: ['x/old.md']
+        };
         await new GitHubHost(1000).write(repository(), {
             branch: 'backup/x',
             isNew: false,
@@ -126,6 +132,8 @@ describe('what the backups ask other systems', () => {
                     base_tree: 't1',
                     tree: [
                         { path: 'x/é.md', ...file, content: 'Congés\r\n' },
+                        // A program stays one in the repository: the factory keeps no mode, the content tells.
+                        { path: 'x/run.sh', ...file, mode: '100755', content: '#!/bin/sh\n' },
                         { path: 'x/old.md', ...file, sha: null }
                     ]
                 },

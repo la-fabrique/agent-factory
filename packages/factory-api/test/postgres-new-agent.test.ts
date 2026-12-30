@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import { Pool } from 'pg';
 import { openDatabase } from '../src/modules/workspaces/adapters/postgres-database.ts';
 import { PostgresWorkspaces } from '../src/modules/workspaces/adapters/postgres-workspaces.ts';
+import { isExecutableFile } from '../src/modules/workspaces/index.ts';
 
 // Given by scripts/factory-database-test.sh, which starts an empty database; without it these tests are skipped.
 const databaseUrl = process.env.TEST_DATABASE_URL ?? '';
@@ -48,6 +49,23 @@ describe('a new agent kept in PostgreSQL with its files', { skip: databaseUrl ==
         ]);
         assert.equal(await storage.create('taken', others), false);
         assert.deepEqual([await storage.uidOf('taken'), await storage.files('taken'), await storage.read('taken', 'need.md')], [uid, ['need.md'], 'RTT']);
+    });
+
+    it('tells its readers that a file is executable when its content starts with #!, and only then', async () => {
+        const files = new Map([
+            ['run.sh', '#!/bin/sh\n'],
+            ['notes.md', 'See #!\n'],
+            ['short', '#'],
+            ['empty', '']
+        ]);
+        await storage.create('scripts', files);
+        const EXECUTABLE = "SELECT path FROM agent_files_v1.draft_files WHERE agent = 'scripts' AND executable";
+        assert.deepEqual((await pool.query(EXECUTABLE)).rows, [{ path: 'run.sh' }]);
+        // The backups apply the same rule, outside the database.
+        assert.deepEqual(
+            [...files].filter(([, content]) => isExecutableFile(content)).map(([path]) => path),
+            ['run.sh']
+        );
     });
 
     it('keeps no agent when one of its files cannot be kept', async () => {

@@ -364,7 +364,9 @@ database, then stops.
 
 The agent deployer and the evaluator create the files of the agents they run themselves, from two views of the schema
 `agent_files_v1`. The contract is `design/architecture/contracts/agent-files.v1.sql`: a change is made here first, then
-carried over to their repositories.
+carried over to their repositories. The factory keeps no file mode: the views tell that a file is `executable` when its
+content starts with `#!`, the deployer and the evaluator create it with the right to run it, and a backup writes it as
+executable in the repository.
 
 | Reader | View | Role, given to factory-api | In development |
 |---|---|---|---|

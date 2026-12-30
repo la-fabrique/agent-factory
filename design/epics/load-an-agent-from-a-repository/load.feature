@@ -107,6 +107,12 @@ Feature: Load an agent
       When Paul loads the agent from the folder "support-rh" in the factory
       Then the workspace of the agent "support-rh" holds the file ".agents/skills/maternity-leave/leave-dates.sh"
 
+    @todo @ADR-26
+    Scenario: A loaded script is a program
+      Given the repository "agents-backup" holds the agent "support-rh" in the folder "support-rh" whose skill "maternity-leave" has the script "leave-dates.sh"
+      When Paul loads the agent from the folder "support-rh" in the factory
+      Then the file ".agents/skills/maternity-leave/leave-dates.sh" of the agent "support-rh" is a program for whoever runs it
+
   Rule: A file that is not text is left out, and Paul is told
 
     Scenario: The folder of the HR support agent holds an image
