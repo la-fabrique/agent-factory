@@ -31,7 +31,7 @@ export const openPullRequestOf = ({ pullRequest }: RepositoryState): string | un
 
 const RECORDED_FOLDER = /^Backup-Folder: (.+)$/m;
 const FOREIGN_COMMIT =
-    "la branche de sauvegarde de l'agent a reçu un commit qui ne vient pas de la factory : fusionnez ou fermez sa pull request, puis supprimez la branche";
+    "la branche de sauvegarde de l'agent a reçu un commit qui ne vient pas de la factory : fermez sa pull request, puis supprimez la branche";
 
 /** Records the folder in the commit and in the pull request: an agent still being described has no definition to be
  * found by, and the pull request outlives its branch. */
