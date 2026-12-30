@@ -5,6 +5,9 @@ export type Destination = { repository: string; folder: string; isFolderFixed: b
 
 export type BackupOutcome = { status: 'backed-up' | 'up-to-date'; pullRequest?: string } | { status: 'not-done'; reason: string };
 
+/** leftOut: the files of the folder the factory did not copy, because they are not text. */
+export type LoadingOutcome = { status: 'loaded'; name: string; leftOut: string[] } | { status: 'not-loaded'; reason: string };
+
 type Answer = { status: number; text: string };
 
 async function call(path: string, init: RequestInit = {}, person = 'paul'): Promise<Answer> {
@@ -55,6 +58,13 @@ export async function backUpAgent(agent: string, to: { repository: string; folde
     if (answer.status === 200) return JSON.parse(answer.text) as BackupOutcome;
     if (answer.status === 409 || answer.status === 503) return { status: 'not-done', reason: reasonIn(answer) };
     throw new Error(`backup of ${agent}: HTTP ${answer.status} ${answer.text}`);
+}
+
+export async function loadAgentFrom(from: { repository: string; folder: string; branch?: string }): Promise<LoadingOutcome> {
+    const answer = await call('/api/agent-loadings', sending('POST', from));
+    if (answer.status === 201) return JSON.parse(answer.text) as LoadingOutcome;
+    if (answer.status === 409 || answer.status === 503) return { status: 'not-loaded', reason: reasonIn(answer) };
+    throw new Error(`loading of ${from.folder}: HTTP ${answer.status} ${answer.text}`);
 }
 
 /** Every answer of the factory about the backups of an agent, as the browser receives it. */

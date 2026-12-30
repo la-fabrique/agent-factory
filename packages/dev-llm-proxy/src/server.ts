@@ -1,9 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { checkApiKey } from './api-key.ts';
-import { loadingOf, loadingReportOf } from './loading.ts';
 import { hasTools, lastToolResultOf, type MessagesRequest, positionOf } from './messages-request.ts';
-import type { Reply, SkillAmendment, StreamedReply } from './replies.ts';
-import { DEFAULT_SCENARIO, SCENARIOS, skillPath, TITLE_REPLY, UNSCRIPTED_REPLY } from './scenarios.ts';
+import { DEFAULT_SCENARIO, type Reply, SCENARIOS, type SkillAmendment, type StreamedReply, skillPath, TITLE_REPLY, UNSCRIPTED_REPLY } from './scenarios.ts';
 import { streamOf } from './sse.ts';
 import { relay, type Upstream } from './upstream.ts';
 
@@ -81,8 +79,6 @@ function replyTo(request: MessagesRequest): StreamedReply {
 function streamedOf(reply: Reply, request: MessagesRequest): StreamedReply {
     if ('offer' in reply) return { text: [...listedToolsOf(request), reply.offer].join('\n\n') };
     if ('amendedSkill' in reply) return amendmentOf(reply, lastToolResultOf(request));
-    if ('loading' in reply) return loadingOf(lastToolResultOf(request));
-    if ('loadingReport' in reply) return loadingReportOf(reply.loadingReport, request);
     if (!('conclusion' in reply)) return reply;
     return { text: `${reply.conclusion}\n\n${lastToolResultOf(request)}` };
 }

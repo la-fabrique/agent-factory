@@ -211,6 +211,23 @@
         "refused": "L'agent n'a pas été sauvegardé",
         "unavailable": "La sauvegarde est indisponible"
     },
+    "loading": {
+        "ask": "Charger un agent",
+        "title": "Charger un agent depuis un dépôt",
+        "lead": "La factory copie le dossier de l'agent tel qu'il est depuis un dépôt git de l'entreprise, vérifie l'agent et le garde en brouillon, ou ne garde rien.",
+        "repository": "Dépôt",
+        "folder": "Dossier de l'agent",
+        "folderHint": "Depuis la racine du dépôt. L'agent prend le nom de son dossier.",
+        "branch": "Branche",
+        "branchHint": "Vide pour la branche par défaut du dépôt.",
+        "confirm": "Charger l'agent",
+        "copying": "Chargement…",
+        "cancel": "Annuler",
+        "done": "L'agent « {{name}} » est chargé : il est en brouillon.",
+        "leftOut": "Ces fichiers sont laissés de côté, car ce n'est pas du texte :",
+        "open": "Ouvrir l'agent",
+        "refused": "L'agent n'a pas été chargé"
+    },
     "backupRepositories": {
         "title": "Dépôts de sauvegarde",
         "lead": "Les dépôts GitHub de l'entreprise dans lesquels les créateurs sauvegardent leurs agents.",

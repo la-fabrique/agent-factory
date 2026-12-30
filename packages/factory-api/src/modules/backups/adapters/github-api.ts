@@ -1,5 +1,5 @@
 import type { OpenedRepository } from '../application/ports.ts';
-import { BackupFailure } from '../domain/backup-failure.ts';
+import { RepositoryFailure } from '../domain/repository-failure.ts';
 
 const PUBLIC_HOST = 'github.com';
 
@@ -44,16 +44,16 @@ export class GitHubApi {
         // Following a redirection would turn a write into a read, and could take the access elsewhere.
         const request: RequestInit = { method, headers: this.headers, redirect: 'manual', signal: AbortSignal.timeout(this.timeoutMs), ...sent };
         return fetch(`${this.url}${path}`, request).catch(() => {
-            throw new BackupFailure('le dépôt ne répond pas : réessayez plus tard');
+            throw new RepositoryFailure('le dépôt ne répond pas : réessayez plus tard');
         });
     }
 
     private async accepted<T>(response: Response): Promise<T> {
-        if (!response.ok) throw new BackupFailure(reasonOf(response));
+        if (!response.ok) throw new RepositoryFailure(reasonOf(response));
         try {
             return (await response.json()) as T;
         } catch {
-            throw new BackupFailure("la réponse du dépôt n'a pas pu être lue : réessayez plus tard");
+            throw new RepositoryFailure("la réponse du dépôt n'a pas pu être lue : réessayez plus tard");
         }
     }
 }
@@ -63,9 +63,9 @@ function reasonOf({ status, headers }: Response): string {
         return 'le dépôt a reçu trop de demandes : réessayez plus tard';
     if (status === 401 || status === 403) return "le dépôt refuse l'accès saisi par l'administrateur de la plateforme : demandez-lui de le vérifier";
     // GitHub answers as if the repository did not exist to an access that may not read it, or not write to it.
-    if (status === 404) return "le dépôt est introuvable, ou l'accès saisi par l'administrateur de la plateforme ne permet pas d'y écrire";
+    if (status === 404) return "le dépôt est introuvable, ou l'accès saisi par l'administrateur de la plateforme ne permet pas d'y lire ou d'y écrire";
     if (status >= 300 && status < 400) return "le dépôt a changé d'adresse : demandez à un administrateur de la plateforme de la corriger";
     if (status === 409 || status === 422)
-        return "le dépôt n'a pas accepté la sauvegarde : il est vide, protégé ou vient de changer ; réessayez, puis demandez à un administrateur de la plateforme";
+        return "le dépôt n'a pas accepté la demande : il est vide, protégé ou vient de changer ; réessayez, puis demandez à un administrateur de la plateforme";
     return `le dépôt est indisponible (HTTP ${status}) : réessayez plus tard`;
 }

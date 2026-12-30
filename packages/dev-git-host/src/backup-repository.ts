@@ -109,16 +109,16 @@ export class BackupRepository {
         await this.run(['update-ref', `refs/heads/${branch}`, commit]);
     }
 
-    /** Adds files in base64 to the default branch, as a person of the company would. */
-    async addFiles(files: Record<string, string>): Promise<void> {
-        const head = await this.headOf(DEFAULT_BRANCH);
+    /** Adds files in base64 to a branch, as a person of the company would; a new branch starts from the default one. */
+    async addFiles(files: Record<string, string>, branch = DEFAULT_BRANCH): Promise<void> {
+        const head = (await this.headOf(branch)) ?? (await this.headOf(DEFAULT_BRANCH));
         const entries: TreeEntry[] = [];
         for (const [path, content] of Object.entries(files)) {
             entries.push({ path, mode: '100644', sha: await this.text(['hash-object', '-w', '--stdin'], Buffer.from(content, 'base64')) });
         }
         const tree = await this.createTree(head, entries);
         if (tree === undefined) throw new Error('no tree');
-        await this.setHead(DEFAULT_BRANCH, await this.createCommit('Add files', tree, head === undefined ? [] : [head]));
+        await this.setHead(branch, await this.createCommit('Add files', tree, head === undefined ? [] : [head]));
     }
 
     /** Merges as GitHub's button does; rejects on a conflict. deletesBranch: as a repository set to delete the merged

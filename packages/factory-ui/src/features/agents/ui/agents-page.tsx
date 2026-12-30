@@ -9,18 +9,21 @@ import type { Agent } from '../../../shared/api/factory.ts';
 import { assistantLinkOf, useSettings } from '../../../shared/model/settings.ts';
 import { Unavailable } from '../../../shared/ui/unavailable.tsx';
 import { useReport } from '../../../shared/ui/use-report.ts';
+import { LoadAgent } from '../../backups/index.ts';
 import { type Refusal, useAgents } from '../model/use-agents.ts';
 import { AgentsTable } from './agents-table.tsx';
 import { DeleteAgentDialog } from './delete-agent-dialog.tsx';
 
 export function AgentsPage() {
     const { t } = useTranslation();
-    const { list, declareReady, remove } = useAgents();
+    const { list, declareReady, remove, reload } = useAgents();
     const deletion = useDeletion(remove);
     const report = useReport();
     return (
         <PageBody>
-            <PageHeading title={t('agents.title')} lead={t('agents.lead')} />
+            <PageHeading title={t('agents.title')} lead={t('agents.lead')}>
+                <LoadAgent onLoaded={reload} />
+            </PageHeading>
             {list.status === 'unavailable' && <Unavailable title={t('agents.unavailable')} reason={list.reason} onRetry={list.retry} />}
             {list.status === 'listed' && list.agents.length === 0 && <NoAgent />}
             {(list.status === 'loading' || (list.status === 'listed' && list.agents.length > 0)) && (

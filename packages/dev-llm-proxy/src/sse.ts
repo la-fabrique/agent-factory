@@ -1,4 +1,4 @@
-import type { StreamedReply } from './replies.ts';
+import type { StreamedReply } from './scenarios.ts';
 
 export function streamOf(reply: StreamedReply, id: string): string {
     const stopReason = 'tool' in reply ? 'tool_use' : 'end_turn';

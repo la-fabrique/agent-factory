@@ -3,6 +3,7 @@ import { type ExaminedFiles, type FileNature, folderOf } from '../domain/backup-
 import { backupBranchOf, filesToExamine, heldFolderOf, openPullRequestOf, planBackup, type RepositoryState, recordingFolder } from '../domain/backup-plan.ts';
 import type { BackupRepository, GitHostKind } from '../domain/backup-repository.ts';
 import type { AgentDefinitions, BackupRepositoryStorage, GitHost, OpenedRepository, RepositoryAccess, WorkspaceFiles } from './ports.ts';
+import { unconfiguredReason } from './unconfigured-repository.ts';
 
 type BackupDependencies = {
     repositories: BackupRepositoryStorage;
@@ -92,7 +93,7 @@ export class BackUpAgent {
         const files = await this.on.workspaces.filesOf(agent);
         if (files === undefined) return { status: 'unknown-agent' };
         const repository = await this.on.repositories.find(name);
-        if (repository === undefined) return { status: 'refused', reason: await this.unconfiguredReason(name) };
+        if (repository === undefined) return { status: 'refused', reason: await unconfiguredReason(this.on.repositories, name) };
         if (files.size === 0) return { status: 'refused', reason: `l'agent « ${agent} » n'a encore aucun fichier à sauvegarder` };
         const host = this.on.hosts[repository.host];
         const opened = await this.open(repository);
@@ -103,12 +104,5 @@ export class BackUpAgent {
 
     private async open(repository: BackupRepository): Promise<OpenedRepository> {
         return { address: repository.address, access: await this.on.access.of(repository) };
-    }
-
-    private async unconfiguredReason(name: string): Promise<string> {
-        const isNoneConfigured = (await this.on.repositories.list()).length === 0;
-        return isNoneConfigured
-            ? "aucun dépôt de sauvegarde n'est configuré : demandez à un administrateur de la plateforme"
-            : `le dépôt « ${name} » n'est pas configuré pour les sauvegardes`;
     }
 }

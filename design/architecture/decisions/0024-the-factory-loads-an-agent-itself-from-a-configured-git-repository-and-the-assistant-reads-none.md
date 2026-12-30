@@ -68,6 +68,10 @@ publish it; a refusal returns its reason to the assistant, which fixes and submi
 - The workspace has a second writer: the loading, in the factory API, beside the assistant's tools.
 - The access entered for a repository now serves to read it too.
 - Loading works only from a kind of git host that has an adapter: GitHub, for now.
+- [ADR 4](0004-definition-checked-before-it-is-saved.md) says the definition is written only by
+  `submit_agent_definition`, and [ADR 8](0008-factory-ui-without-conversation.md) that the factory UI relays only reads,
+  the ready declaration, the deletion and the changes to a requested tool, and that only the assistant writes a
+  workspace: read this decision instead for a loaded agent. Its definition passes the same checks.
 - ADR 23 says the assistant loads an agent through a git company tool, and that loading reads public repositories
   only: read this decision instead. Its own decision does not change.
 - The model shows the factory API reading the git repositories to load an agent, and the assistant reaching none.

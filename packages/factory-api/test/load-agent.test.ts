@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { createBackupHandlers } from '../src/api/rest/index.ts';
+import type { FolderContent, FolderToRead, GitHost } from '../src/modules/backups/application/ports.ts';
+import { BackUpAgent, type BackupRepository, ConfigureBackupRepositories, LoadAgent, RepositoryFailure } from '../src/modules/backups/index.ts';
 import type { CompanyTool } from '../src/modules/catalog/index.ts';
 import { YamlDefinitionParser } from '../src/modules/definitions/adapters/yaml-definition-parser.ts';
-import { CheckAgentDefinition, LoadAgent } from '../src/modules/definitions/index.ts';
+import { CheckAgentDefinition } from '../src/modules/definitions/index.ts';
 import { AgentWorkspaces } from '../src/modules/workspaces/index.ts';
+import { bearerOf, callRoute } from './call-route.ts';
 import { inMemoryStorage } from './in-memory-storage.ts';
 
 const PAYROLL = 'http://payroll.dev.internal/mcp';
@@ -16,16 +20,39 @@ const PAYROLL_TOOL: CompanyTool = {
 };
 const DEFINITION = 'agents:\n  root:\n    model: haiku\n';
 const PAYROLL_DEFINITION = `${DEFINITION}    toolsets:\n      - type: mcp\n        remote: { url: ${PAYROLL} }\n`;
-const MAX_BYTES = 100 * 1024;
+const MAX_BYTES = 1024 * 1024;
+const HR_AGENTS: BackupRepository = { name: 'hr-agents', host: 'github', address: 'https://github.com/acme/hr-agents' };
+const paul = { authorization: bearerOf({ preferred_username: 'paul', groups: ['/human-resources'], realm_access: { roles: ['agent-editor'] } }) };
 
-const definition = { path: 'support-rh.yaml', content: DEFINITION };
-const need = { path: 'need.md', content: 'Congés' };
+const definition = ['support-rh.yaml', DEFINITION] as const;
+const need = ['need.md', 'Congés'] as const;
+const read = (files: (readonly [string, string])[], leftOut: string[] = []): FolderContent => ({ status: 'read', files: new Map(files), leftOut });
 
-function setUp() {
+type Setup = { configured?: BackupRepository[]; content?: FolderContent | Error };
+
+function setUp({ configured = [HR_AGENTS], content = read([need, definition]) }: Setup = {}) {
     const storage = inMemoryStorage();
     const workspaces = new AgentWorkspaces(storage);
     const dryRuns: string[] = [];
-    const load = new LoadAgent({
+    const asked: { access: string; folder: FolderToRead }[] = [];
+    const host = {
+        readFolder: async ({ access }, folder) => {
+            asked.push({ access, folder });
+            if (content instanceof Error) throw content;
+            return content;
+        }
+    } as GitHost;
+    const repositories = {
+        list: async () => configured,
+        find: async (name: string) => configured.find(repository => repository.name === name),
+        save: async () => undefined,
+        remove: async () => false
+    };
+    const access = { of: async () => 's3cret' };
+    const loadAgent = new LoadAgent({
+        repositories,
+        access,
+        hosts: { github: host },
         check: new CheckAgentDefinition({
             catalog: { list: async () => [PAYROLL_TOOL] },
             parser: new YamlDefinitionParser(),
@@ -36,79 +63,103 @@ function setUp() {
                 }
             }
         }),
-        store: { create: (name, files) => workspaces.createWith(name, files) }
+        agents: { create: (name, files) => workspaces.createWith(name, files) }
     });
-    const execute = (files: { path: string; content: string }[], name = 'support-rh') => load.execute({ name, files, creatorTeams: ['human-resources'] });
+    const backUpAgent = new BackUpAgent({
+        repositories,
+        access,
+        hosts: { github: host },
+        workspaces: { filesOf: async () => undefined },
+        definitions: { declaresAgents: () => false }
+    });
+    const handlers = createBackupHandlers({ backUpAgent, loadAgent, configureBackupRepositories: new ConfigureBackupRepositories(repositories) });
+    const load = (body: object) => callRoute(handlers, '/api/agent-loadings', { method: 'POST', headers: paul, body: JSON.stringify(body) });
     /** The reason of a loading that must be refused, keep nothing and never reach Docker Agent. */
-    const reasonOf = async (files: { path: string; content: string }[], name?: string): Promise<string> => {
-        const result = await execute(files, name);
-        assert.ok(result.status === 'refused', JSON.stringify(result));
+    const reasonOf = async (folder = 'support-rh', status = 409): Promise<string> => {
+        const answer = await load({ repository: 'hr-agents', folder });
+        assert.equal(answer.status, status, JSON.stringify(answer.body));
         assert.deepEqual(await storage.names(), []);
         assert.deepEqual(dryRuns, []);
-        return result.reasons.join('\n');
+        return String(answer.body.error);
     };
-    return { storage, execute, reasonOf };
+    return { storage, asked, load, reasonOf };
 }
 
-describe('loading a whole agent', () => {
-    it('keeps all its files unchanged, under their path in the workspace', async () => {
-        const { storage, execute } = setUp();
-        const script = { path: './.agents/skills/leave/run.sh', content: 'echo' };
-        assert.deepEqual(await execute([need, definition, script]), { status: 'loaded', name: 'support-rh' });
+describe('loading an agent from a repository', () => {
+    it('keeps the text files unchanged under their path, and tells which files are left out', async () => {
+        const script = ['.agents/skills/leave/run.sh', 'echo\r\n'] as const;
+        const { storage, asked, load } = setUp({ content: read([need, definition, script], ['logo.png']) });
+        const { status, body } = await load({ repository: 'hr-agents', folder: 'agents/hr/support-rh/' });
+        assert.deepEqual([status, body], [201, { status: 'loaded', name: 'support-rh', leftOut: ['logo.png'] }]);
+        assert.deepEqual([...(storage.workspaces.get('support-rh') ?? [])], [need, definition, script]);
+        assert.deepEqual(asked, [{ access: 's3cret', folder: { folder: 'agents/hr/support-rh', branch: undefined, maxBytes: MAX_BYTES } }]);
+    });
+
+    it('reads the branch Paul chose, and the default one for a branch left empty', async () => {
+        const { asked, load } = setUp();
+        await load({ repository: 'hr-agents', folder: 'support-rh', branch: ' rtt ' });
+        await load({ repository: 'hr-agents', folder: 'support-rh', branch: ' ' });
         assert.deepEqual(
-            [...(storage.workspaces.get('support-rh') ?? [])],
-            [
-                ['need.md', 'Congés'],
-                ['support-rh.yaml', DEFINITION],
-                ['.agents/skills/leave/run.sh', 'echo']
-            ]
+            asked.map(({ folder }) => folder.branch),
+            ['rtt', undefined]
         );
     });
 
-    it('refuses a name that is not an agent name instead of making it readable', async () => {
-        assert.match(await setUp().reasonOf([definition], 'Support RH'), /nom d'agent invalide « Support RH »/);
+    it('refuses a folder outside the repository, or whose name cannot name an agent, before reading anything', async () => {
+        const { asked, reasonOf } = setUp();
+        assert.match(await reasonOf('../support-rh'), /n'est pas un dossier du dépôt/);
+        assert.match(await reasonOf(''), /indiquez un dossier/);
+        assert.match(await reasonOf('agents/Support RH'), /nom d'agent invalide « Support RH »/);
+        assert.deepEqual(asked, []);
     });
 
-    it('refuses an agent without a definition named after it', async () => {
-        assert.match(await setUp().reasonOf([need, { path: 'agent.yaml', content: DEFINITION }]), /« support-rh\.yaml » manque/);
+    it('refuses a repository nobody configured', async () => {
+        const answer = await setUp().load({ repository: 'paul-agents', folder: 'support-rh' });
+        assert.deepEqual([answer.status, answer.body.error], [409, "le dépôt « paul-agents » n'est pas configuré pour les sauvegardes"]);
+        assert.match(await setUp({ configured: [] }).reasonOf(), /aucun dépôt de sauvegarde n'est configuré/);
+    });
+
+    it('tells which branch or folder the repository does not have', async () => {
+        assert.match(await setUp({ content: { status: 'no-branch', branch: 'rtt' } }).reasonOf(), /n'a pas de branche « rtt »/);
+        assert.match(await setUp({ content: { status: 'no-folder', branch: 'main' } }).reasonOf(), /n'a pas de dossier « support-rh » sur la branche « main »/);
+    });
+
+    it('refuses an agent without a definition named after its folder', async () => {
+        assert.match(await setUp({ content: read([need, ['agent.yaml', DEFINITION]]) }).reasonOf(), /« support-rh\.yaml » manque/);
     });
 
     it('refuses a definition that uses a tool of another team', async () => {
-        assert.match(await setUp().reasonOf([need, { ...definition, content: PAYROLL_DEFINITION }]), /your team may not use the tool « Payroll data »/);
+        const { storage, load } = setUp({ content: read([need, ['support-rh.yaml', PAYROLL_DEFINITION]]) });
+        const answer = await load({ repository: 'hr-agents', folder: 'support-rh' });
+        assert.equal(answer.status, 409);
+        assert.match(String(answer.body.error), /your team may not use the tool « Payroll data »/);
+        assert.deepEqual(await storage.names(), []);
     });
 
-    it('refuses the whole agent for one file outside the workspace', async () => {
-        assert.match(await setUp().reasonOf([definition, { path: '../other-agent/need.md', content: '' }]), /hors du workspace/);
-    });
-
-    it('refuses two files under one path, however it is written', async () => {
-        assert.match(await setUp().reasonOf([definition, need, { path: './need.md', content: 'other' }]), /« need\.md » est donné deux fois/);
-    });
-
-    it('refuses a file under the name of another one, whatever their order', async () => {
-        const [file, inside] = [
-            { path: 'docs', content: '' },
-            { path: 'docs/a/leave.md', content: '' }
-        ];
-        for (const files of [
-            [file, inside],
-            [inside, file]
-        ])
-            assert.match(await setUp().reasonOf([definition, ...files]), /à la fois un fichier et un dossier/);
-    });
-
-    it('counts the bytes of all the files: 100 KB is loaded, one byte more is refused', async () => {
+    it('counts the bytes of all the files: 1 MB is loaded, one byte more is refused', async () => {
         const left = MAX_BYTES - Buffer.byteLength(DEFINITION);
-        const filled = (bytes: number) => [definition, { path: 'accent.md', content: 'é' }, { path: 'rest.md', content: 'x'.repeat(bytes - 2) }];
-        assert.equal((await setUp().execute(filled(left))).status, 'loaded');
-        assert.match(await setUp().reasonOf(filled(left + 1)), /100 Ko au plus/);
+        const filled = (bytes: number) => read([definition, ['accent.md', 'é'], ['rest.md', 'x'.repeat(bytes - 2)]]);
+        assert.equal((await setUp({ content: filled(left) }).load({ repository: 'hr-agents', folder: 'support-rh' })).status, 201);
+        assert.match(await setUp({ content: filled(left + 1) }).reasonOf(), /1 Mo au plus/);
+        assert.match(await setUp({ content: { status: 'too-large' } }).reasonOf(), /« support-rh » est trop gros : 1 Mo au plus/);
     });
 
     it('never replaces an agent of the factory', async () => {
-        const { storage, execute } = setUp();
+        const { storage, load } = setUp();
         await storage.create('support-rh', new Map([['need.md', 'RTT']]));
-        const result = await execute([need, definition]);
-        assert.ok(result.status === 'refused' && result.reasons[0]?.includes('« support-rh » est déjà pris'), JSON.stringify(result));
+        const answer = await load({ repository: 'hr-agents', folder: 'support-rh' });
+        assert.equal(answer.status, 409);
+        assert.match(String(answer.body.error), /« support-rh » est déjà pris/);
         assert.deepEqual([...(storage.workspaces.get('support-rh') ?? [])], [['need.md', 'RTT']]);
+    });
+
+    it('tells Paul why the repository could not be read, and nothing else of a failure', async () => {
+        assert.equal(await setUp({ content: new RepositoryFailure('le dépôt ne répond pas') }).reasonOf('support-rh', 503), 'le dépôt ne répond pas');
+        assert.equal(await setUp({ content: new Error('ECONNRESET s3cret') }).reasonOf('support-rh', 503), 'le chargement est indisponible pour le moment');
+    });
+
+    it('asks for a repository and a folder', async () => {
+        for (const body of [{}, { repository: 'hr-agents' }, { folder: 'support-rh' }, { repository: 'hr-agents', folder: 'support-rh', branch: 1 }])
+            assert.equal((await setUp().load(body)).status, 400);
     });
 });

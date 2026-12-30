@@ -1,8 +1,9 @@
-import { type BackUpAgent, BackupFailure, type ConfigureBackupRepositories } from '../../modules/backups/index.ts';
+import { type BackUpAgent, type ConfigureBackupRepositories, type LoadAgent, RepositoryFailure } from '../../modules/backups/index.ts';
 import type { Json } from '../../shared/json.ts';
 import { isJsonObject } from '../../shared/json.ts';
 import { usernameOf } from '../../shared/keycloak-access-token.ts';
 import { pathOf, queryOf, type RequestHandler, readJson, sendJson } from '../http/index.ts';
+import { createAgentLoadingHandler } from './agent-loading-route.ts';
 import { createBackupRepositoriesHandler } from './backup-repositories-routes.ts';
 import { sendUnknownAgent } from './unknown-agent.ts';
 
@@ -11,10 +12,11 @@ const BACKUP = /^\/api\/agents\/([^/]+)\/backup$/;
 type Request = Parameters<RequestHandler>[0];
 type Response = Parameters<RequestHandler>[1];
 
-export type BackupUseCases = { backUpAgent: BackUpAgent; configureBackupRepositories: ConfigureBackupRepositories };
+export type BackupUseCases = { backUpAgent: BackUpAgent; loadAgent: LoadAgent; configureBackupRepositories: ConfigureBackupRepositories };
 
-export const createBackupHandlers = ({ backUpAgent, configureBackupRepositories }: BackupUseCases): RequestHandler[] => [
+export const createBackupHandlers = ({ backUpAgent, loadAgent, configureBackupRepositories }: BackupUseCases): RequestHandler[] => [
     createBackupHandler(backUpAgent),
+    createAgentLoadingHandler(loadAgent),
     createBackupRepositoriesHandler(configureBackupRepositories)
 ];
 
@@ -32,7 +34,7 @@ function createBackupHandler(backUpAgent: BackUpAgent): RequestHandler {
             else await backUp(backUpAgent, agent, request, response);
         } catch (error) {
             console.error(`factory-api : sauvegarde de l'agent ${agent} : ${error instanceof Error ? error.message : error}`);
-            const reason = error instanceof BackupFailure ? error.message : 'la sauvegarde est indisponible pour le moment';
+            const reason = error instanceof RepositoryFailure ? error.message : 'la sauvegarde est indisponible pour le moment';
             sendJson(response, 503, { error: reason });
         }
         return true;

@@ -247,6 +247,12 @@
         "technology": "HTTPS, GitHub REST API"
       },
       {
+        "from": "factoryUi",
+        "to": "gitRepositories",
+        "description": "Opens a backup's pull request in",
+        "technology": "Hyperlink"
+      },
+      {
         "from": "agentBackups",
         "to": "vault",
         "description": "Reads the access of a declared git repository in",

@@ -12,7 +12,7 @@ export interface BackupRepositoryStorage {
 }
 
 export interface RepositoryAccess {
-    /** The access entered for the repository at its address; rejects with a BackupFailure without one. An access
+    /** The access entered for the repository at its address; rejects with a RepositoryFailure without one. An access
      * entered for another address is never given: it would be sent to a host it was not entered for. */
     of(repository: BackupRepository): Promise<string>;
 }
@@ -30,14 +30,37 @@ export interface AgentDefinitions {
 /** A repository with what its host asks to let the factory in. */
 export type OpenedRepository = { address: string; access: string };
 
-/** Each operation rejects with a BackupFailure when the host does not do it. */
+/** What a folder of a repository holds on a branch: its text files by path from the folder, and the paths of those left
+ * out because no workspace keeps them (an image, a link). */
+export type FolderContent =
+    | { status: 'read'; files: ReadonlyMap<string, string>; leftOut: string[] }
+    | { status: 'no-branch'; branch: string }
+    | { status: 'no-folder'; branch: string }
+    | { status: 'too-large' };
+
+/** branch: the default one when Paul chose none. maxBytes: beyond it for the text files, the reading stops. */
+export type FolderToRead = { folder: string; branch?: string; maxBytes: number };
+
+/** Each operation rejects with a RepositoryFailure when the host does not do it. */
 export interface GitHost {
     /** What the repository holds on its default branch and on this backup branch. */
     read(repository: OpenedRepository, branch: string): Promise<RepositoryState>;
+    readFolder(repository: OpenedRepository, asked: FolderToRead): Promise<FolderContent>;
     /** The text of a file of the repository, by the id git gives it; undefined when it is not text. */
     textOf(repository: OpenedRepository, id: string): Promise<string | undefined>;
     /** Adds the commit to the branch, created when missing; never rewrites it. */
     write(repository: OpenedRepository, backup: { branch: string; isNew: boolean; commit: BackupCommit; message: string }): Promise<void>;
     /** Asks to merge the branch into the default one, and gives the address a person opens. */
     openPullRequest(repository: OpenedRepository, request: { branch: string; into: string; title: string; body: string }): Promise<string>;
+}
+
+export interface DefinitionCheck {
+    /** Why the definition is refused for the teams of its creator; empty when it is accepted. */
+    refusalsOf(definition: string, creatorTeams: string[]): Promise<string[]>;
+}
+
+// Only an agent whose definition passed the checks is kept.
+export interface NewAgents {
+    /** Keeps the agent with all its files, or nothing: false when the name is taken. */
+    create(name: string, files: ReadonlyMap<string, string>): Promise<boolean>;
 }

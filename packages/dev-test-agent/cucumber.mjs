@@ -22,7 +22,7 @@ const sources = {
         `${epics}/change-an-agent/*.feature`,
         `${epics}/give-skills-to-an-agent/*.feature`,
         `${epics}/load-an-agent-from-a-repository/*.feature`,
-        `${epics}/ask-for-an-agent-from-a-repository/*.feature`
+        `${epics}/back-up-an-agent-to-a-repository/*.feature`
     ],
     import: ['steps/**/*.ts']
 };

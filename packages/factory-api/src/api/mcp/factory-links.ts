@@ -1,5 +1,5 @@
 /** The page of the factory UI where Paul reads the agent's workspace. */
-export function agentLinkOf(factoryUiUrl: string, agent: string): string {
+function agentLinkOf(factoryUiUrl: string, agent: string): string {
     return new URL(`agents/${encodeURIComponent(agent)}`, factoryUiUrl.endsWith('/') ? factoryUiUrl : `${factoryUiUrl}/`).href;
 }
 

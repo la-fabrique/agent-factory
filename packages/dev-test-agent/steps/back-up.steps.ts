@@ -12,7 +12,7 @@ import {
     silenceBackupRepository
 } from './clients/git-host.ts';
 import { accessTo, configureRepository, moveRepository, withdrawEveryRepository, withdrawRepository } from './clients/platform-admin.ts';
-import { IMAGE } from './load-from-a-repository.steps.ts';
+import { IMAGE, NEED } from './load.steps.ts';
 import { SUPPORT_RH_YAML } from './publish.steps.ts';
 import type { ScenarioWorld } from './world.ts';
 
@@ -155,6 +155,7 @@ Then('the factory does not offer to change the folder', function (this: Scenario
 
 Given('the repository {quoted} holds the agent {quoted} in the folder {quoted}', async (repository: string, agent: string, folder: string) => {
     await addToBackupRepository(repository, {
+        [`${folder}/need.md`]: NEED,
         [`${folder}/${definitionOf(agent)}`]: SUPPORT_RH_YAML.replace('congés', 'absences'),
         [`${folder}/former-notes.md`]: '# Notes the factory does not have\n'
     });
@@ -245,5 +246,5 @@ Given('the repository {quoted} refuses the access the platform administrator ent
 
 Then('nothing the factory shows holds the access of the repository {quoted}', async function (this: ScenarioWorld, repository: string) {
     for (const shown of await readAllShownOfBackups('support-rh', repository)) assert.ok(!shown.includes(accessTo(repository)), shown);
-    assert.ok(!JSON.stringify(this.backups).includes(accessTo(repository)));
+    assert.ok(!JSON.stringify([this.backups, this.loadings]).includes(accessTo(repository)));
 });

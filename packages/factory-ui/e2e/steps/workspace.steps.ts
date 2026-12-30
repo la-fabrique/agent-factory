@@ -1,6 +1,5 @@
 import { expect } from '@playwright/test';
 import { Given, Then, When } from './fixtures.ts';
-import { SUPPORT_RH_YAML } from './publish.steps.ts';
 
 const UNDERSTOOD = 'What the assistant understood: an agent that answers employees about leave.';
 const contentOf = (path: string): string => `# ${path}\n\n${UNDERSTOOD}\n`;
@@ -49,13 +48,6 @@ When('Paul opens the link the assistant gave him', async ({ paul, stack }) => {
 
 // The conversation takes place in the chat (Agent Chat, another repository): the browser has nothing to open here.
 Given('Paul opens a conversation with the assistant', () => {});
-
-Given('Paul has asked the assistant to load the agent from the folder "{word}" of his repository', async ({ stack }, folder: string) => {
-    await stack.loadAgent(folder, [
-        { path: 'need.md', content: contentOf('need.md') },
-        { path: `${folder}.yaml`, content: SUPPORT_RH_YAML }
-    ]);
-});
 
 Then('the factory shows the content of the file "{word}" without Paul choosing it', async ({ paul }, path: string) => {
     await expect(paul.workspaceFile(path).getByRole('link')).toHaveAttribute('aria-current', 'page');

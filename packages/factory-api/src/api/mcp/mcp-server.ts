@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { DeclareAgentReady, ReadyDeclaration } from '../../modules/agents/index.ts';
 import type { ListCompanyTools } from '../../modules/catalog/index.ts';
-import type { LoadAgent, SubmissionResult, SubmitAgentDefinition } from '../../modules/definitions/index.ts';
+import type { SubmissionResult, SubmitAgentDefinition } from '../../modules/definitions/index.ts';
 import type { PublicationResult, PublishAgent } from '../../modules/publication/index.ts';
 import type { FollowToolRequests, RequestOutcome, RequestTool } from '../../modules/tool-requests/index.ts';
 import {
@@ -20,12 +20,10 @@ import {
 import { groupsOf } from '../../shared/keycloak-access-token.ts';
 import { pathOf, type RequestHandler } from '../http/index.ts';
 import { fileLinkOf } from './factory-links.ts';
-import { registerLoadTool } from './load-agent-tool.ts';
 
 export type AssistantToolsUseCases = {
     listCompanyTools: ListCompanyTools;
     submitAgentDefinition: SubmitAgentDefinition;
-    loadAgent: LoadAgent;
     declareAgentReady: DeclareAgentReady;
     publishAgent: PublishAgent;
     startAgent: StartAgent;
@@ -62,7 +60,6 @@ function buildMcpServer(useCases: AssistantToolsUseCases, settings: AssistantToo
     const server = new McpServer({ name: 'factory-api', version: '0.1.0' });
     registerWorkspaceTools(server, useCases, settings);
     registerRequestTools(server, useCases, creatorTeams);
-    registerLoadTool(server, useCases.loadAgent, creatorTeams, settings.factoryUiUrl);
     server.registerTool(
         'list_validated_mcp_servers',
         {

@@ -10,6 +10,9 @@ export type BackupDestination = { repository: string; folder: string; isFolderFi
 /** pullRequest: absent when the default branch already holds the agent as it is. */
 export type BackupDone = { status: 'backed-up' | 'up-to-date'; pullRequest?: string };
 
+/** leftOut: the files of the folder the factory did not copy, because they are not text. */
+export type LoadedAgent = { name: string; leftOut: string[] };
+
 const repositoryPath = (name: string): string => `/api/backup-repositories/${encodeURIComponent(name)}`;
 const backupPath = (agent: string): string => `/api/agents/${encodeURIComponent(agent)}/backup`;
 
@@ -32,4 +35,9 @@ export async function readBackupDestination(agent: string, repository: string): 
 
 export async function backUpAgent(agent: string, to: { repository: string; folder: string }): Promise<BackupDone> {
     return readJson<BackupDone>(backupPath(agent), sending('POST', to));
+}
+
+/** branch: empty for the default one of the repository. */
+export async function loadAgent(from: { repository: string; folder: string; branch: string }): Promise<LoadedAgent> {
+    return readJson<LoadedAgent>('/api/agent-loadings', sending('POST', from));
 }

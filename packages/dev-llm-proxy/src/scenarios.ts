@@ -1,5 +1,17 @@
-import { LOADINGS } from './loading-scenarios.ts';
-import type { Reply, Scenario, StreamedReply } from './replies.ts';
+// A scenario maps each of Paul's messages (0 for the first) to the LLM replies of that turn: one reply per request,
+// the next one once the result of the called tool comes back.
+
+export type StreamedReply = { text: string } | { tool: string; input: Record<string, string | string[]> };
+// A conclusion quotes the result of the tool just called after its text, as an LLM relays the factory's verdict to Paul:
+// the factory's reasons then reach Paul's reply.
+// An offer names each tool the factory just listed by its title and what it does, never its toolset, then asks: the
+// tools offered are those the factory gives the creator, not tools the scenario chose.
+// An amendment writes again the skill change_agent just gave, with one more step, as an LLM keeps what it read: a skill
+// the factory did not give whole cannot come out whole.
+export type SkillAmendment = { amendedSkill: string; agent: string; addedStep: string };
+export type Reply = StreamedReply | { conclusion: string } | { offer: string } | SkillAmendment;
+
+export type Scenario = { turns: Partial<Record<number, Reply[]>> };
 
 const QUESTIONS_TEXT = "Pour bien définir cet agent : qui l'utilisera, et à partir de quels documents doit-il répondre sur les congés ?";
 const QUESTIONS: Reply = { text: QUESTIONS_TEXT };
@@ -261,7 +273,6 @@ export const SCENARIOS: Record<string, Scenario> = {
     'list-agent-groups': {
         turns: { 0: [{ tool: 'list_agent_groups', input: {} }, { conclusion: "Voici les groupes qui peuvent utiliser l'agent." }] }
     },
-    ...LOADINGS,
     // Chat conversations with the assistant: every turn gets the plain unscripted text reply, never a tool call.
     'chat-replies': { turns: {} }
 };

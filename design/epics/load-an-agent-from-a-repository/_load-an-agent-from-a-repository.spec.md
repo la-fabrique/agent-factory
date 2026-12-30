@@ -1,6 +1,6 @@
 ---
 name: Load an agent from a repository
-status: todo
+status: done
 milestone: F13
 priority: 19
 adr: [3, 4, 5, 8, 20, 23, 24]
@@ -36,6 +36,7 @@ any other and keeps all of it as a draft, or nothing, so that Paul does not have
 - The factory loads the default branch of the repository, unless Paul chose another
 - The factory copies the files as they are
 - A file that is not text is left out, and Paul is told
+- A loaded agent holds 1 MB at most
 - A loaded agent is checked like any other, then kept as a draft
 - A refused agent leaves nothing in the factory
 - Loading never replaces an agent of the factory
@@ -67,15 +68,13 @@ any other and keeps all of it as a draft, or nothing, so that Paul does not have
 - Docker Agent sets no limit on the kind of files an agent or a skill holds
   ([Skills](https://docs.docker.com/ai/docker-agent/features/skills/)): the limit is the workspace, which keeps text
   only. A file that is not text, such as an image, or a link is left out.
+- The text files of a loaded agent hold 1 MB at most in all, with no limit for one file: a folder chosen by mistake, such as
+  the one that holds every agent, is refused. The limit of one file is the one of the workspace, an open question of
+  "Keep the agent workspace".
+- Paul types the folder: the factory lists no agent of a repository.
 - A script is a file like any other, in a skill or elsewhere: the factory has no check for scripts today, and one to
   come would apply to all of them alike.
 - The factory does not keep where an agent comes from: a later change in the repository changes nothing in the
   factory.
 - A backup goes back to the folder the agent was loaded from: the factory finds it there in the repository.
 - Every agent creator loads from every configured repository, whatever his teams.
-
-## Open questions
-
-- Size limit of a loaded agent: the 100 KB limit came from the assistant's model, which no longer reads the files.
-  Which limit, if any, and the same question for one file as in "Keep the agent workspace"?
-- Does Paul type the folder, or choose the agent among those the factory finds in the repository?

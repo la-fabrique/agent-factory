@@ -8,9 +8,10 @@ export type AgentFiles = ReadonlyMap<string, string>;
 
 export type LoadedAgentFiles = { ok: true; files: AgentFiles; definition: string } | { ok: false; reason: string };
 
-// The whole agent arrives in one call, written out by the assistant's model: beyond what the model can write in one
-// answer, the call would arrive cut short.
-const MAX_AGENT_BYTES = 100 * 1024;
+// A folder chosen by mistake, such as the one that holds every agent, must not fill the database.
+export const MAX_LOADED_AGENT_BYTES = 1024 * 1024;
+
+export const oversizedAgentReason = (agent: string): string => `l'agent « ${agent} » est trop gros : 1 Mo au plus pour l'ensemble de ses fichiers`;
 
 /** The files of an agent handed over whole, its definition among them; one refused file refuses them all. */
 export function loadedAgentFilesOf(agent: string, loaded: LoadedFile[]): LoadedAgentFiles {
@@ -25,7 +26,7 @@ export function loadedAgentFilesOf(agent: string, loaded: LoadedFile[]): LoadedA
         const inTheWay = fileInTheWayOf(path, candidate => files.has(candidate));
         if (inTheWay !== undefined) return refused(clashReason(path, inTheWay));
     }
-    if (sizeOf(files) > MAX_AGENT_BYTES) return refused(`l'agent « ${agent} » est trop gros : 100 Ko au plus pour l'ensemble de ses fichiers`);
+    if (sizeOf(files) > MAX_LOADED_AGENT_BYTES) return refused(oversizedAgentReason(agent));
     const definition = files.get(definitionPath(agent));
     if (definition === undefined) return refused(`l'agent « ${agent} » n'a pas de définition : « ${definitionPath(agent)} » manque parmi ses fichiers`);
     return { ok: true, files, definition };

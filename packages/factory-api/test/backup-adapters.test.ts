@@ -5,7 +5,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { GitHubHost } from '../src/modules/backups/adapters/github-host.ts';
 import { OpenBaoRepositoryAccess } from '../src/modules/backups/adapters/openbao-repository-access.ts';
 import { YamlAgentDefinitions } from '../src/modules/backups/adapters/yaml-agent-definitions.ts';
-import { BackupFailure } from '../src/modules/backups/index.ts';
+import { RepositoryFailure } from '../src/modules/backups/index.ts';
 
 type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
 
@@ -135,6 +135,56 @@ describe('what the backups ask other systems', () => {
         );
     });
 
+    const base64 = (content: string | Buffer) => ok({ encoding: 'base64', content: Buffer.from(content).toString('base64') });
+    const withAgentFolder = (branch = 'main') => ({
+        [`GET ${REPO}`]: ok({ default_branch: 'main' }),
+        [`GET ${REPO}/git/ref/heads/${branch}`]: ok({ object: { sha: 'c1' } }),
+        [`GET ${REPO}/git/commits/c1`]: ok({ tree: { sha: 't1' } }),
+        [`GET ${REPO}/git/trees/t1?recursive=1`]: ok({
+            truncated: false,
+            tree: [
+                { path: 'agents/hr', mode: '040000', type: 'tree', sha: 't2' },
+                { path: 'agents/hr/hr.yaml', mode: '100644', type: 'blob', sha: 'b1' },
+                { path: 'agents/hr/.agents/skills/leave/run.sh', mode: '100755', type: 'blob', sha: 'b2' },
+                { path: 'agents/hr/logo.png', mode: '100644', type: 'blob', sha: 'b3' },
+                { path: 'agents/hr/latest', mode: '120000', type: 'blob', sha: 'b4' },
+                { path: 'agents/hr/vendor', mode: '160000', type: 'commit', sha: 'c7' },
+                { path: 'agents/hr-other/hr-other.yaml', mode: '100644', type: 'blob', sha: 'b5' }
+            ]
+        }),
+        [`GET ${REPO}/git/blobs/b1`]: base64('agents:\r\n'),
+        [`GET ${REPO}/git/blobs/b2`]: base64('echo é\n'),
+        [`GET ${REPO}/git/blobs/b3`]: base64(Buffer.from([0x89, 0x50, 0x00]))
+    });
+
+    it('reads the text files of a folder, byte for byte, and leaves out the images, the links and the other repositories', async () => {
+        answers = withAgentFolder();
+        assert.deepEqual(await new GitHubHost(1000).readFolder(repository(), { folder: 'agents/hr', maxBytes: 1000 }), {
+            status: 'read',
+            files: new Map([
+                ['hr.yaml', 'agents:\r\n'],
+                ['.agents/skills/leave/run.sh', 'echo é\n']
+            ]),
+            leftOut: ['latest', 'logo.png', 'vendor']
+        });
+        assert.ok(!received.some(({ route }) => /blobs\/(b4|b5|c7)/.test(route)), 'a file out of the folder, or a link, was read');
+    });
+
+    it('reads the folder on the branch Paul chose, without asking for the default one', async () => {
+        answers = withAgentFolder('rtt');
+        assert.equal((await new GitHubHost(1000).readFolder(repository(), { folder: 'agents/hr', branch: 'rtt', maxBytes: 1000 })).status, 'read');
+        assert.ok(!received.some(({ route }) => route === `GET ${REPO}`));
+    });
+
+    it('tells when the branch or the folder is missing, and when the text files are beyond the limit', async () => {
+        answers = withAgentFolder();
+        const host = new GitHubHost(1000);
+        assert.deepEqual(await host.readFolder(repository(), { folder: 'agents/hr', branch: 'rtt', maxBytes: 1000 }), { status: 'no-branch', branch: 'rtt' });
+        for (const folder of ['agents/h', 'agents/hr/hr.yaml', 'hr'])
+            assert.deepEqual(await host.readFolder(repository(), { folder, maxBytes: 1000 }), { status: 'no-folder', branch: 'main' });
+        assert.deepEqual(await host.readFolder(repository(), { folder: 'agents/hr', maxBytes: 16 }), { status: 'too-large' });
+    });
+
     it('tells Paul why the host did not do it, never with the access or what the host answered', async () => {
         const body = { message: 'Bad credentials s3cret' };
         for (const [answer, reason] of [
@@ -149,7 +199,7 @@ describe('what the backups ask other systems', () => {
         ] as const) {
             answers = { [`GET ${REPO}`]: answer };
             await assert.rejects(new GitHubHost(100).read(repository(), 'backup/x'), (error: Error) => {
-                assert.ok(error instanceof BackupFailure);
+                assert.ok(error instanceof RepositoryFailure);
                 assert.match(error.message, reason);
                 assert.doesNotMatch(error.message, /s3cret/);
                 return true;
@@ -185,7 +235,7 @@ describe('what the backups ask other systems', () => {
         for (const data of [{ token: 's3cret', address: 'https://github.com/acme/hr' }, { token: 's3cret' }, { token: 's3cret', address: 'x' }]) {
             answers = { 'GET /v1/backup-repositories/data/hr': ok({ data: { data } }) };
             await assert.rejects(access.of(moved), (error: Error) => {
-                assert.ok(error instanceof BackupFailure);
+                assert.ok(error instanceof RepositoryFailure);
                 assert.match(error.message, /une autre adresse/);
                 assert.doesNotMatch(error.message, /s3cret/);
                 return true;

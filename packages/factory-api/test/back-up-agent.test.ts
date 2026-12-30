@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { createBackupHandlers } from '../src/api/rest/index.ts';
 import type { BackupRepositoryStorage, GitHost } from '../src/modules/backups/application/ports.ts';
 import type { RepositoryState } from '../src/modules/backups/domain/backup-plan.ts';
-import { BackUpAgent, BackupFailure, type BackupRepository, ConfigureBackupRepositories } from '../src/modules/backups/index.ts';
+import { BackUpAgent, type BackupRepository, ConfigureBackupRepositories, LoadAgent, RepositoryFailure } from '../src/modules/backups/index.ts';
 import { bearerOf, callRoute } from './call-route.ts';
 
 const personOf = (name: string, ...roles: string[]) => ({
@@ -33,6 +33,7 @@ function factory({ configured = [HR_AGENTS], state = {}, read }: Setup = {}) {
         read:
             read ??
             (async () => ({ defaultBranch: { name: 'main', commit: 'main-1', tree: 'main-tree', files: new Map(), links: new Set<string>() }, ...state })),
+        readFolder: async () => ({ status: 'no-folder', branch: 'main' }),
         textOf: async (_, id) => (id === 'image' ? undefined : id),
         write: async (repository, backup) => void calls.push(['write', repository.access, backup]),
         openPullRequest: async (_, request) => {
@@ -42,14 +43,22 @@ function factory({ configured = [HR_AGENTS], state = {}, read }: Setup = {}) {
     };
     const repositories = inMemoryRepositories(...configured);
     const files: Record<string, Map<string, string>> = { 'support-rh': new Map([['support-rh.yaml', 'v1']]), started: new Map() };
+    const access = { of: async () => 's3cret' };
+    const loadAgent = new LoadAgent({
+        repositories,
+        access,
+        hosts: { github: host },
+        check: { refusalsOf: async () => [] },
+        agents: { create: async () => true }
+    });
     const backUpAgent = new BackUpAgent({
         repositories,
-        access: { of: async () => 's3cret' },
+        access,
         hosts: { github: host },
         workspaces: { filesOf: async agent => files[agent] },
         definitions: { declaresAgents: text => text.startsWith('agents:') }
     });
-    const handlers = createBackupHandlers({ backUpAgent, configureBackupRepositories: new ConfigureBackupRepositories(repositories) });
+    const handlers = createBackupHandlers({ backUpAgent, loadAgent, configureBackupRepositories: new ConfigureBackupRepositories(repositories) });
     const backUp = (agent: string, body: object) =>
         callRoute(handlers, `/api/agents/${agent}/backup`, { method: 'POST', headers: paul, body: JSON.stringify(body) });
     return { calls, handlers, backUp };
@@ -142,7 +151,7 @@ describe('backing up an agent', () => {
 
     it('tells why the host failed, and nothing of an unexpected error', async () => {
         for (const [error, told] of [
-            [new BackupFailure('le dépôt ne répond pas'), 'le dépôt ne répond pas'],
+            [new RepositoryFailure('le dépôt ne répond pas'), 'le dépôt ne répond pas'],
             [new Error('password=x'), 'la sauvegarde est indisponible pour le moment']
         ] as const) {
             const failed = await factory({ read: () => Promise.reject(error) }).backUp('support-rh', { repository: 'hr-agents' });

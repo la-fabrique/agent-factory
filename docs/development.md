@@ -17,12 +17,12 @@ a container. Scope: `design/vision.md`.
 |---|---|
 | `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives; backs an agent up to a git repository |
 | `factory-builder-agent` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/factory-builder-agent`, and its opening message makes it speak first in each new chat conversation |
-| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat), "Back up" on an agent's page, page of the backup repositories for a platform administrator, tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat), "Load an agent" on the home page and the Agents page, "Back up" on an agent's page, page of the backup repositories for a platform administrator, tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
 | `dev-agent-deployer` | simulated agent deployer, contract `design/architecture/contracts/agent-deployer.openapi.yaml`: declares the published agents in the agent registry and runs none; refuses a request that breaks the contract, and tells what the factory asked for (`GET /requests`); scenarios only (`compose.test.yml`), `stack:up` runs the real one |
-| `dev-git-host` | simulated git host: Paul's repository, served over https by git's own server with a certificate made at start, and the repositories of the backups, behind the part of GitHub's API the factory calls; scenarios only (`compose.test.yml`) |
+| `dev-git-host` | simulated git host: the repositories of the company, over https with a certificate made at start, behind the part of GitHub's API the factory calls; scenarios only (`compose.test.yml`) |
 | `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents, empties the factory's database and removes the repositories of the simulated git host; enters the access of the backup repositories in the vault as `alice` |
 
 The agent registry is Agent Registry, a product of its own (https://github.com/la-fabrique/agent-registry): the stack
@@ -169,7 +169,7 @@ A published agent stays Published while Paul changes it: `GET /api/agents` gives
 The factory shows it as a "New version" mark next to the state, and brings back "Declare ready" for a draft one.
 
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
-`GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET|POST /api/agents/<name>/backup`, `GET /api/backup-repositories`, `PUT|DELETE /api/backup-repositories/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
+`GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET|POST /api/agents/<name>/backup`, `POST /api/agent-loadings`, `GET /api/backup-repositories`, `PUT|DELETE /api/backup-repositories/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
 
 ### Links to other apps
@@ -264,8 +264,17 @@ Enterprise Server). To add one, a platform administrator (realm role `platform-a
 
 factory-api reads the token at each backup and never gives it to anyone. It sends it only to the address entered with
 it: after changing the address of a repository, enter its access again, with the new address. Every agent creator sees every configured
-repository; without one, the factory does not offer the backup. Withdrawing a repository deletes nothing on the git
+repository; without one, the factory offers neither the backup nor the loading. Withdrawing a repository deletes nothing on the git
 host nor in OpenBao.
+
+An agent creator loads an agent from the same repositories, with "Load an agent" (`POST /api/agent-loadings`
+`{repository, folder, branch?}`): the token must be able to read the contents of the repository. factory-api reads the
+folder on the branch, the default one when none is given, through the API of the git host, and copies its text files as
+they are. The last folder of the path names the agent, and `<name>.yaml` must be among the files. The paths are
+checked as `write_workspace_file` checks them, the definition as `submit_agent_definition` checks it, and the text
+files hold 1 MB at most in all. The agent is kept as a draft with all its files, or not at all: a name already taken
+is refused, never replaced. What is not UTF-8 text, the links and the submodules are left out, and the answer names
+them (`leftOut`). The factory does not keep where the agent comes from.
 
 | Variable of factory-api | Default | |
 |---|---|---|
@@ -332,21 +341,6 @@ Each agent has one workspace in the factory's database (see [Factory database](#
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
   workspace is refused, one too long for a file system too (255 bytes per name, 1024 in all), and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
   checks it.
-- `load_agent {name, files}`: takes a whole new agent in one call, each file as `{path, content}`, `<name>.yaml` among
-  them, and keeps all of it as a draft or nothing. The checks are those of `write_workspace_file` on each path and of
-  `submit_agent_definition` on the definition; the files hold 100 KB at most in all, what the assistant's model (`max_tokens` in `factory-builder-agent.yaml`) can write in one call. A name that is not an agent name is
-  refused, not made readable, and so is a taken one; a deleted agent's name is free again, as with `start_agent`.
-  Returns the agent's address in the factory.
-
-The assistant reads an agent kept in a git repository with `read_agent_folder {address, folder, branch?}`, a tool of its
-own ([Script Tool](https://docs.docker.com/ai/docker-agent/tools/script/)): the command
-`packages/factory-builder-agent/bin/read-agent-folder` of its image, the only one it can run. It clones the last commit
-of the branch, over https and without an access, and gives the text files of the folder, which the assistant hands to
-`load_agent`, and the paths it leaves out: what is not UTF-8 text, links and submodules. It refuses a repository over
-100 MB and an agent over 100 KB, and gives up after `READ_AGENT_FOLDER_TIMEOUT_SECONDS` (60 by default). A git host whose
-certificate comes from the company's own authority needs `GIT_SSL_CAINFO` on `factory-builder-agent`, the path of a
-mounted file with the authorities to trust.
-
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
 answers 405 to any method other than GET on `/api/agents/<name>/files`. Without `file`, the page opens the need. It
 shows the need apart from the files copied on publication, and Markdown files as formatted text, with a button to

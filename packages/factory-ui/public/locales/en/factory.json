@@ -211,6 +211,23 @@
         "refused": "The agent was not backed up",
         "unavailable": "The backup is unavailable"
     },
+    "loading": {
+        "ask": "Load an agent",
+        "title": "Load an agent from a repository",
+        "lead": "The factory copies the folder of the agent as it is from a git repository of the company, checks the agent and keeps it as a draft, or keeps nothing.",
+        "repository": "Repository",
+        "folder": "Folder of the agent",
+        "folderHint": "From the root of the repository. The agent takes the name of its folder.",
+        "branch": "Branch",
+        "branchHint": "Empty for the default branch of the repository.",
+        "confirm": "Load the agent",
+        "copying": "Loading…",
+        "cancel": "Cancel",
+        "done": "The agent “{{name}}” is loaded: it is a draft.",
+        "leftOut": "These files are left out, because they are not text:",
+        "open": "Open the agent",
+        "refused": "The agent was not loaded"
+    },
     "backupRepositories": {
         "title": "Backup repositories",
         "lead": "The GitHub repositories of the company that creators back their agents up to.",

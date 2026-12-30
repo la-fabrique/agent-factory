@@ -1,7 +1,7 @@
 import { callVault, type VaultAccess } from '../../../shared/vault-access.ts';
 import type { RepositoryAccess } from '../application/ports.ts';
-import { BackupFailure } from '../domain/backup-failure.ts';
 import { type BackupRepository, repositoryAddressOf } from '../domain/backup-repository.ts';
+import { RepositoryFailure } from '../domain/repository-failure.ts';
 
 const TIMEOUT_MS = 10_000;
 
@@ -16,15 +16,17 @@ export class OpenBaoRepositoryAccess implements RepositoryAccess {
 
     async of({ name: repository, address }: BackupRepository): Promise<string> {
         const response = await callVault(this.vault, `data/${encodeURIComponent(repository)}`, TIMEOUT_MS);
-        if (response === undefined) throw new BackupFailure('le coffre qui garde les accès aux dépôts ne répond pas');
+        if (response === undefined) throw new RepositoryFailure('le coffre qui garde les accès aux dépôts ne répond pas');
         if (response.status !== 404 && !response.ok)
-            throw new BackupFailure(`le coffre qui garde les accès aux dépôts a refusé de répondre (HTTP ${response.status})`);
+            throw new RepositoryFailure(`le coffre qui garde les accès aux dépôts a refusé de répondre (HTTP ${response.status})`);
         const body = (await response.json().catch(() => ({}))) as { data?: { data?: { token?: unknown; address?: unknown } | null } | null };
         const entered = response.ok ? body.data?.data : undefined;
         if (typeof entered?.token !== 'string' || entered.token === '')
-            throw new BackupFailure(`aucun accès n'est saisi dans le coffre pour le dépôt « ${repository} » : demandez à un administrateur de la plateforme`);
+            throw new RepositoryFailure(
+                `aucun accès n'est saisi dans le coffre pour le dépôt « ${repository} » : demandez à un administrateur de la plateforme`
+            );
         if (typeof entered.address !== 'string' || repositoryAddressOf(entered.address) !== address)
-            throw new BackupFailure(
+            throw new RepositoryFailure(
                 `l'accès saisi dans le coffre pour le dépôt « ${repository} » vaut pour une autre adresse : demandez à un administrateur de la plateforme de le saisir pour celle-ci`
             );
         return entered.token;

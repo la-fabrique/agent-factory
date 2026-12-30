@@ -17,7 +17,7 @@ import { RegistryCompanyTools } from './modules/catalog/adapters/registry-compan
 import { ListCompanyTools } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
 import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-definition-parser.ts';
-import { CheckAgentDefinition, LoadAgent, ReadAgentTools, SubmitAgentDefinition } from './modules/definitions/index.ts';
+import { CheckAgentDefinition, ReadAgentTools, SubmitAgentDefinition } from './modules/definitions/index.ts';
 import { AgentEvaluations, GiveAgentToEvaluate, TakeEvaluationResult } from './modules/evaluations/index.ts';
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
@@ -85,12 +85,6 @@ const database = await openDatabase(databaseUrl, {
 });
 const storage = new PostgresWorkspaces(database);
 const workspaces = new AgentWorkspaces(storage);
-const backups = connectBackups({
-    database,
-    vault: { ...vault, mount: env.OPENBAO_BACKUP_REPOSITORIES_MOUNT || 'backup-repositories' },
-    workspaces,
-    gitHostTimeoutMs: Number(env.GIT_HOST_TIMEOUT_MS ?? 30_000)
-});
 const readiness = new AgentReadiness(workspaces);
 const toolRegistry = new RegistryToolRequests(agentRegistryAccess);
 const followToolRequests = new FollowToolRequests(toolRegistry);
@@ -102,6 +96,13 @@ const checkAgentDefinition = new CheckAgentDefinition({
     catalog,
     parser,
     loader: new DockerAgentDryRun({ binary: dockerAgentBinary, timeoutMs: dryRunTimeoutMs, env })
+});
+const backups = connectBackups({
+    database,
+    vault: { ...vault, mount: env.OPENBAO_BACKUP_REPOSITORIES_MOUNT || 'backup-repositories' },
+    workspaces,
+    check: checkAgentDefinition,
+    gitHostTimeoutMs: Number(env.GIT_HOST_TIMEOUT_MS ?? 30_000)
 });
 const usableCompanyTools = new UsableCompanyTools({ catalog, access: companyToolAccess });
 const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
@@ -157,7 +158,6 @@ const server = createHttpServer(
                     check: checkAgentDefinition,
                     store: { save: (name, yaml) => workspaces.saveDefinition(name, yaml) }
                 }),
-                loadAgent: new LoadAgent({ check: checkAgentDefinition, store: { create: (name, files) => workspaces.createWith(name, files) } }),
                 declareAgentReady,
                 publishAgent: new PublishAgent({
                     readiness,

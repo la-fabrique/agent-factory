@@ -78,8 +78,8 @@ services:
       interval: 2s
       retries: 15
 
-  # Paul's git repository and those of the backups, over https with a certificate the assistant and the factory are told
-  # to trust, as for a company's own host.
+  # The git repositories of the company, over https with a certificate the factory is told to trust, as for a company's
+  # own host.
   git-host:
     build: packages/dev-git-host
     image: ai-build-dev-git-host:dev
@@ -97,17 +97,6 @@ services:
       test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
       interval: 2s
       retries: 15
-
-  factory-builder-agent:
-    environment:
-      GIT_SSL_CAINFO: /certificates/git-host.pem
-      # A scenario waits that long for a repository that does not respond.
-      READ_AGENT_FOLDER_TIMEOUT_SECONDS: "5"
-    volumes:
-      - git-host-certificate:/certificates:ro
-    depends_on:
-      git-host:
-        condition: service_healthy
 
   # The test profile keeps the runners out of `up`: started only by `compose run`, otherwise every start would
   # play a full run.

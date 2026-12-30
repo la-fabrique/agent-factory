@@ -29,17 +29,8 @@ type ToolResultBlock = { type?: unknown; content?: unknown };
 
 // The text of the tool results in the last message, the one Docker Agent sends back after a tool call.
 export function lastToolResultOf(request: MessagesRequest): string {
-    return toolResultsOf(request).at(-1) ?? '';
-}
-
-/** The text of the tool results of each message, empty for a message that carries none. */
-export function toolResultsOf(request: MessagesRequest): string[] {
     const messages: Message[] = Array.isArray(request.messages) ? request.messages : [];
-    return messages.map(message => toolResultIn(message));
-}
-
-function toolResultIn({ content }: Message): string {
-    const blocks: ToolResultBlock[] = Array.isArray(content) ? content : [];
+    const blocks: ToolResultBlock[] = Array.isArray(messages.at(-1)?.content) ? (messages.at(-1)?.content as ToolResultBlock[]) : [];
     return blocks
         .filter(block => block.type === 'tool_result')
         .map(block => textOf(block.content))

@@ -15,7 +15,7 @@ const created = (body: unknown): Answer => ({ status: 201, body });
 const refused = (message: string): Answer => ({ status: 422, body: { message } });
 const NOT_FOUND: Answer = { status: 404, body: { message: 'Not Found' } };
 
-/** The part of GitHub's REST API a backup uses (https://docs.github.com/en/rest/git). */
+/** The part of GitHub's REST API the factory uses (https://docs.github.com/en/rest/git). */
 export async function serveGitHub(request: IncomingMessage, url: URL, response: ServerResponse): Promise<void> {
     const [, name = '', path = ''] = REPOSITORY.exec(url.pathname) ?? [];
     const repository = repositories.get(name);
@@ -128,10 +128,10 @@ export async function controlBackupRepositories(request: IncomingMessage, respon
     return true;
 }
 
-type Change = { files?: Record<string, string>; token?: string; silent?: boolean };
+type Change = { files?: Record<string, string>; branch?: string; token?: string; silent?: boolean };
 
-async function change(repository: BackupRepository, { files, token, silent }: Change): Promise<void> {
-    if (files !== undefined) await repository.addFiles(files);
+async function change(repository: BackupRepository, { files, branch, token, silent }: Change): Promise<void> {
+    if (files !== undefined) await repository.addFiles(files, branch);
     repository.token = token ?? repository.token;
     repository.isSilent = silent ?? repository.isSilent;
 }
