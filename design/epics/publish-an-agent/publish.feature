@@ -53,3 +53,20 @@ Feature: Publish the agent
       Then the agent is not published
       And Paul sees why the agent is not published
       And no agent "support-rh" runs on the platform
+
+  @ADR-27
+  Rule: The factory names to the deployer the programs every agent may count on
+
+    @todo
+    Scenario: The deployer is told the programs of the HR support agent
+      Given the HR support agent is ready
+      When Paul asks the assistant to publish the agent
+      Then the factory names the programs "bash", "curl", "gh", "git", "jq" and "python3" to the deployer for the agent "support-rh"
+
+    @todo
+    Scenario: A deployer that lacks a program refuses the agent
+      Given the HR support agent is ready
+      And the deployer does not give the program "gh"
+      When Paul asks the assistant to publish the agent
+      Then the agent is not published
+      And Paul sees why the agent is not published

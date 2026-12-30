@@ -472,7 +472,9 @@ it once Paul agrees, `decline-leave-balances` submits one without it, `offer-a-r
 Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api checks
 the agent, then asks the agent deployer (`AGENT_DEPLOYER_URL`) to run it: `PUT /agents/<name>` with names and
 references only (workspace reference and digest, LLM provider and models, company tools, groups), never a secret, a path or a runtime detail. It then reads `GET /agents/<name>` until the agent
-is `ready` at the requested `revision`, or `failed` with its reason: the agent is then offered in the chat.
+is `ready` at the requested `revision`, or `failed` with its reason: the agent is then offered in the chat. The request
+also names, for every agent, the programs its scripts and skills may count on (`needs.programs`: `bash`, `curl`, `gh`,
+`git`, `jq`, `python3`): a deployer that lacks one refuses the agent, and the publication fails with its reason.
 
 - Paul chooses who uses the agent among the groups of `AGENT_GROUPS` (comma-separated; the `list_agent_groups`
   tool gives them): `publish_agent {name, groups?}` sends them to the deployer, which writes them in the

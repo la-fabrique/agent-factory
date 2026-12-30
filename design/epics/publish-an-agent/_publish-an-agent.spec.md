@@ -3,7 +3,7 @@ name: Publish an agent
 status: done
 milestone: F2
 priority: 2
-adr: [3, 5, 6, 7, 17]
+adr: [3, 5, 6, 7, 17, 27]
 packages: [factory-api, factory-builder-agent, factory-ui, dev-llm-proxy]
 ---
 
@@ -30,6 +30,7 @@ agent registry. The agent is then offered in the chat, where any signed-in perso
 - Republishing replaces the published agent
 - A platform agent that the factory did not publish is never replaced
 - A publication that fails leaves nothing behind
+- The factory names to the deployer the programs every agent may count on
 
 ## Decisions
 

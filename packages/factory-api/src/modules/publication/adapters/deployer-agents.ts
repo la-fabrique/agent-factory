@@ -10,6 +10,10 @@ export type DeployerAgentsConfig = {
 };
 
 const POLL_MS = 1000;
+
+// The factory does not know which programs the scripts and skills of an agent call. It names the set every agent may
+// count on: a deployer that lacks one refuses the agent when it is published, before it fails in front of a person.
+const PROGRAMS = ['bash', 'curl', 'gh', 'git', 'jq', 'python3'];
 const UNREACHABLE = "deployer d'agents injoignable";
 
 type AgentStatus = { state?: string; reason?: string; servedRevision?: string };
@@ -38,7 +42,8 @@ export class DeployerAgents implements AgentDeployer {
     // The workspace travels by reference: the agent's name and the digest of the files of its published version.
     private requestOf({ name, version, llm, tools, groups }: AgentDeployment) {
         const run = { package: { reference: name, digest: `sha256:${version}` }, llm, tools };
-        return { revision: revisionOf(run), ...run, auth: { mode: 'static' }, groups };
+        // Outside the revision: naming the programs must not replace the agents that already run.
+        return { revision: revisionOf(run), ...run, auth: { mode: 'static' }, groups, needs: { programs: PROGRAMS } };
     }
 
     private async waitReady(name: string, revision: string): Promise<void> {
