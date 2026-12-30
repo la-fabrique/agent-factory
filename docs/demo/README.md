@@ -12,3 +12,4 @@ Demo walkthroughs, one file per scenario, to play in order (skill `write-demo`).
 
 1. [Create and publish an agent](01-create-and-publish-an-agent.md)
 2. [Find the documentation gaps of a repository](02-find-the-documentation-gaps-of-a-repository.md)
+3. [Load an agent from a repository](03-load-an-agent-from-a-repository.md)
