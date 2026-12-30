@@ -233,7 +233,8 @@ of type `mcp`.
 
 A definition's toolset that carries access (type `mcp`, `api`, `openapi`, `a2a`, or an address, a command, headers,
 an environment) must copy a company tool exactly, except `tools` and `instruction`; otherwise it is refused, as a key
-of its own when a header or environment value names no variable. Publishing checks again that each tool is still
+of its own when a header or environment value names no variable. A command of a `script` toolset may pass a variable
+on under its own name (`NAME: ${env.NAME}`): it inherits the agent's environment anyway. Publishing checks again that each tool is still
 prepared and that each of its variables has a value in OpenBao. Which agents use a tool is read from the last accepted
 definitions. The scenarios stand in for the IT as `jean`: his Keycloak token signs in to OpenBao (writes and deletes,
 never reads).
