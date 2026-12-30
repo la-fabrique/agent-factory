@@ -7,8 +7,3 @@ agentBackups), factoryUi, assistant.
 ## Unmodelled
 - Assistant → OpenTelemetry Collector (OTLP)
 - Factory UI → Company's other apps (hyperlink)
-
-## Decisions
-- 0008 Factory UI without conversation, signed in through Keycloak: the ADR has the factory UI relay only reads, the
-  ready declaration, the deletion and the tool request changes; the model has the factory UI back up agents and
-  declare the git repositories

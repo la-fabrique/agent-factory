@@ -1,4 +1,4 @@
-@ADR-8 @ADR-23 @ADR-24
+@ADR-25 @ADR-23 @ADR-24
 Feature: Load an agent
   Paul loads an agent from the factory: he chooses a repository a platform administrator configured and gives the
   folder of the agent. He finds it as a draft with all its files, unchanged, or reads why nothing is kept.

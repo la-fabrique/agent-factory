@@ -26,8 +26,9 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
 - The factory keeps the agents in its own PostgreSQL database; the agent deployer and the evaluator read the files of
   the agent they run there, through a versioned contract, and create them
   ([ADR 20](decisions/0020-the-agents-are-kept-in-postgresql-and-each-component-that-runs-one-creates-its-files.md)).
-- The factory UI shows each agent's workspace read-only; only the assistant writes it
-  ([ADR 8](decisions/0008-factory-ui-without-conversation.md)).
+- The factory UI shows each agent's workspace and never changes one file of it; the assistant writes it file by file,
+  and a loading writes a whole new agent
+  ([ADR 25](decisions/0025-the-factory-ui-reads-and-writes-through-the-factory-api-without-conversation.md)).
 - In progress, draft, ready, published: only a definition a human declared ready is published
   ([ADR 5](decisions/0005-in-progress-draft-ready-published.md)).
 - The factory hands the agent to the agent deployer of the company's runtime, which runs it (today in a hardened
@@ -41,8 +42,8 @@ Agent factory: Paul describes the wanted agent by chatting with an assistant, th
   ([ADR 7](decisions/0007-llm-configured-in-docker-agent-one-key-per-agent.md)).
 - The access of a company tool is kept in the vault and given to the published agent when it starts
   ([ADR 12](decisions/0012-the-access-of-a-company-tool-is-kept-in-the-vault-and-given-to-the-agent-at-start.md)).
-- The factory UI shows the agents and the company tools, without conversation
-  ([ADR 8](decisions/0008-factory-ui-without-conversation.md)).
+- The factory UI shows the agents and the company tools, and relays what the factory API does itself, without
+  conversation ([ADR 25](decisions/0025-the-factory-ui-reads-and-writes-through-the-factory-api-without-conversation.md)).
 
 ### Walkthrough: Paul creates and tests the HR support agent
 

@@ -727,25 +727,6 @@
       "summary": "no mismatch with the model"
     },
     {
-      "status": "contradicts",
-      "adr": "design/architecture/decisions/0008-factory-ui-without-conversation.md",
-      "elements": [
-        "factoryUi"
-      ],
-      "model": "systems/ai-factory.json#/model/relationships/2",
-      "summary": "the ADR has the factory UI relay only reads, the ready declaration, the deletion and the tool request changes; the model has the factory UI back up agents"
-    },
-    {
-      "status": "contradicts",
-      "adr": "design/architecture/decisions/0008-factory-ui-without-conversation.md",
-      "elements": [
-        "factoryUi",
-        "platformAdmin"
-      ],
-      "model": "/model/relationships/5",
-      "summary": "the ADR has the factory UI relay only reads, the ready declaration, the deletion and the tool request changes; the model has the platform admin declare the git repositories with the factory UI"
-    },
-    {
       "status": "consistent",
       "adr": "design/architecture/decisions/0009-a-requested-company-tool-is-a-companytool-without-a-toolset.md",
       "elements": [
@@ -965,6 +946,22 @@
       ],
       "model": null,
       "summary": "no mismatch with the model"
+    },
+    {
+      "status": "consistent",
+      "adr": "design/architecture/decisions/0025-the-factory-ui-reads-and-writes-through-the-factory-api-without-conversation.md",
+      "elements": [
+        "factoryUi",
+        "restApi",
+        "keycloak",
+        "agentStates",
+        "agentWorkspaces",
+        "validatedMcpCatalog",
+        "toolRequests",
+        "agentBackups"
+      ],
+      "model": null,
+      "summary": "supersedes 0008; the model shows the factory UI reading, declaring ready, deleting, loading and backing up agents through the REST API"
     }
   ]
 }
