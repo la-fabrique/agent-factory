@@ -1,28 +1,26 @@
 import { EmptyState } from 'core-ui/Feedback';
 import { PageBody } from 'core-ui/PageBody';
 import { PageHeading } from 'core-ui/PageHeading';
-import { Button } from 'core-ui/primitives/button';
-import { Bot, MessageSquarePlus } from 'lucide-react';
+import { Bot } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Agent } from '../../../shared/api/factory.ts';
-import { assistantLinkOf, useSettings } from '../../../shared/model/settings.ts';
 import { Unavailable } from '../../../shared/ui/unavailable.tsx';
 import { useReport } from '../../../shared/ui/use-report.ts';
-import { LoadAgent } from '../../backups/index.ts';
 import { type Refusal, useAgents } from '../model/use-agents.ts';
 import { AgentsTable } from './agents-table.tsx';
+import { CreateAgentButton } from './create-agent-button.tsx';
 import { DeleteAgentDialog } from './delete-agent-dialog.tsx';
 
 export function AgentsPage() {
     const { t } = useTranslation();
-    const { list, declareReady, remove, reload } = useAgents();
+    const { list, declareReady, remove } = useAgents();
     const deletion = useDeletion(remove);
     const report = useReport();
     return (
         <PageBody>
             <PageHeading title={t('agents.title')} lead={t('agents.lead')}>
-                <LoadAgent onLoaded={reload} />
+                <CreateAgentButton />
             </PageHeading>
             {list.status === 'unavailable' && <Unavailable title={t('agents.unavailable')} reason={list.reason} onRetry={list.retry} />}
             {list.status === 'listed' && list.agents.length === 0 && <NoAgent />}
@@ -50,25 +48,10 @@ export function AgentsPage() {
     );
 }
 
-// No agent at all is a first visit, not an empty search: the way to make one is the assistant.
+// No agent at all is a first visit, not an empty search: the button of the page creates one.
 function NoAgent() {
     const { t } = useTranslation();
-    const { chatUrl } = useSettings();
-    return (
-        <EmptyState
-            icon={<Bot />}
-            title={t('agents.none')}
-            description={t('agents.noneLead')}
-            action={
-                chatUrl && (
-                    <Button render={<a href={assistantLinkOf(chatUrl)} />} nativeButton={false}>
-                        <MessageSquarePlus />
-                        {t('describeNewAgent')}
-                    </Button>
-                )
-            }
-        />
-    );
+    return <EmptyState icon={<Bot />} title={t('agents.none')} description={t('agents.noneLead')} />;
 }
 
 /** The agent Paul is about to delete: the dialog stays open, its buttons disabled, until the factory answers. */

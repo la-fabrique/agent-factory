@@ -12,7 +12,6 @@
     "home": {
         "title": "Accueil",
         "lead": "Ce que vous avez à faire, vos agents du premier brouillon jusqu’au chat, et les outils à leur disposition.",
-        "createWithAssistant": "Créer un agent avec l'assistant",
         "toDo": {
             "title": "À faire",
             "none": "Rien à faire : vos agents ne vous attendent pas.",
@@ -46,7 +45,19 @@
         },
         "countUnavailable": "Indisponible"
     },
-    "describeNewAgent": "Décrire un nouvel agent",
+    "newAgent": {
+        "title": "Créer un nouvel agent",
+        "lead": "Choisissez comment créer votre agent.",
+        "assistant": {
+            "title": "Avec l’assistant",
+            "lead": "Décrivez votre besoin à l’assistant dans le chat : il écrit l’agent avec vous.",
+            "ask": "Décrire un nouvel agent"
+        },
+        "import": {
+            "title": "Par import depuis GitHub",
+            "lead": "La factory copie un agent qui existe déjà depuis un dépôt GitHub de l’entreprise et le garde en brouillon."
+        }
+    },
     "openChat": "Ouvrir le chat",
     "openEvaluator": "Ouvrir l'évaluateur",
     "agents": {
@@ -86,7 +97,7 @@
         "showAll": "Voir tous les agents",
         "search": "Rechercher un agent",
         "noMatch": "Aucun agent ne correspond à cette recherche ou à ce filtre.",
-        "noneLead": "Décrivez-en un à l’assistant : il l’écrit avec vous.",
+        "noneLead": "Créez-en un avec l’assistant ou importez-le depuis un dépôt.",
         "declaredReady": "L’agent « {{name}} » est déclaré prêt",
         "actionsOf": "Actions sur l’agent « {{name}} »",
         "openWorkspace": "Ouvrir le workspace",

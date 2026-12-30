@@ -7,7 +7,7 @@ type LoadingStep =
     { status: 'to-fill'; refusal?: string } | { status: 'copying' } | { status: 'done'; loaded: LoadedAgent };
 
 /** The loading of an agent from a repository: nothing is kept in the factory unless the whole agent is accepted. */
-export function useLoading(proposed: string, onLoaded?: () => void) {
+export function useLoading(proposed: string) {
     const [repository, setRepository] = useState(proposed);
     const [folder, setFolder] = useState('');
     const [branch, setBranch] = useState('');
@@ -17,7 +17,6 @@ export function useLoading(proposed: string, onLoaded?: () => void) {
         setStep({ status: 'copying' });
         try {
             setStep({ status: 'done', loaded: await loadAgent({ repository, folder, branch }) });
-            onLoaded?.();
         } catch (e) {
             setStep({ status: 'to-fill', refusal: messageOf(e) });
         }

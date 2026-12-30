@@ -7,7 +7,7 @@ export type AgentsList = { status: 'loading' } | { status: 'listed'; agents: Age
 /** Why the factory did not do what Paul asked; undefined once it is done. */
 export type Refusal = string | undefined;
 
-/** The agents, read again once Paul declares one ready, deletes one or loads one: the list shown is always the factory's. */
+/** The agents, read again once Paul declares one ready or deletes one: the list shown is always the factory's. */
 export function useAgents() {
     const [list, setList] = useState<AgentsList>({ status: 'loading' });
 
@@ -47,5 +47,5 @@ export function useAgents() {
     const declareReady = useCallback((name: string) => act(() => declareAgentReady(name)), [act]);
     const remove = useCallback((name: string) => act(() => deleteAgent(name)), [act]);
 
-    return { list, declareReady, remove, reload: read };
+    return { list, declareReady, remove };
 }

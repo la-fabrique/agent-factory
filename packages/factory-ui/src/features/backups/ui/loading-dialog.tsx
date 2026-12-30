@@ -9,17 +9,16 @@ import { useTranslation } from 'react-i18next';
 import { useLoading } from '../model/use-loading.ts';
 import { LoadingResult } from './loading-result.tsx';
 
-/** onLoaded: the page behind shows the agents, and must show the new one. */
-type Props = { repositories: string[]; proposed: string; onLoaded?: () => void; onClose: () => void };
+type Props = { repositories: string[]; proposed: string; onClose: () => void };
 
 /** Paul says where the agent is, then opens it in the factory or reads why nothing was kept. */
-export function LoadingDialog({ repositories, proposed, onLoaded, onClose }: Props) {
+export function LoadingDialog({ repositories, proposed, onClose }: Props) {
     const { t } = useTranslation();
     const formId = useId();
     const repositoryId = useId();
     const folderId = useId();
     const branchId = useId();
-    const { repository, chooseRepository, folder, changeFolder, branch, changeBranch, step, load } = useLoading(proposed, onLoaded);
+    const { repository, chooseRepository, folder, changeFolder, branch, changeBranch, step, load } = useLoading(proposed);
     const isCopying = step.status === 'copying';
     const isDone = step.status === 'done';
     function submit(event: FormEvent) {

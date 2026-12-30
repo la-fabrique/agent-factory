@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { AgentsPage } from '../features/agents/index.ts';
+import { AgentsPage, NEW_AGENT_LINK, NewAgentPage } from '../features/agents/index.ts';
 import { BackupRepositoriesPage } from '../features/backups/index.ts';
 import { CompanyToolPage } from '../features/company-tool/index.ts';
 import { EvaluationPage } from '../features/evaluation/index.ts';
@@ -15,6 +15,7 @@ export type Page = {
     titleKey:
         | 'home.title'
         | 'agents.title'
+        | 'newAgent.title'
         | 'tools.title'
         | 'backupRepositories.title'
         | 'workspace.title'
@@ -32,6 +33,8 @@ const PAGES: Page[] = [
     { path: '/agents', titleKey: 'agents.title', Component: AgentsPage },
     { path: '/mcp-servers', titleKey: 'tools.title', Component: McpServersPage }
 ];
+// Reached by the button that creates an agent and by its menu entry, not listed with the pages.
+export const NEW_AGENT_PAGE: Page = { path: NEW_AGENT_LINK, titleKey: 'newAgent.title', Component: NewAgentPage };
 const BACKUP_REPOSITORIES_PAGE: Page = { path: '/backup-repositories', titleKey: 'backupRepositories.title', Component: BackupRepositoriesPage };
 
 /** The pages a person reaches at their own address; none without the whole factory. */
@@ -62,5 +65,6 @@ export function pageAt(path: string, access: Access): Page {
     if (WORKSPACE_ADDRESS.test(path)) return WORKSPACE_PAGE;
     if (EVALUATION_ADDRESS.test(path)) return EVALUATION_PAGE;
     if (TOOL_ADDRESS.test(path)) return TOOL_PAGE;
+    if (path === NEW_AGENT_PAGE.path) return NEW_AGENT_PAGE;
     return pagesOf(access).find(page => page.path === path) ?? HOME_PAGE;
 }

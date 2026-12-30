@@ -17,7 +17,7 @@ a container. Scope: `design/vision.md`.
 |---|---|
 | `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives; backs an agent up to a git repository |
 | `factory-builder-agent` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/factory-builder-agent`, and its opening message makes it speak first in each new chat conversation |
-| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat), "Load an agent" on the home page and the Agents page, "Back up" on an agent's page, page of the backup repositories for a platform administrator, tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `factory-ui` | factory console (English and French): home page, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat), "Create a new agent" on both, leading to a page that offers the assistant in the chat and "Load an agent" from a repository, "Back up" on an agent's page, page of the backup repositories for a platform administrator, tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
@@ -267,8 +267,8 @@ it: after changing the address of a repository, enter its access again, with the
 repository; without one, the factory offers neither the backup nor the loading. Withdrawing a repository deletes nothing on the git
 host nor in OpenBao.
 
-An agent creator loads an agent from the same repositories, with "Load an agent" (`POST /api/agent-loadings`
-`{repository, folder, branch?}`): the token must be able to read the contents of the repository. factory-api reads the
+An agent creator loads an agent from the same repositories, with "Create a new agent", then "Load an agent"
+(`POST /api/agent-loadings` `{repository, folder, branch?}`): the token must be able to read the contents of the repository. factory-api reads the
 folder on the branch, the default one when none is given, through the API of the git host, and copies its text files as
 they are. The last folder of the path names the agent, and `<name>.yaml` must be among the files. The paths are
 checked as `write_workspace_file` checks them, the definition as `submit_agent_definition` checks it, and the text
