@@ -1,5 +1,5 @@
 import type { CompanyToolCatalog } from '../../catalog/index.ts';
-import { AGENT_NAME_RULE, isValidAgentName } from '../../workspaces/index.ts';
+import { invalidNameReason, isValidAgentName } from '../../workspaces/index.ts';
 import { llmAccessOf } from '../domain/llm-access.ts';
 import type {
     AgentDefinitions,
@@ -107,7 +107,7 @@ export class PublishAgent {
 
     // Only a person decides that an agent can be published: the assistant cannot publish a draft.
     private async readinessRefusal(name: string): Promise<string | undefined> {
-        if (!isValidAgentName(name)) return `nom d'agent invalide « ${name} » : ${AGENT_NAME_RULE}`;
+        if (!isValidAgentName(name)) return invalidNameReason(name);
         const readiness = await this.deps.readiness.of(name);
         if (readiness === 'none') return `aucune définition acceptée pour l'agent « ${name} » : soumettez-la d'abord`;
         if (readiness === 'draft') return `l'agent « ${name} » est en brouillon : il doit d'abord être déclaré prêt`;

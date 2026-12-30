@@ -113,8 +113,6 @@ scripts/remove-published-agents.sh
 "${compose[@]}" --profile chat down --remove-orphans >/dev/null 2>&1 || true
 # No published agent runs here: the agent deployer is a mock.
 scripts/agent-runtime.sh network
-# factory-api and the assistant take their binary from this image; Compose does not build it.
-npm run --silent docker-agent:build
 "${compose[@]}" up -d --build --quiet-pull --wait
 scripts/agent-runtime.sh apply
 # Created by the host user: a folder Docker creates for the bind mount belongs to root, and the runner cannot write it.

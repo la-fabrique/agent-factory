@@ -18,7 +18,11 @@ export const carriesAccess = (toolset: JsonObject): boolean =>
 
 // Each command of a `script` toolset has its own environment.
 const hasScriptEnv = ({ shell }: JsonObject): boolean =>
-    isJsonObject(shell) && Object.values(shell).some(command => isJsonObject(command) && command.env !== undefined);
+    isJsonObject(shell) && Object.values(shell).some(command => isJsonObject(command) && command.env !== undefined && !onlyPassesOn(command.env));
+
+// A command already inherits the whole environment of the agent: an entry that gives a variable its own value, under
+// its own name, adds nothing to it.
+const onlyPassesOn = (env: Json): boolean => isJsonObject(env) && Object.entries(env).every(([name, value]) => value === `\${env.${name}}`);
 
 /** The company tool whose access the toolset copies exactly, whatever tools and instruction it keeps. */
 export function findCompanyToolOf(toolset: JsonObject, tools: CompanyTool[]): CompanyTool | undefined {

@@ -15,14 +15,15 @@ a container. Scope: `design/vision.md`.
 
 | Package | Role |
 |---|---|
-| `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives |
+| `factory-api` | API for conversations and for reading the factory (agents and their state, company tools of the creator's teams and of each agent, link to the chat), MCP tools (validated catalog, definition submission, "ready" declaration, tool request, publication), tool requests, Docker Agent dry-run; gives an evaluator the agent to evaluate and keeps the last result it gives; backs an agent up to a git repository |
 | `factory-builder-agent` | assistant agent (Docker Agent YAML, served with `serve ag-ui`), declared to the agent registry on its External runtime (`agent-registry.yaml`); its token is in OpenBao at `agent-tokens/factory-builder-agent`, and its opening message makes it speak first in each new chat conversation |
-| `factory-ui` | factory console (English and French): home page with a link to the assistant in the chat, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat) tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
+| `factory-ui` | factory console (English and French): home page, Agents page (state, waiting and blocked marks, "Declare ready", "Delete", link to the chat), "Create a new agent" on both, leading to a page that offers the assistant in the chat and "Load an agent" from a repository, "Back up" on an agent's page, page of the backup repositories for a platform administrator, tools page (the company tools of Paul's teams, each with the agents that use it, and the requested tools: description, state), Tools section on an agent's page; `@e2e` scenarios in `e2e/` (playwright-bdd) |
 | `dev-llm-proxy` | mock of Anthropic's Messages API, driven by scenario (tests and development only) |
 | `landing` | public website (static HTML, published on GitHub Pages: https://la-fabrique.github.io/agent-factory/) |
 | `dev-registry-llm-key` | simulated LLM key registry (`llm.apiKey`), contract `design/architecture/contracts/llm-key-registry.openapi.yaml`, development only |
 | `dev-agent-deployer` | simulated agent deployer, contract `design/architecture/contracts/agent-deployer.openapi.yaml`: declares the published agents in the agent registry and runs none; refuses a request that breaks the contract, and tells what the factory asked for (`GET /requests`); scenarios only (`compose.test.yml`), `stack:up` runs the real one |
-| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents and empties the factory's database |
+| `dev-git-host` | simulated git host: the repositories of the company, over https with a certificate made at start, behind the part of GitHub's API the factory calls; scenarios only (`compose.test.yml`) |
+| `dev-test-agent` | API scenarios of the epics (Cucumber); stands in for the chat (agents from the registry, tokens from OpenBao, AG-UI); before each scenario, has the deployer withdraw the published agents, empties the factory's database and removes the repositories of the simulated git host; enters the access of the backup repositories in the vault as `alice` |
 
 The agent registry is Agent Registry, a product of its own (https://github.com/la-fabrique/agent-registry): the stack
 runs its released image (`agent-registry` service of `compose.yml`, version pinned there), a catalog that runs no agent
@@ -65,7 +66,7 @@ tool, with its access) or the platform; the level is `viewer`, `editor` or `admi
 | `resource-editor` | services, through `agent-publisher` | change every resource of the agent registry, see every agent | in place |
 | `agent-editor` | agent creators | use the assistant and the factory: create, evaluate, publish and delete agents | in place |
 | `resource-admin` | people of the IT | prepare the company tools: declare and withdraw them, choose their teams, enter their access; in the agent registry, the rights of `resource-editor` and the secrets | in place |
-| `platform-admin` | people who maintain the platform | change the assistant, see and withdraw any agent; holds the two roles above | in the realm, as a composite of the two roles above; nothing gives it a right of its own yet |
+| `platform-admin` | people who maintain the platform | change the assistant, see and withdraw any agent; configure the repositories of the backups and enter their access; holds the two roles above | in place for the backups, as a composite of the two roles above; nothing else gives it a right of its own yet |
 | `agent-viewer`, `agent-admin`, `resource-viewer` | nobody | none: names kept for a later need | kept for later |
 
 Any change to these roles is reported here. Who reads them:
@@ -73,9 +74,9 @@ Any change to these roles is reported here. Who reads them:
 | Where | Rule |
 |---|---|
 | agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-editor` applies and deletes every resource and sees every agent; a `resource-admin` does the same and reads the secrets. The roles are read in the claim `AGENT_REGISTRY_OIDC_ROLES_CLAIM` names (`realm_access.roles` behind Keycloak) |
-| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) and the settings (`/api/settings`) also answer a token with `resource-admin` |
-| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests and the links to the chat and the other apps with `resource-admin`, a "reserved" page otherwise |
-| OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it |
+| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) and the settings (`/api/settings`) also answer a token with `resource-admin`; configuring or withdrawing a repository of the backups (`PUT` and `DELETE /api/backup-repositories/<name>`) takes `platform-admin` |
+| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the page of the backup repositories with `platform-admin` on top, the tool requests and the links to the chat and the other apps with `resource-admin`, a "reserved" page otherwise |
+| OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it; one that carries `platform-admin` does the same for the repositories of the backups (role `platform-admin`) |
 
 A person of the IT has no web app yet: in development, the public client `company-tools-cli` gives them a token
 against their password, for the agent registry (scope `agent-registry`) or the vault (scope `openbao`).
@@ -96,7 +97,7 @@ factory UI gets it through its client `factory-ui`, from the identity server its
 `EVALUATOR_UI_URL`; the Vite server serves the development realm without them. The assistant declares `la-fabrique.github.io/person-audience:
 factory-api`: the chat exchanges the person's token for the `factory-api` scope (optional scope of `chat-api`) and
 sends it in `X-Forwarded-Access-Token` on each run; the assistant's `mcp` toolset relays it as `Authorization`, which
-the Docker Agent fork supports under `serve ag-ui`. `dev-test-agent` does the same as the chat, and calls `/mcp` with
+Docker Agent supports under `serve ag-ui`. `dev-test-agent` does the same as the chat, and calls `/mcp` with
 Paul's token.
 
 ## Commands
@@ -105,8 +106,7 @@ Paul's token.
 |---|---|
 | `npm run stack:up` | stack with the real LLM (`ANTHROPIC_API_KEY` in `.env`, not versioned) |
 | `npm run stack:up:dev-llm-proxy` | stack with the LLM mock, no key needed |
-| `npm run docker-agent:build` | build `ai-build-docker-agent:dev` from the commit of la-fabrique's Docker Agent fork pinned in `scripts/docker-agent-build.sh`, once per commit; run by `stack:up` before Compose; the assistant and factory-api take their binary from it |
-| `npm run images:build [-- [--push] <repository> <tag>...]` | build Docker Agent if needed, then the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
+| `npm run images:build [-- [--push] <repository> <tag>...]` | build the product's images `factory-api`, `factory-ui` and `factory-builder-agent` as `<repository>/<name>:<tag>` (`ghcr.io/la-fabrique/agent-factory/<name>:local` by default); `--push` pushes them (see [Releasing](#releasing)) |
 | `npm run stack:verify [-- <epic>]` | `check`, then API scenarios against the LLM mock |
 | `npm run stack:verify:real-llm [-- <epic>]` | API scenarios with the real key, run by hand; scenarios with forced answers are skipped; report in `packages/dev-test-agent/reports/real-llm/` |
 | `npm run landing:serve` | preview the public website on http://localhost:8090 |
@@ -143,7 +143,7 @@ reachable from the agents network. An agent already running gets it at its next 
 | `OTEL_RESOURCE_ATTRIBUTES` | assistant | more attributes on its traces |
 
 - **Which agent ran**: the resource attribute `agent_factory.agent.name` (`support-rh`, or `factory-builder-agent` for the
-  assistant). The `invoke_agent` span of each run carries the agent's key in its YAML, often `root`.
+  assistant). Only an agent another one delegates to has an `invoke_agent` span, which carries its key in the YAML.
 - **A collector that requires a credential**: published agents do not get the headers, since an agent with a shell could
   read them, so it refuses their traces. Point the endpoint at your own collector, which adds the credential.
 - **Errors**: the text of tool and LLM errors is always in the traces, even without the capture. It may quote what a
@@ -169,7 +169,7 @@ A published agent stays Published while Paul changes it: `GET /api/agents` gives
 The factory shows it as a "New version" mark next to the state, and brings back "Declare ready" for a draft one.
 
 The factory relays through nginx `GET /api/agents[?state=<state>]`, `GET /api/to-do`, `POST /api/agents/<name>/ready`, `DELETE /api/agents/<name>`, `GET /api/company-tools[/<name>]`, `GET /api/agents/<name>/tools`,
-`GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
+`GET /api/tool-requests`, `GET|PATCH /api/tool-requests/<name>`, `GET|POST /api/agents/<name>/backup`, `POST /api/agent-loadings`, `GET /api/backup-repositories`, `PUT|DELETE /api/backup-repositories/<name>`, `GET /api/settings` and, for reading only, `GET /api/agents/<name>/files[/<path>]`. `CHAT_URL` (factory-api, `http://localhost:5175` by default) is the chat address: when empty,
 the factory does not offer to open the chat (test service `factory-api-without-chat`).
 
 ### Links to other apps
@@ -233,7 +233,8 @@ of type `mcp`.
 
 A definition's toolset that carries access (type `mcp`, `api`, `openapi`, `a2a`, or an address, a command, headers,
 an environment) must copy a company tool exactly, except `tools` and `instruction`; otherwise it is refused, as a key
-of its own when a header or environment value names no variable. Publishing checks again that each tool is still
+of its own when a header or environment value names no variable. A command of a `script` toolset may pass a variable
+on under its own name (`NAME: ${env.NAME}`): it inherits the agent's environment anyway. Publishing checks again that each tool is still
 prepared and that each of its variables has a value in OpenBao. Which agents use a tool is read from the last accepted
 definitions. The scenarios stand in for the IT as `jean`: his Keycloak token signs in to OpenBao (writes and deletes,
 never reads).
@@ -249,6 +250,37 @@ and deactivation of one agent run one after the other, even with several factory
 each agent it published before it kept them, read from the agent's last accepted definition. An agent it published but
 has no definition of (published before the factory kept the agents in PostgreSQL) is named in its log: it stays
 published even when the IT withdraws one of its tools. Delete such agents, or create and publish them again.
+
+## Backup repositories
+
+An agent creator backs an agent up from its page: the factory copies the files of its workspace to the branch
+`backup/<agent>` of a git repository and opens a pull request. The repositories must be on GitHub (github.com or GitHub
+Enterprise Server). To add one, a platform administrator (realm role `platform-admin`, `alice` in development):
+
+1. enters an access token of the git host in OpenBao, in the kv v2 mount `backup-repositories`, at
+   `backup-repositories/<name>`, under the key `token`, and the `https` address of the repository under the key
+   `address`; the token must be able to write the contents and the pull requests of the repository;
+2. configures the repository, with the same name and its `https` address, on the "Backup repositories" page of the
+   factory.
+
+factory-api reads the token at each backup and never gives it to anyone. It sends it only to the address entered with
+it: after changing the address of a repository, enter its access again, with the new address. Every agent creator sees every configured
+repository; without one, the factory offers neither the backup nor the loading. Withdrawing a repository deletes nothing on the git
+host nor in OpenBao.
+
+An agent creator loads an agent from the same repositories, with "Create a new agent", then "Load an agent"
+(`POST /api/agent-loadings` `{repository, folder, branch?}`): the token must be able to read the contents of the repository. factory-api reads the
+folder on the branch, the default one when none is given, through the API of the git host, and copies its text files as
+they are. The last folder of the path names the agent, and `<name>.yaml` must be among the files. The paths are
+checked as `write_workspace_file` checks them, the definition as `submit_agent_definition` checks it, and the text
+files hold 1 MB at most in all. The agent is kept as a draft with all its files, or not at all: a name already taken
+is refused, never replaced. What is not UTF-8 text, the links and the submodules are left out, and the answer names
+them (`leftOut`). The factory does not keep where the agent comes from.
+
+| Variable of factory-api | Default | |
+|---|---|---|
+| `OPENBAO_BACKUP_REPOSITORIES_MOUNT` | `backup-repositories` | mount of the tokens |
+| `GIT_HOST_TIMEOUT_MS` | `30000` | how long it waits for each answer of the git host |
 
 ## Requested tools
 
@@ -300,7 +332,7 @@ platform that the factory never prepared has none.
 ## Agent workspace
 
 Each agent has one workspace in the factory's database (see [Factory database](#factory-database)): the files the assistant writes for it
-(need, scripts…) and its definition. The assistant acts on it through three MCP tools of factory-api:
+(need, scripts…) and its definition. The assistant acts on it through four MCP tools of factory-api:
 
 - `start_agent {name}`: creates the workspace under a readable name (`Congés RH` becomes `conges-rh`); a name already
   taken is refused with a free one offered (`conges-rh-2`).
@@ -310,7 +342,6 @@ Each agent has one workspace in the factory's database (see [Factory database](#
 - `write_workspace_file {agent, path, content}`: writes or replaces a file, folders included. A path that leaves the
   workspace is refused, one too long for a file system too (255 bytes per name, 1024 in all), and so is `<name>.yaml`: the definition only goes through `submit_agent_definition`, which
   checks it.
-
 Paul reads the workspace in the factory, at `/agents/<name>?file=<path>`, and never changes it there: factory-api
 answers 405 to any method other than GET on `/api/agents/<name>/files`. Without `file`, the page opens the need. It
 shows the need apart from the files copied on publication, and Markdown files as formatted text, with a button to
@@ -333,7 +364,9 @@ database, then stops.
 
 The agent deployer and the evaluator create the files of the agents they run themselves, from two views of the schema
 `agent_files_v1`. The contract is `design/architecture/contracts/agent-files.v1.sql`: a change is made here first, then
-carried over to their repositories.
+carried over to their repositories. The factory keeps no file mode: the views tell that a file is `executable` when its
+content starts with `#!`, the deployer and the evaluator create it with the right to run it, and a backup writes it as
+executable in the repository.
 
 | Reader | View | Role, given to factory-api | In development |
 |---|---|---|---|
@@ -441,7 +474,9 @@ it once Paul agrees, `decline-leave-balances` submits one without it, `offer-a-r
 Paul asks the assistant to publish the agent he declared ready. The `publish_agent` MCP tool of factory-api checks
 the agent, then asks the agent deployer (`AGENT_DEPLOYER_URL`) to run it: `PUT /agents/<name>` with names and
 references only (workspace reference and digest, LLM provider and models, company tools, groups), never a secret, a path or a runtime detail. It then reads `GET /agents/<name>` until the agent
-is `ready` at the requested `revision`, or `failed` with its reason: the agent is then offered in the chat.
+is `ready` at the requested `revision`, or `failed` with its reason: the agent is then offered in the chat. The request
+also names, for every agent, the programs its scripts and skills may count on (`needs.programs`: `bash`, `curl`, `gh`,
+`git`, `jq`, `node`, `npm`, `python3`): a deployer that lacks one refuses the agent, and the publication fails with its reason.
 
 - Paul chooses who uses the agent among the groups of `AGENT_GROUPS` (comma-separated; the `list_agent_groups`
   tool gives them): `publish_agent {name, groups?}` sends them to the deployer, which writes them in the
@@ -466,8 +501,9 @@ is `ready` at the requested `revision`, or `failed` with its reason: the agent i
   deployer. They check what the factory asks for and the version it stored, never a running agent. To try a published
   agent, start the complete stack with `stack:up` or `stack:up:dev-llm-proxy`.
 - The published agents run from the `produced-agent` image released with Agent Deployer, under the same version; the
-  deployer pulls it when missing. Its Docker Agent must be at the commit pinned in `scripts/docker-agent-build.sh`,
-  which checks the definitions: compare the two when either changes.
+  deployer pulls it when missing. Its Docker Agent must be compatible with the version pinned in the
+  Dockerfiles of `factory-api`, which checks the definitions, and `factory-builder-agent`: compare them when either
+  changes, and keep `scripts/docs-review.sh` on the same version.
 - A new release of the deployer restarts no agent. To move an agent to its image, for example after a security fix,
   publish it again, even unchanged: it does not answer while the new container starts, and the previous one comes back
   when the new one does not start.

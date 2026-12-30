@@ -31,6 +31,11 @@ services:
       - OPENBAO_URL
       - OPENBAO_TOKEN
       - OPENBAO_COMPANY_TOOLS_MOUNT
+      # Where a platform administrator enters the access of each repository of the backups, under the key "token", at
+      # <OPENBAO_BACKUP_REPOSITORIES_MOUNT>/<repository> (backup-repositories by default): the factory's token reads it.
+      - OPENBAO_BACKUP_REPOSITORIES_MOUNT
+      # How long the factory waits for each answer of a git host (30000 ms by default).
+      - GIT_HOST_TIMEOUT_MS
       # How often the factory withdraws the published agents whose company tool the IT withdrew (60000 ms by default).
       - PUBLISHED_TOOLS_CHECK_INTERVAL_MS
       # Base address of the company's chat, where the factory leads: a published agent opens at <CHAT_URL>/?agent=<name>.
@@ -77,7 +82,7 @@ services:
   # by its hash in the LLM key registry. Only a token with the agent-publisher role, for the agent-deployer audience,
   # may call it.
   agent-deployer:
-    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.4
+    image: ghcr.io/la-fabrique/agent-deployer/agent-deployer:0.1.0-alpha.6
     environment:
       - KEYCLOAK_ISSUER
       - DEPLOYER_CLIENT_ID

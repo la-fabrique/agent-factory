@@ -34,3 +34,16 @@ Feature: Write a file
     Scenario: A refused definition is not in the workspace
       When the assistant finishes a definition that Docker Agent refuses
       Then the workspace of the agent "support-rh" does not hold the file "support-rh.yaml"
+
+  @ADR-26
+  Rule: A file that starts with "#!" is a program for whoever runs the agent
+
+    @todo
+    Scenario: A script the assistant writes is a program
+      When the assistant writes the script "scripts/leave-dates.sh" of the agent "support-rh"
+      Then the file "scripts/leave-dates.sh" of the agent "support-rh" is a program for whoever runs it
+
+    @todo
+    Scenario: A file that does not start with "#!" is not a program
+      When the assistant writes the file "evals/leave-balance.md" of the agent "support-rh"
+      Then the file "evals/leave-balance.md" of the agent "support-rh" is not a program for whoever runs it

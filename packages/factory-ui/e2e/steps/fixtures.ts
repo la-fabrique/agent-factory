@@ -2,6 +2,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { Client } from 'pg';
 import { test as base, createBdd } from 'playwright-bdd';
+import { emptyGitHost } from './git-host.ts';
+import { PlatformAdministrator } from './platform-administrator.ts';
+import { signIn } from './sign-in.ts';
 
 const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 /** The same factory, started without an evaluator attached. */
@@ -80,7 +83,7 @@ async function emptyFactory(): Promise<void> {
     const client = new Client({ connectionString: factoryDatabaseUrl });
     await client.connect();
     try {
-        await client.query('TRUNCATE factory.agents, factory.deleted_agents CASCADE');
+        await client.query('TRUNCATE factory.agents, factory.deleted_agents, factory.backup_repositories CASCADE');
     } finally {
         await client.end();
     }
@@ -88,16 +91,6 @@ async function emptyFactory(): Promise<void> {
 
 /** The company's chat the factory leads to; the test container cannot reach it, only see the browser leave for it. */
 export const chatUrl = process.env.CHAT_URL ?? 'http://localhost:5175';
-
-/** Signs a person of the development realm in, whose password is their username, on the way to a page. */
-export async function signIn(page: Page, username: string, path: string): Promise<void> {
-    await page.goto(path);
-    await page.waitForURL(/\/realms\/agents\/protocol\/openid-connect\/auth/);
-    await page.locator('#username').fill(username);
-    await page.locator('#password').fill(username);
-    await page.locator('#kc-login').click();
-    await expect(page.getByTestId('current-user')).toContainText(username, { ignoreCase: true });
-}
 
 export class Paul {
     readonly page: Page;
@@ -127,7 +120,7 @@ export class Paul {
     }
 
     /** The factory gives the address Paul's browser knows the UI under; the test browser reaches it under its service name. */
-    async opensFileLink(address: string | undefined): Promise<void> {
+    async opensLink(address: string | undefined): Promise<void> {
         expect(address, 'the factory gave no link').toBeDefined();
         const link = new URL(address ?? '');
         await this.page.goto(`${link.pathname}${link.search}`);
@@ -174,7 +167,7 @@ export class Paul {
 export class Stack {
     private readonly request: APIRequestContext;
     /** The address the factory gave for the last file written, the one the assistant hands Paul in the chat. */
-    lastFileLink: string | undefined;
+    lastLink: string | undefined;
 
     constructor(request: APIRequestContext) {
         this.request = request;
@@ -199,7 +192,7 @@ export class Stack {
     async writeWorkspaceFile(agent: string, path: string, content: string): Promise<void> {
         const result = (await this.callAssistantTool('write_workspace_file', { agent, path, content })) as { status?: string; link?: string };
         expect(result.status, JSON.stringify(result)).toBe('written');
-        this.lastFileLink = result.link;
+        this.lastLink = result.link;
     }
 
     async declareAgentReady(name: string): Promise<void> {
@@ -250,9 +243,10 @@ export class Stack {
         expect(content.status, JSON.stringify(content)).toBe('published');
     }
 
-    /** No draft nor ready agent, no requested tool, and the registry's own agents only, whatever the previous scenario left. */
+    /** No draft nor ready agent, no requested tool, no repository for the backups, and the registry's own agents only, whatever the previous scenario left. */
     async reset(): Promise<void> {
         await emptyFactory();
+        await emptyGitHost();
         await this.withdrawPublishedAgents();
         await this.removeToolRequests();
     }
@@ -316,7 +310,7 @@ export class Stack {
     }
 
     // As the assistant does for Paul: it relays his token to the factory, which reads his teams from it.
-    private async callAssistantTool(name: string, args: Record<string, string>): Promise<unknown> {
+    private async callAssistantTool(name: string, args: Record<string, unknown>): Promise<unknown> {
         const token = await paulFactoryToken();
         const response = await this.request.post(`${factoryApiUrl}/mcp`, {
             headers: { accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
@@ -327,9 +321,15 @@ export class Stack {
     }
 }
 
-export const test = base.extend<{ paul: Paul; stack: Stack }>({
+export const test = base.extend<{ paul: Paul; stack: Stack; administrator: PlatformAdministrator }>({
     paul: async ({ page }, use) => use(new Paul(page)),
-    stack: async ({ request }, use) => use(new Stack(request))
+    stack: async ({ request }, use) => use(new Stack(request)),
+    // In a browser of their own: Paul stays signed in to his.
+    administrator: async ({ browser, baseURL }, use) => {
+        const context = await browser.newContext({ baseURL, locale: 'en-US' });
+        await use(new PlatformAdministrator(await context.newPage()));
+        await context.close();
+    }
 });
 
 export const { Given, When, Then, Before } = createBdd(test);

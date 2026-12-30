@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { changeToolRequest, listToolRequests, type ToolRequest, type ToolRequestMove } from '../../../shared/api/factory.ts';
+import { messageOf } from '../../../shared/model/message-of.ts';
 
 export type ToolRequestsList =
     | { status: 'loading' }
@@ -7,8 +8,6 @@ export type ToolRequestsList =
     | { status: 'unavailable'; reason: string; retry: () => void };
 
 export type ToolRequestChange = { description: string } | { state: ToolRequestMove };
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The requested tools, read again after each change: the state shown is always the factory's. */
 export function useToolRequests() {

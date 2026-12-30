@@ -18,9 +18,9 @@ export function inMemoryStorage(): WorkspaceStorage & {
         workspaces,
         versions,
         names: async () => [...workspaces.keys()],
-        create: async name => {
+        create: async (name, files) => {
             if (workspaces.has(name)) return false;
-            workspace(name);
+            workspaces.set(name, new Map(files));
             deleted.delete(name);
             uids.set(name, `uid-${++lastUid}`);
             return true;
@@ -30,6 +30,7 @@ export function inMemoryStorage(): WorkspaceStorage & {
             return uids.get(name);
         },
         files: async name => (workspaces.has(name) ? [...workspace(name).keys()] : undefined),
+        contents: async name => (workspaces.has(name) ? new Map(workspace(name)) : undefined),
         read: async (name, path) => workspaces.get(name)?.get(path),
         write: async (name, path, content) => {
             if (deleted.has(name)) return { status: 'deleted' };

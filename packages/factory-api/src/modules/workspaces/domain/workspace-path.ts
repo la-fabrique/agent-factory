@@ -42,6 +42,17 @@ export function fileTheAssistantMayWrite(agent: string, requested: string): Path
     return outcome;
 }
 
+/** The path of a file that would have to be a folder to hold this one; undefined without one. */
+export const fileInTheWayOf = (path: string, isFile: (candidate: string) => boolean): string | undefined =>
+    path
+        .split('/')
+        .slice(0, -1)
+        .map((_, index, folders) => folders.slice(0, index + 1).join('/'))
+        .find(isFile);
+
+export const clashReason = (path: string, other: string): string =>
+    `« ${path} » ne peut pas être écrit à côté de « ${other} » : un même nom ne peut pas être à la fois un fichier et un dossier`;
+
 const outside = (requested: string): PathOutcome => ({
     ok: false,
     reason: `le fichier « ${requested} » est hors du workspace de l'agent : seul un chemin relatif à l'intérieur est admis`

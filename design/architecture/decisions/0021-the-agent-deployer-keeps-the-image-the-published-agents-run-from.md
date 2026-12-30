@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-24
 elements: [agentDeployer, agentPublication, producedAgent, imageRegistry]
 supersedes: null
-superseded-by: null
+superseded-by: "0028"
 ---
 # 0021. The agent deployer keeps the image the published agents run from
 

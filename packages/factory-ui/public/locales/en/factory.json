@@ -12,7 +12,6 @@
     "home": {
         "title": "Home",
         "lead": "What you have to do, your agents from the first draft to the chat, and the tools they can use.",
-        "createWithAssistant": "Create an agent with the assistant",
         "toDo": {
             "title": "To do",
             "none": "Nothing to do: your agents are not waiting for you.",
@@ -46,7 +45,19 @@
         },
         "countUnavailable": "Unavailable"
     },
-    "describeNewAgent": "Describe a new agent",
+    "newAgent": {
+        "title": "Create a new agent",
+        "lead": "Choose how to create your agent.",
+        "assistant": {
+            "title": "With the assistant",
+            "lead": "Describe your need to the assistant in the chat: it writes the agent with you.",
+            "ask": "Describe a new agent"
+        },
+        "import": {
+            "title": "By import from GitHub",
+            "lead": "The factory copies an agent that already exists from a GitHub repository of the company and keeps it as a draft."
+        }
+    },
     "openChat": "Open the chat",
     "openEvaluator": "Open the evaluator",
     "agents": {
@@ -86,7 +97,7 @@
         "showAll": "Show all the agents",
         "search": "Search an agent",
         "noMatch": "No agent matches this search or this filter.",
-        "noneLead": "Describe one to the assistant: it writes it with you.",
+        "noneLead": "Create one with the assistant or import it from a repository.",
         "declaredReady": "The agent “{{name}}” is declared ready",
         "actionsOf": "Actions for the agent “{{name}}”",
         "openWorkspace": "Open the workspace",
@@ -192,6 +203,58 @@
         "previous": "Previous page",
         "next": "Next page",
         "summary": "{{from}}–{{to}} of {{total}}"
+    },
+    "backup": {
+        "ask": "Back up",
+        "title": "Back up the agent “{{name}}”",
+        "lead": "The factory copies the agent as it is to a git repository of the company and opens a pull request. The agent does not change.",
+        "repository": "Repository",
+        "folder": "Folder",
+        "folderFixed": "The repository already holds the agent in this folder.",
+        "branch": "Branch",
+        "reading": "Reading the repository…",
+        "confirm": "Back up the agent",
+        "copying": "Backing up…",
+        "cancel": "Cancel",
+        "done": "The agent is backed up.",
+        "upToDate": "The backup is already up to date.",
+        "openPullRequest": "Open the pull request",
+        "refused": "The agent was not backed up",
+        "unavailable": "The backup is unavailable"
+    },
+    "loading": {
+        "ask": "Load an agent",
+        "title": "Load an agent from a repository",
+        "lead": "The factory copies the folder of the agent as it is from a git repository of the company, checks the agent and keeps it as a draft, or keeps nothing.",
+        "repository": "Repository",
+        "folder": "Folder of the agent",
+        "folderHint": "From the root of the repository. The agent takes the name of its folder.",
+        "branch": "Branch",
+        "branchHint": "Empty for the default branch of the repository.",
+        "confirm": "Load the agent",
+        "copying": "Loading…",
+        "cancel": "Cancel",
+        "done": "The agent “{{name}}” is loaded: it is a draft.",
+        "leftOut": "These files are left out, because they are not text:",
+        "open": "Open the agent",
+        "refused": "The agent was not loaded"
+    },
+    "backupRepositories": {
+        "title": "Backup repositories",
+        "lead": "The GitHub repositories of the company that creators back their agents up to.",
+        "none": "No repository: the factory does not offer to back agents up.",
+        "unavailable": "The list of repositories is unavailable",
+        "name": "Name",
+        "address": "Address",
+        "configure": "Configure a repository",
+        "accessInVault": "The access to the repository is entered in the company's vault, under the same name, never here.",
+        "save": "Configure",
+        "configured": "The repository “{{name}}” is configured",
+        "configureFailed": "The repository was not configured",
+        "withdraw": "Withdraw",
+        "withdrawNamed": "Withdraw the repository “{{name}}”",
+        "withdrawn": "The repository “{{name}}” is withdrawn",
+        "withdrawFailed": "The repository was not withdrawn"
     },
     "feedback": {
         "retry": "Retry",

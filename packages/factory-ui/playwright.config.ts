@@ -16,7 +16,9 @@ const testDir = defineBddConfig({
         '../../design/epics/evaluate-an-agent/*.feature',
         '../../design/epics/use-the-tools-of-the-team/*.feature',
         '../../design/epics/take-the-result-of-an-evaluator/*.feature',
-        '../../design/epics/give-skills-to-an-agent/*.feature'
+        '../../design/epics/give-skills-to-an-agent/*.feature',
+        '../../design/epics/back-up-an-agent-to-a-repository/*.feature',
+        '../../design/epics/load-an-agent-from-a-repository/*.feature'
     ],
     steps: 'e2e/steps/**/*.ts',
     // 'the agent "x" is ready' prepares the agent as a Given and checks it as a Then.

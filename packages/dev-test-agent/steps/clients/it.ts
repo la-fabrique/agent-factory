@@ -1,11 +1,11 @@
 // The company's IT, outside the factory: it prepares the company tools in the agent registry, for some teams, and
 // enters their access in the vault. The test runner stands in for Jean, who holds the resource-admin role.
 import { applyAsIt, removeCompanyTool, removeScenarioCompanyTools } from './agent-registry.ts';
-import { itTokenFor } from './oidc.ts';
+import { accessMount } from './vault.ts';
 
-const vaultUrl = process.env.VAULT_URL ?? 'http://localhost:8200';
-const COMPANY_TOOLS_MOUNT = 'company-tools';
 const TEAMS = 'la-fabrique.github.io/groups';
+
+const companyToolAccess = accessMount({ mount: 'company-tools', role: 'resource-admin', person: 'jean' });
 
 export type Toolset = Record<string, unknown>;
 
@@ -34,43 +34,14 @@ export async function withdrawCompanyTool(name: string): Promise<void> {
     await removeCompanyTool(name);
 }
 
-// A tool withdrawn by a scenario is no longer in the registry: its access is removed all the same.
-const enteredByScenarios = new Set<string>();
-
 /** Enters the values of a company tool's variables, as the IT does in the vault. */
-export async function enterAccess(tool: string, values: Record<string, string>): Promise<void> {
-    enteredByScenarios.add(tool);
-    const response = await vault('POST', `data/${encodeURIComponent(tool)}`, JSON.stringify({ data: values }));
-    if (!response.ok) throw new Error(`vault: access of ${tool} not entered: HTTP ${response.status} ${await response.text()}`);
-}
+export const enterAccess = (tool: string, values: Record<string, string>): Promise<void> => companyToolAccess.enter(tool, values);
 
-export async function removeAccess(tool: string): Promise<void> {
-    const response = await vault('DELETE', `metadata/${encodeURIComponent(tool)}`);
-    if (!response.ok && response.status !== 404) throw new Error(`vault: access of ${tool} not removed: HTTP ${response.status}`);
-}
+export const removeAccess = (tool: string): Promise<void> => companyToolAccess.remove(tool);
 
 /** Removes what scenarios prepared, in the registry and in the vault: the company's own tools stay. */
 export async function removeScenarioTools(): Promise<void> {
-    for (const tool of new Set([...(await removeScenarioCompanyTools()), ...enteredByScenarios])) await removeAccess(tool);
-    enteredByScenarios.clear();
+    for (const tool of await removeScenarioCompanyTools()) await removeAccess(tool);
+    // A tool withdrawn by a scenario is no longer in the registry: its access is removed all the same.
+    await companyToolAccess.removeEntered();
 }
-
-// The vault gives Jean a short-lived token of its own against his Keycloak token: one sign-in per call, as the
-// scenarios make few of them.
-async function vaultTokenOfIt(): Promise<string> {
-    const response = await fetch(`${vaultUrl}/v1/auth/jwt/login`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ role: 'resource-admin', jwt: await itTokenFor('jean', 'openbao') })
-    });
-    const token = response.ok ? ((await response.json()) as { auth?: { client_token?: string } }).auth?.client_token : undefined;
-    if (token === undefined) throw new Error(`vault: sign-in of the IT refused: HTTP ${response.status}`);
-    return token;
-}
-
-const vault = async (method: string, path: string, body?: string): Promise<Response> =>
-    fetch(`${vaultUrl}/v1/${COMPANY_TOOLS_MOUNT}/${path}`, {
-        method,
-        headers: { 'x-vault-token': await vaultTokenOfIt(), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-        ...(body === undefined ? {} : { body })
-    });

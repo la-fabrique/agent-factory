@@ -12,7 +12,6 @@
     "home": {
         "title": "Accueil",
         "lead": "Ce que vous avez à faire, vos agents du premier brouillon jusqu’au chat, et les outils à leur disposition.",
-        "createWithAssistant": "Créer un agent avec l'assistant",
         "toDo": {
             "title": "À faire",
             "none": "Rien à faire : vos agents ne vous attendent pas.",
@@ -46,7 +45,19 @@
         },
         "countUnavailable": "Indisponible"
     },
-    "describeNewAgent": "Décrire un nouvel agent",
+    "newAgent": {
+        "title": "Créer un nouvel agent",
+        "lead": "Choisissez comment créer votre agent.",
+        "assistant": {
+            "title": "Avec l’assistant",
+            "lead": "Décrivez votre besoin à l’assistant dans le chat : il écrit l’agent avec vous.",
+            "ask": "Décrire un nouvel agent"
+        },
+        "import": {
+            "title": "Par import depuis GitHub",
+            "lead": "La factory copie un agent qui existe déjà depuis un dépôt GitHub de l’entreprise et le garde en brouillon."
+        }
+    },
     "openChat": "Ouvrir le chat",
     "openEvaluator": "Ouvrir l'évaluateur",
     "agents": {
@@ -86,7 +97,7 @@
         "showAll": "Voir tous les agents",
         "search": "Rechercher un agent",
         "noMatch": "Aucun agent ne correspond à cette recherche ou à ce filtre.",
-        "noneLead": "Décrivez-en un à l’assistant : il l’écrit avec vous.",
+        "noneLead": "Créez-en un avec l’assistant ou importez-le depuis un dépôt.",
         "declaredReady": "L’agent « {{name}} » est déclaré prêt",
         "actionsOf": "Actions sur l’agent « {{name}} »",
         "openWorkspace": "Ouvrir le workspace",
@@ -192,6 +203,58 @@
         "previous": "Page précédente",
         "next": "Page suivante",
         "summary": "{{from}}–{{to}} sur {{total}}"
+    },
+    "backup": {
+        "ask": "Sauvegarder",
+        "title": "Sauvegarder l'agent « {{name}} »",
+        "lead": "La factory copie l'agent tel qu'il est dans un dépôt git de l'entreprise et ouvre une pull request. L'agent ne change pas.",
+        "repository": "Dépôt",
+        "folder": "Dossier",
+        "folderFixed": "Le dépôt contient déjà l'agent dans ce dossier.",
+        "branch": "Branche",
+        "reading": "Lecture du dépôt…",
+        "confirm": "Sauvegarder l'agent",
+        "copying": "Sauvegarde…",
+        "cancel": "Annuler",
+        "done": "L'agent est sauvegardé.",
+        "upToDate": "La sauvegarde est déjà à jour.",
+        "openPullRequest": "Ouvrir la pull request",
+        "refused": "L'agent n'a pas été sauvegardé",
+        "unavailable": "La sauvegarde est indisponible"
+    },
+    "loading": {
+        "ask": "Charger un agent",
+        "title": "Charger un agent depuis un dépôt",
+        "lead": "La factory copie le dossier de l'agent tel qu'il est depuis un dépôt git de l'entreprise, vérifie l'agent et le garde en brouillon, ou ne garde rien.",
+        "repository": "Dépôt",
+        "folder": "Dossier de l'agent",
+        "folderHint": "Depuis la racine du dépôt. L'agent prend le nom de son dossier.",
+        "branch": "Branche",
+        "branchHint": "Vide pour la branche par défaut du dépôt.",
+        "confirm": "Charger l'agent",
+        "copying": "Chargement…",
+        "cancel": "Annuler",
+        "done": "L'agent « {{name}} » est chargé : il est en brouillon.",
+        "leftOut": "Ces fichiers sont laissés de côté, car ce n'est pas du texte :",
+        "open": "Ouvrir l'agent",
+        "refused": "L'agent n'a pas été chargé"
+    },
+    "backupRepositories": {
+        "title": "Dépôts de sauvegarde",
+        "lead": "Les dépôts GitHub de l'entreprise dans lesquels les créateurs sauvegardent leurs agents.",
+        "none": "Aucun dépôt : la factory ne propose pas de sauvegarder les agents.",
+        "unavailable": "La liste des dépôts est indisponible",
+        "name": "Nom",
+        "address": "Adresse",
+        "configure": "Configurer un dépôt",
+        "accessInVault": "L'accès au dépôt se saisit dans le vault de l'entreprise, sous le même nom, jamais ici.",
+        "save": "Configurer",
+        "configured": "Le dépôt « {{name}} » est configuré",
+        "configureFailed": "Le dépôt n'a pas été configuré",
+        "withdraw": "Retirer",
+        "withdrawNamed": "Retirer le dépôt « {{name}} »",
+        "withdrawn": "Le dépôt « {{name}} » est retiré",
+        "withdrawFailed": "Le dépôt n'a pas été retiré"
     },
     "feedback": {
         "retry": "Réessayer",

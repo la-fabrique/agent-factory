@@ -2,10 +2,13 @@ import { Before, BeforeStep, defineParameterType, setDefaultTimeout, setWorldCon
 import { removeDeployedAgent, selectDeployerScenario } from './clients/agent-deployer.ts';
 import { listFactoryPublishedAgents, SOMEONE as PAUL, sendToAgent } from './clients/agent-registry.ts';
 import type { CompanyToolSummary, Evaluation, Factory, FactoryAgent, FactorySettings, OpenedTool, ToDo, ToolReply } from './clients/factory.ts';
+import type { BackupOutcome, Destination, LoadingOutcome } from './clients/factory-backups.ts';
 import { emptyFactory } from './clients/factory-database.ts';
 import type { AgentReading, AgentToEvaluate } from './clients/factory-evaluation.ts';
+import { emptyGitHost } from './clients/git-host.ts';
 import { removeScenarioTools } from './clients/it.ts';
 import { expectReplies, isRealLlm } from './clients/llm.ts';
+import { removeRepositoryAccess } from './clients/platform-admin.ts';
 
 // A real LLM turn can last a minute; a mock turn, a few seconds (Docker Agent dry-run included).
 setDefaultTimeout(isRealLlm ? 300_000 : 30_000);
@@ -31,6 +34,18 @@ export class ScenarioWorld extends World {
     openedLink: string | undefined;
     /** What the last factory tool called for the assistant told it. */
     toolReply: ToolReply | undefined;
+    /** The repository of the backups Paul last used. */
+    backupRepository = 'agents-backup';
+    /** Where the factory asked Paul to confirm the backup goes. */
+    backupDestination: Destination | undefined;
+    /** How the factory answered each backup Paul asked for. */
+    backups: BackupOutcome[] = [];
+    /** How the factory answered each loading Paul asked for. */
+    loadings: LoadingOutcome[] = [];
+    /** The repositories the factory offered Paul when he opened it. */
+    offeredRepositories: string[] | undefined;
+    /** Why the factory refused to configure a repository. */
+    configurationRefusal: string | undefined;
     /** The agent's workspace Paul opened in the factory, and the file he opened in it. */
     workspace: { agent: string; files: string[]; file?: string } | undefined;
     /** The name the assistant proposed for the agent, before Paul agrees to it. */
@@ -107,11 +122,13 @@ BeforeStep(function (this: ScenarioWorld, { pickleStep }) {
 });
 
 // Each scenario starts from the LLM mock's default replies, the registry's own agents and MCP servers only, no
-// requested tool, and no draft nor ready agent, whatever the previous one selected, requested, prepared or published.
+// requested tool, no draft nor ready agent, and no configured repository, whatever the previous one selected, requested, prepared or published.
 Before(async () => {
     await expectReplies('build-support-rh');
     for (const agent of await listFactoryPublishedAgents()) await removeDeployedAgent(agent);
     await removeScenarioTools();
+    await removeRepositoryAccess();
     await selectDeployerScenario('dev');
     await emptyFactory();
+    await emptyGitHost();
 });

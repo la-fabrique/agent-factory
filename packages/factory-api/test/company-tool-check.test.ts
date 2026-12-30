@@ -67,6 +67,15 @@ describe('the company tools of a definition', () => {
         assert.deepEqual(refusals(script({ env: { TOKEN: 'abc123' } })), ['agent « root »: a key only comes from the IT, never from the definition']);
     });
 
+    it('accepts a script command that passes a variable on under its own name, which it inherits anyway', () => {
+        const script = (env: JsonObject): Json => agentWith({ type: 'script', shell: { prepare: { cmd: '"$KIT_DIR/prepare.sh"', env } } });
+        assert.deepEqual(refusals(script({ KIT_DIR: '${env.KIT_DIR}' })), []);
+        assert.deepEqual(refusals(script({ KIT_DIR: '${env.KIT_DIR}', TOKEN: '${env.PAYROLL_KEY_RO}' })), [
+            'agent « root »: the IT has not prepared this tool'
+        ]);
+        assert.deepEqual(refusals(script({ KIT_DIR: '${env.KIT_DIR}/..' })), ['agent « root »: the IT has not prepared this tool']);
+    });
+
     it('accepts a webhook that copies a company tool', () => {
         const alerts = tool('alerts', { type: 'webhook', webhook_config: { provider: 'slack', url: '${env.ALERTS_URL}' } });
         assert.deepEqual(checkToolsets(extractToolsets(agentWith(alerts.toolset)), [alerts]), { used: [alerts], refusals: [] });

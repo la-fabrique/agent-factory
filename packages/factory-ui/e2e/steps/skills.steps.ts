@@ -16,7 +16,7 @@ Given('the assistant has written the skill "{word}" of the agent "{word}"', asyn
 });
 
 When('Paul opens the link to the skill the assistant gave him', async ({ paul, stack }) => {
-    await paul.opensFileLink(stack.lastFileLink);
+    await paul.opensLink(stack.lastLink);
 });
 
 Then('the factory shows the skill "{word}"', async ({ paul }, skill: string) => {

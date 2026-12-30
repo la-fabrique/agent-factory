@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
-import { Before, chatUrl, Given, signIn, Then, When } from './fixtures.ts';
+import { Before, chatUrl, Given, Then, When } from './fixtures.ts';
 import { REVISED_SUPPORT_RH_YAML } from './publish.steps.ts';
+import { signIn } from './sign-in.ts';
 
 Before(async ({ stack }) => {
     await stack.reset();
@@ -15,6 +16,8 @@ When('Paul browses the agents in the factory', async ({ paul }) => {
 });
 
 Then('the factory shows the agent "{word}" in the state "{word}"', async ({ paul }, agent: string, state: string) => {
+    // The page of an agent does not show its state: the list does.
+    if (new URL(paul.page.url()).pathname === `/agents/${agent}`) await paul.opens('/agents');
     await expect(paul.agentState(agent)).toHaveText(state);
 });
 
@@ -61,7 +64,8 @@ Then("Paul arrives in the company's chat", async ({ paul }) => {
 });
 
 When('Paul chooses to describe a new agent from the factory', async ({ paul }) => {
-    await paul.page.getByRole('link', { name: 'Describe a new agent' }).click();
+    await paul.page.getByRole('link', { name: 'Create a new agent' }).click();
+    await paul.page.locator('[data-role="create-with-assistant"]').click();
 });
 
 Given('the published agent "{word}" has a new version that is a draft', async ({ stack }, agent: string) => {
@@ -100,6 +104,6 @@ Then('the factory offers to open the app "{word} {word}"', async ({ page }, firs
 Then('the factory keeps the pages of the agent creators from Jean', async ({ page }) => {
     // The chat's link comes with the same settings: once it shows, a missing link is not one still loading.
     await expect(page.getByRole('link', { name: 'Open the chat' })).toBeVisible();
-    for (const name of ['Describe a new agent', 'Open the evaluator', 'Agent registry', 'Tool registry'])
+    for (const name of ['Create a new agent', 'Open the evaluator', 'Agent registry', 'Tool registry'])
         await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
 });

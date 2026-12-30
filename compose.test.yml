@@ -6,6 +6,17 @@ services:
     environment:
       EVALUATION_REQUIRED: "true"
       APP_LINKS_FILE: /etc/factory-api/app-links.json
+      # The repositories of the backups are on the simulated git host.
+      NODE_EXTRA_CA_CERTS: /certificates/git-host.pem
+      # A scenario waits that long for a repository that does not respond.
+      GIT_HOST_TIMEOUT_MS: "3000"
+    volumes:
+      - git-host-certificate:/certificates:ro
+    depends_on:
+      git-host:
+        condition: service_healthy
+        # Its certificate changes at each start, and the factory reads it only at its own.
+        restart: true
     configs:
       - source: factory-app-links
         target: /etc/factory-api/app-links.json
@@ -67,6 +78,26 @@ services:
       interval: 2s
       retries: 15
 
+  # The git repositories of the company, over https with a certificate the factory is told to trust, as for a company's
+  # own host.
+  git-host:
+    build: packages/dev-git-host
+    image: ai-build-dev-git-host:dev
+    networks:
+      default:
+        aliases: [git.dev.internal]
+    volumes:
+      - git-host-certificate:/certificates
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
+      interval: 2s
+      retries: 15
+
   # The test profile keeps the runners out of `up`: started only by `compose run`, otherwise every start would
   # play a full run.
   test-agent:
@@ -91,6 +122,7 @@ services:
       FACTORY_API_WITHOUT_DEPLOYER_URL: http://factory-api-without-deployer:8080
       # Where the scenarios read what the factory asked the deployer for, and withdraw the published agents between scenarios.
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
+      GIT_HOST_URL: http://git-host:8080
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # The factory's round on the published agents' tools: a scenario waits that long for an agent to stay offered.
       PUBLISHED_TOOLS_CHECK_INTERVAL_MS: ${PUBLISHED_TOOLS_CHECK_INTERVAL_MS:-2000}
@@ -127,6 +159,8 @@ services:
       FACTORY_API_WITHOUT_EVALUATOR_URL: http://factory-api-without-evaluator:8080
       AGENT_REGISTRY_URL: http://agent-registry:8080
       AGENT_DEPLOYER_URL: http://agent-deployer:8080
+      GIT_HOST_URL: http://git-host:8080
+      VAULT_URL: http://openbao:8200
       CHAT_URL: ${CHAT_URL:-http://localhost:5175}
       # Emptied before each scenario: no agent of a previous scenario stays a draft or ready.
       FACTORY_DATABASE_URL: postgres://factory:factory@postgres:5432/factory
@@ -136,6 +170,9 @@ services:
     depends_on:
       factory-ui:
         condition: service_started
+
+volumes:
+  git-host-certificate:
 
 configs:
   # The company's other apps, one for everyone and one for the IT. Nothing answers at these addresses.

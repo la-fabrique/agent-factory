@@ -4,7 +4,7 @@ export type ToolReply = { text: string; isError: boolean; content: Record<string
 export type ToolResult = { structuredContent?: unknown; content?: { text?: string }[]; isError?: boolean };
 
 /** Calls a tool as the assistant does: over streamable HTTP, with the person's token it relays. */
-export async function callMcpTool(url: string, name: string, args: Record<string, string | string[]>, token: string): Promise<ToolResult> {
+export async function callMcpTool(url: string, name: string, args: Record<string, unknown>, token: string): Promise<ToolResult> {
     const response = await fetch(url, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },

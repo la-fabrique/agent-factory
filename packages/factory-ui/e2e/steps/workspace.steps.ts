@@ -43,8 +43,11 @@ Given('the assistant has written the need of the agent "{word}"', async ({ stack
 });
 
 When('Paul opens the link the assistant gave him', async ({ paul, stack }) => {
-    await paul.opensFileLink(stack.lastFileLink);
+    await paul.opensLink(stack.lastLink);
 });
+
+// The conversation takes place in the chat (Agent Chat, another repository): the browser has nothing to open here.
+Given('Paul opens a conversation with the assistant', () => {});
 
 Then('the factory shows the content of the file "{word}" without Paul choosing it', async ({ paul }, path: string) => {
     await expect(paul.workspaceFile(path).getByRole('link')).toHaveAttribute('aria-current', 'page');

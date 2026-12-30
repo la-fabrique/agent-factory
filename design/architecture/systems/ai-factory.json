@@ -162,9 +162,15 @@
               },
               {
                 "id": "agentBackups",
-                "name": "Agent backups",
-                "description": "Copies an agent's workspace to a branch of a configured git repository and opens a pull request",
-                "technology": "TypeScript"
+                "name": "Agent repositories",
+                "description": "Loads an agent from a declared git repository and backs up an agent's workspace to one",
+                "technology": "TypeScript",
+                "properties": [
+                  {
+                    "name": "code",
+                    "value": "src/modules/backups"
+                  }
+                ]
               }
             ],
             "properties": [
@@ -206,7 +212,7 @@
       {
         "from": "factoryUi",
         "to": "restApi",
-        "description": "Reads, declares ready, deletes, backs up agents via",
+        "description": "Reads, declares ready, deletes, loads, backs up agents via",
         "technology": "HTTP/JSON"
       },
       {
@@ -416,17 +422,22 @@
       {
         "from": "restApi",
         "to": "agentBackups",
-        "description": "Has an agent backed up, lists and declares repositories with"
+        "description": "Has an agent loaded or backed up, lists repositories with"
       },
       {
         "from": "agentBackups",
         "to": "agentWorkspaces",
-        "description": "Reads the files of the agent to back up from"
+        "description": "Reads the files to back up, writes a loaded agent with"
+      },
+      {
+        "from": "agentBackups",
+        "to": "definitionCheck",
+        "description": "Has the definition of a loaded agent checked by"
       },
       {
         "from": "agentBackups",
         "to": "factoryDatabase",
-        "description": "Keeps the declared backup repositories in",
+        "description": "Keeps the declared git repositories in",
         "technology": "SQL"
       }
     ]

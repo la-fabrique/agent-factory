@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { type AddressInfo, connect, createServer } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { DatabaseError, Pool } from 'pg';
+import { PostgresBackupRepositories } from '../src/modules/backups/adapters/postgres-backup-repositories.ts';
 import { PostgresAgentLocks } from '../src/modules/workspaces/adapters/postgres-agent-locks.ts';
 import { connectOnceReachable, openDatabase } from '../src/modules/workspaces/adapters/postgres-database.ts';
 import { PostgresPublicationRecords } from '../src/modules/workspaces/adapters/postgres-publication-records.ts';
@@ -16,6 +17,8 @@ const CONTRACT = new URL('../../../design/architecture/contracts/agent-files.v1.
 const READERS = { deployer: 'agent_deployer', evaluator: 'agent-evaluator' };
 
 const urlOf = (changes: Partial<Pick<URL, 'username' | 'pathname' | 'host'>>): string => Object.assign(new URL(databaseUrl), changes).href;
+
+const NO_FILES = new Map<string, string>();
 
 type Factory = { pool: Pool; storage: PostgresWorkspaces; workspaces: AgentWorkspaces; records: PostgresPublicationRecords; locks: PostgresAgentLocks };
 
@@ -61,6 +64,25 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
         await factory.records.recordPublished(name, [{ name: 'leave', title: 'Leave' }], digestOf('v1'));
         return name;
     }
+
+    it('gives every file of an agent as written, none for one just started, nothing for an unknown one', async () => {
+        const name = newAgent();
+        await factory.storage.create(name, NO_FILES);
+        assert.deepEqual(await factory.workspaces.filesOf(name), new Map());
+        await factory.storage.write(name, 'need.md', '\ufeffCongés\r\n');
+        assert.deepEqual(await factory.workspaces.filesOf(name), new Map([['need.md', '\ufeffCongés\r\n']]));
+        assert.equal(await factory.workspaces.filesOf(newAgent()), undefined);
+    });
+
+    it('keeps the backup repositories by name, the last address given to each', async () => {
+        const repositories = new PostgresBackupRepositories(factory.pool);
+        await repositories.save({ name: 'hr-agents', host: 'github', address: 'https://github.com/acme/old' });
+        const hrAgents = { name: 'hr-agents', host: 'github', address: 'https://github.com/acme/hr-agents' } as const;
+        await repositories.save(hrAgents);
+        assert.deepEqual(await repositories.list(), [hrAgents]);
+        assert.deepEqual(await repositories.find('hr-agents'), hrAgents);
+        assert.deepEqual([await repositories.remove('hr-agents'), await repositories.remove('hr-agents')], [true, false]);
+    });
 
     const versionsOf = async (name: string) =>
         (
@@ -116,10 +138,10 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
 
         it('gives a new uid to an agent started again under the same name', async () => {
             const name = newAgent();
-            await factory.storage.create(name);
+            await factory.storage.create(name, NO_FILES);
             const uid = await factory.storage.uidOf(name);
             await factory.storage.delete(name);
-            assert.equal(await factory.storage.create(name), true);
+            assert.equal(await factory.storage.create(name, NO_FILES), true);
             assert.notEqual(await factory.storage.uidOf(name), uid);
             assert.equal(await factory.storage.isDeleted(name), false);
         });
@@ -138,13 +160,17 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
     describe('two factories at once', () => {
         it('start only one agent under a name', async () => {
             const name = newAgent();
-            const started = await Promise.all([factory.storage.create(name), other.storage.create(name), factory.storage.create(name)]);
+            const started = await Promise.all([
+                factory.storage.create(name, NO_FILES),
+                other.storage.create(name, NO_FILES),
+                factory.storage.create(name, NO_FILES)
+            ]);
             assert.equal(started.filter(Boolean).length, 1);
         });
 
         it('never bring back an agent deleted while its files are written', async () => {
             const name = newAgent();
-            await factory.storage.create(name);
+            await factory.storage.create(name, NO_FILES);
             const writes = Array.from({ length: 20 }, (_, index) => other.storage.write(name, `${index}.md`, 'x'));
             await Promise.all([factory.storage.delete(name), ...writes]);
             assert.equal(await factory.storage.uidOf(name), undefined);
@@ -319,7 +345,7 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
         });
 
         it('lists the agents by name', async () => {
-            for (const name of ['zoe', 'abel']) await factory.storage.create(name);
+            for (const name of ['zoe', 'abel']) await factory.storage.create(name, NO_FILES);
             const names = await factory.storage.names();
             assert.ok(names.includes('zoe') && names.includes('abel'));
             assert.deepEqual(names, names.toSorted());
@@ -328,7 +354,7 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
         it('tells an agent without a file from an unknown one', async () => {
             const name = newAgent();
             assert.equal(await factory.storage.files(name), undefined);
-            await factory.storage.create(name);
+            await factory.storage.create(name, NO_FILES);
             assert.deepEqual(await factory.storage.files(name), []);
         });
 
@@ -369,7 +395,7 @@ describe('agents kept in PostgreSQL', { skip: databaseUrl === '' }, () => {
             await assert.rejects(factory.workspaces.freezeVersion(name, digestOf('v1')), /définition a changé/);
             assert.deepEqual(await versionsOf(name), []);
             const started = newAgent();
-            await factory.storage.create(started);
+            await factory.storage.create(started, NO_FILES);
             await assert.rejects(factory.workspaces.freezeVersion(started, digestOf('v1')), /définition a changé/);
         });
     });

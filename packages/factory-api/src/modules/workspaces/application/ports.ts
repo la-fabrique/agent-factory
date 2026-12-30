@@ -1,3 +1,5 @@
+import type { AgentFiles } from '../domain/loaded-agent-files.ts';
+
 /** The definition an agent was declared ready with: where the workspace keeps it and its fingerprint. */
 export type DeclaredDefinition = { path: string; digest: string };
 
@@ -8,13 +10,16 @@ export type FileSaving = { status: 'written' } | { status: 'deleted' } | { statu
 export interface WorkspaceStorage {
     /** Names of the existing workspaces. */
     names(): Promise<string[]>;
-    /** Creates the workspace with a new uid; false when it already exists, so two starts never share one. A deleted name is free again. */
-    create(name: string): Promise<boolean>;
+    /** Creates the workspace with a new uid and these files, all of it or nothing; false, and nothing changed, when it
+     * already exists, so two starts never share one. A deleted name is free again. */
+    create(name: string, files: AgentFiles): Promise<boolean>;
     /** The agent's uid; undefined without a workspace. Never given again, even to a new agent of the same name.
      * Rejects when the storage cannot tell: undefined would pass for a deleted agent. */
     uidOf(name: string): Promise<string | undefined>;
     /** Every file of the workspace, by path relative to it; undefined when the workspace does not exist. */
     files(name: string): Promise<string[] | undefined>;
+    /** Every file with its content, as they are at one moment; undefined when the workspace does not exist. */
+    contents(name: string): Promise<AgentFiles | undefined>;
     read(name: string, path: string): Promise<string | undefined>;
     /** Creates the workspace when missing, except that of a deleted agent; replaces the file. */
     write(name: string, path: string, content: string): Promise<FileSaving>;

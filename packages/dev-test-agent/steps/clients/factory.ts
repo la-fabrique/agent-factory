@@ -51,7 +51,7 @@ export type FactorySettings = { chatUrl?: string; evaluation: boolean; appLinks:
 /** What an agent asks of Paul: change it, follow the tools it waits for, or check it on its examples. */
 export type ToDo = { agent: string; action: 'change' | 'follow' | 'check'; tools?: string[] };
 
-const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
+export const factoryApiUrl = process.env.FACTORY_API_URL ?? 'http://localhost:8080';
 const FACTORY_URLS: Record<Factory, string> = {
     'with-chat': factoryApiUrl,
     'without-chat': process.env.FACTORY_API_WITHOUT_CHAT_URL ?? 'http://localhost:8081',
@@ -63,7 +63,7 @@ const FACTORY_URLS: Record<Factory, string> = {
 // The factory's web app calls the API with Paul's token: the factory refuses any call without one.
 const asPaul = (init: RequestInit = {}): Promise<RequestInit> => asPerson('paul', init);
 
-async function asPerson(person: string, init: RequestInit = {}): Promise<RequestInit> {
+export async function asPerson(person: string, init: RequestInit = {}): Promise<RequestInit> {
     const headers = new Headers(init.headers);
     headers.set('authorization', `Bearer ${await factoryTokenOf(person)}`);
     return { ...init, headers };
@@ -256,6 +256,6 @@ async function callAssistantTool(name: string, args: Record<string, string>): Pr
 }
 
 // As the assistant does for Paul: it relays his token, which the factory requires to know his teams.
-async function callTool(baseUrl: string, name: string, args: Record<string, string | string[]>, person = 'paul'): Promise<ToolResult> {
+async function callTool(baseUrl: string, name: string, args: Record<string, unknown>, person = 'paul'): Promise<ToolResult> {
     return callMcpTool(`${baseUrl}/mcp`, name, args, await factoryTokenOf(person));
 }

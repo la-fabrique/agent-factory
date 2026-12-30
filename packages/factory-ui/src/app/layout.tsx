@@ -1,5 +1,5 @@
 import { AppShell, type ShellCrumb, type ShellNavItem } from 'core-ui/AppShell';
-import { Bot, ClipboardCheck, Library, LinkIcon, MessageSquarePlus, MessagesSquare, Server } from 'lucide-react';
+import { Bot, ClipboardCheck, FolderGit2, Library, LinkIcon, MessagesSquare, Plus, Server } from 'lucide-react';
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,11 +7,11 @@ import { workspaceLinkOf } from '../features/agents/index.ts';
 import type { AppLink } from '../shared/api/factory.ts';
 import { logout } from '../shared/model/auth.ts';
 import { useDeploymentConfig } from '../shared/model/deployment.ts';
-import { type Access, useMe } from '../shared/model/session.tsx';
-import { assistantLinkOf, useSettings } from '../shared/model/settings.ts';
-import { PAGES, type Page } from './pages.ts';
+import { type Access, opensWholeFactory, useMe } from '../shared/model/session.tsx';
+import { useSettings } from '../shared/model/settings.ts';
+import { NEW_AGENT_PAGE, type Page, pagesOf } from './pages.ts';
 
-const ICONS: Record<string, ReactNode> = { '/agents': <Library />, '/mcp-servers': <Server /> };
+const ICONS: Record<string, ReactNode> = { '/agents': <Library />, '/mcp-servers': <Server />, '/backup-repositories': <FolderGit2 /> };
 
 /** The navigation button renders its icon and label inside the link it is given. */
 function NavLink(props: ComponentProps<'a'>) {
@@ -22,11 +22,11 @@ function NavLink(props: ComponentProps<'a'>) {
 export function Layout({ page, access, children }: { page: Page; access: Access; children: ReactNode }) {
     const { t } = useTranslation();
     const me = useMe();
-    const wholeFactory = access === 'factory';
+    const wholeFactory = opensWholeFactory(access);
     const { chatUrl, appLinks = [] } = useSettings(access !== 'none');
     const { evaluatorUrl } = useDeploymentConfig();
     // The home page is reached by the logo, not by the menu.
-    const pages: ShellNavItem[] = (wholeFactory ? PAGES : [])
+    const pages: ShellNavItem[] = pagesOf(access)
         .filter(item => item.path !== '/')
         .map(item => ({
             label: t(item.titleKey),
@@ -34,9 +34,10 @@ export function Layout({ page, access, children }: { page: Page; access: Access;
             link: <NavLink href={item.path} />,
             active: item.path === page.path
         }));
-    // Without a configured chat, the factory leads nowhere: its entries are left out rather than shown inactive.
-    const describe: ShellNavItem[] =
-        chatUrl && wholeFactory ? [{ label: t('describeNewAgent'), icon: <MessageSquarePlus />, link: <NavLink href={assistantLinkOf(chatUrl)} /> }] : [];
+    const create: ShellNavItem[] = wholeFactory
+        ? [{ label: t(NEW_AGENT_PAGE.titleKey), icon: <Plus />, link: <NavLink href={NEW_AGENT_PAGE.path} />, active: page === NEW_AGENT_PAGE }]
+        : [];
+    // Without a configured chat, the factory does not lead to it: the entry is left out rather than shown inactive.
     const otherApps: ShellNavItem[] = [
         ...(chatUrl ? [{ label: t('openChat'), icon: <MessagesSquare />, link: <NavLink href={chatUrl} /> }] : []),
         // Only when the company installed an evaluator: the factory works without one.
@@ -48,7 +49,7 @@ export function Layout({ page, access, children }: { page: Page; access: Access;
             title={t('appTitle')}
             logo={<Bot />}
             home={<a href="/" aria-label={t('appTitle')} />}
-            nav={[...describe, ...pages]}
+            nav={[...create, ...pages]}
             otherApps={otherApps.length > 0 ? otherApps : undefined}
             crumbs={crumbsOf(page, t)}
             user={{ name: me.name ?? me.username, detail: me.username }}

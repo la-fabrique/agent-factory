@@ -1,9 +1,9 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-09
 elements: [factoryUi, keycloak, agentStates, agentWorkspaces, validatedMcpCatalog, toolRequests]
 supersedes: null
-superseded-by: null
+superseded-by: "0025"
 ---
 # 0008. Factory UI without conversation, signed in through Keycloak
 

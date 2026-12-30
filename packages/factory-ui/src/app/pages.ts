@@ -1,27 +1,47 @@
 import type { ComponentType } from 'react';
-import { AgentsPage } from '../features/agents/index.ts';
+import { AgentsPage, NEW_AGENT_LINK, NewAgentPage } from '../features/agents/index.ts';
+import { BackupRepositoriesPage } from '../features/backups/index.ts';
 import { CompanyToolPage } from '../features/company-tool/index.ts';
 import { EvaluationPage } from '../features/evaluation/index.ts';
 import { HomePage } from '../features/home/index.ts';
 import { McpServersPage } from '../features/mcp-servers/index.ts';
 import { ToolRequestsPage } from '../features/tool-requests/index.ts';
 import { WorkspacePage } from '../features/workspace/index.ts';
-import type { Access } from '../shared/model/session.tsx';
+import { type Access, opensWholeFactory } from '../shared/model/session.tsx';
 import { ReservedPage } from './reserved-page.tsx';
 
 export type Page = {
     path: string;
-    titleKey: 'home.title' | 'agents.title' | 'tools.title' | 'workspace.title' | 'evaluation.title' | 'toolRequests.title' | 'reserved.title';
+    titleKey:
+        | 'home.title'
+        | 'agents.title'
+        | 'newAgent.title'
+        | 'tools.title'
+        | 'backupRepositories.title'
+        | 'workspace.title'
+        | 'evaluation.title'
+        | 'toolRequests.title'
+        | 'reserved.title';
     Component: ComponentType;
     /** For the pages of one agent: the agent named by the address, shown in the breadcrumb. */
     agentOf?: (path: string) => string;
 };
 
-export const PAGES: Page[] = [
-    { path: '/', titleKey: 'home.title', Component: HomePage },
+const HOME_PAGE: Page = { path: '/', titleKey: 'home.title', Component: HomePage };
+const PAGES: Page[] = [
+    HOME_PAGE,
     { path: '/agents', titleKey: 'agents.title', Component: AgentsPage },
     { path: '/mcp-servers', titleKey: 'tools.title', Component: McpServersPage }
 ];
+// Reached by the button that creates an agent and by its menu entry, not listed with the pages.
+export const NEW_AGENT_PAGE: Page = { path: NEW_AGENT_LINK, titleKey: 'newAgent.title', Component: NewAgentPage };
+const BACKUP_REPOSITORIES_PAGE: Page = { path: '/backup-repositories', titleKey: 'backupRepositories.title', Component: BackupRepositoriesPage };
+
+/** The pages a person reaches at their own address; none without the whole factory. */
+export function pagesOf(access: Access): Page[] {
+    if (!opensWholeFactory(access)) return [];
+    return access === 'administration' ? [...PAGES, BACKUP_REPOSITORIES_PAGE] : PAGES;
+}
 
 // /agents/<name> and /agents/<name>/evaluation.
 const agentOf = (path: string) => decodeURIComponent(path.split('/')[2] ?? '');
@@ -45,5 +65,6 @@ export function pageAt(path: string, access: Access): Page {
     if (WORKSPACE_ADDRESS.test(path)) return WORKSPACE_PAGE;
     if (EVALUATION_ADDRESS.test(path)) return EVALUATION_PAGE;
     if (TOOL_ADDRESS.test(path)) return TOOL_PAGE;
-    return PAGES.find(page => page.path === path) ?? (PAGES[0] as Page);
+    if (path === NEW_AGENT_PAGE.path) return NEW_AGENT_PAGE;
+    return pagesOf(access).find(page => page.path === path) ?? HOME_PAGE;
 }

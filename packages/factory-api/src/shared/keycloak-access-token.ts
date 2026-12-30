@@ -78,6 +78,12 @@ const claimsOf = (authorization: string | undefined): Record<string, unknown> | 
 
 const namesIn = (claim: unknown): string[] => (Array.isArray(claim) ? claim.filter((name): name is string => typeof name === 'string') : []);
 
+/** The name the person signs in with, in a token already checked; undefined when the token does not carry it. */
+export function usernameOf(authorization: string | undefined): string | undefined {
+    const name = claimsOf(authorization)?.preferred_username;
+    return typeof name === 'string' && name !== '' ? name : undefined;
+}
+
 /** The person's groups in a token already checked: their teams, as the company's identity provider names them. */
 export const groupsOf = (authorization: string | undefined): string[] => namesIn(claimsOf(authorization)?.groups);
 

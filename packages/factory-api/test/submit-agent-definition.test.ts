@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { CompanyTool, CompanyToolCatalog } from '../src/modules/catalog/index.ts';
 import { YamlDefinitionParser } from '../src/modules/definitions/adapters/yaml-definition-parser.ts';
 import type { DefinitionLoader, DefinitionStore, Outcome } from '../src/modules/definitions/application/ports.ts';
-import { SubmitAgentDefinition } from '../src/modules/definitions/application/submit-agent-definition.ts';
+import { CheckAgentDefinition, SubmitAgentDefinition } from '../src/modules/definitions/index.ts';
 
 class InMemoryCatalog implements CompanyToolCatalog {
     private readonly tools: CompanyTool[] = [
@@ -57,7 +57,10 @@ const HR = ['human-resources'];
 
 function setUp(loader = new RecordingLoader()) {
     const store = new InMemoryStore();
-    const submit = new SubmitAgentDefinition({ catalog: new InMemoryCatalog(), parser: new YamlDefinitionParser(), loader, store });
+    const submit = new SubmitAgentDefinition({
+        check: new CheckAgentDefinition({ catalog: new InMemoryCatalog(), parser: new YamlDefinitionParser(), loader }),
+        store
+    });
     return { submit, store, loader };
 }
 

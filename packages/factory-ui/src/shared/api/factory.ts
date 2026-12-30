@@ -1,5 +1,5 @@
 // Copy of the factory-api read contract: a package does not import another package.
-import { call, failureOf } from './http.ts';
+import { readJson, sending } from './http.ts';
 
 export const AGENT_STATES = ['in-progress', 'draft', 'ready', 'published'] as const;
 
@@ -53,12 +53,6 @@ export type AppLink = { label: { key: string; fallback?: string }; url: string; 
  * factory. appLinks: the other apps meant for the person. All absent until read.
  */
 export type FactorySettings = { chatUrl?: string; evaluation?: boolean; appLinks?: AppLink[] };
-
-async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await call(path, init);
-    if (!response.ok) throw new Error(await failureOf(response));
-    return (await response.json()) as T;
-}
 
 /** All the agents, or only those in one state. */
 export async function listAgents(state?: AgentState): Promise<Agent[]> {
@@ -114,11 +108,7 @@ export async function listToolRequests(): Promise<ToolRequest[]> {
 }
 
 export async function changeToolRequest(name: string, change: { description: string } | { state: ToolRequestMove }): Promise<void> {
-    await readJson(`/api/tool-requests/${encodeURIComponent(name)}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(change)
-    });
+    await readJson(`/api/tool-requests/${encodeURIComponent(name)}`, sending('PATCH', change));
 }
 
 export async function readSettings(): Promise<FactorySettings> {

@@ -1,3 +1,4 @@
+export { CheckAgentDefinition } from './application/check-agent-definition.ts';
 export type { AgentDrafts, DefinitionLoader, DefinitionParser, DefinitionStore, Outcome } from './application/ports.ts';
 export { ReadAgentTools } from './application/read-agent-tools.ts';
 export { type Submission, type SubmissionResult, SubmitAgentDefinition } from './application/submit-agent-definition.ts';

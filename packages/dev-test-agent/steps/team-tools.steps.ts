@@ -43,7 +43,7 @@ const personOf = (name: string): string => name.toLowerCase();
 /** The value the IT enters for the tool's key; a replaced key is the next version. */
 export const keyOf = (title: string, version = 1): string => `${toolOf(title).name}-key${version === 1 ? '' : `-${version}`}`;
 
-const leaveAgentYaml = (toolsets: Record<string, unknown>[]): string =>
+export const leaveAgentYaml = (toolsets: Record<string, unknown>[]): string =>
     JSON.stringify({
         agents: { root: { model: 'haiku', description: 'Gives employees their leave balance', instruction: 'Answer about leave.', toolsets } },
         models: { haiku: { provider: 'anthropic', model: 'claude-haiku-5-5' } }

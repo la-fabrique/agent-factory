@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type CompanyTool, listAgentTools } from '../../../shared/api/factory.ts';
+import { messageOf } from '../../../shared/model/message-of.ts';
 
 export type AgentTools = { status: 'loading' } | { status: 'listed'; tools: CompanyTool[] } | { status: 'unavailable'; reason: string; retry: () => void };
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function useAgentTools(agent: string): AgentTools {
     const [tools, setTools] = useState<AgentTools>({ status: 'loading' });

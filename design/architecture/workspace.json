@@ -105,7 +105,7 @@
         "id": "gitRepositories",
         "name": "Git repositories",
         "external": true,
-        "description": "Git repositories where agent creators keep their agents and the factory backs them up"
+        "description": "Git repositories a platform admin declared, which the factory loads agents from and backs them up to"
       }
     ],
     "relationships": [
@@ -142,7 +142,7 @@
       {
         "from": "platformAdmin",
         "to": "factoryUi",
-        "description": "Prepares agents and declares backup repositories with",
+        "description": "Prepares agents and declares the git repositories with",
         "technology": "Browser"
       },
       {
@@ -168,18 +168,6 @@
         "to": "mcpToolsServer",
         "description": "Writes and publishes agents with the person's token via",
         "technology": "MCP"
-      },
-      {
-        "from": "assistant",
-        "to": "validatedMcpServers",
-        "description": "Reads the folder of an agent to load via",
-        "technology": "MCP"
-      },
-      {
-        "from": "validatedMcpServers",
-        "to": "gitRepositories",
-        "description": "Reads public repositories, for the git company tool, over",
-        "technology": "Git over HTTPS"
       },
       {
         "from": "agentCreator",
@@ -255,19 +243,25 @@
       {
         "from": "agentBackups",
         "to": "gitRepositories",
-        "description": "Finds the agent, pushes a branch, opens a pull request in",
+        "description": "Reads an agent to load, pushes a backup branch in",
         "technology": "HTTPS, GitHub REST API"
+      },
+      {
+        "from": "factoryUi",
+        "to": "gitRepositories",
+        "description": "Opens a backup's pull request in",
+        "technology": "Hyperlink"
       },
       {
         "from": "agentBackups",
         "to": "vault",
-        "description": "Reads the access of a backup repository in",
+        "description": "Reads the access of a declared git repository in",
         "technology": "HTTP/JSON, KV API"
       },
       {
         "from": "platformAdmin",
         "to": "vault",
-        "description": "Enters the access of each backup repository in",
+        "description": "Enters the access of each declared git repository in",
         "technology": "Browser, OpenBao UI"
       }
     ]

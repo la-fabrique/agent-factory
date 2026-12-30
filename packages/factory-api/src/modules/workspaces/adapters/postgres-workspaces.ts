@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { digestOf } from '../../../shared/digest.ts';
 import type { DeclaredDefinition, FileSaving, WorkspaceStorage } from '../application/ports.ts';
+import type { AgentFiles } from '../domain/loaded-agent-files.ts';
 import { type VersionFile, versionDigestOf } from '../domain/version-digest.ts';
 import { writingAgent } from './postgres-database.ts';
 
@@ -16,11 +17,17 @@ export class PostgresWorkspaces implements WorkspaceStorage {
         return rows.map(row => row.name);
     }
 
-    create(name: string): Promise<boolean> {
+    create(name: string, files: AgentFiles): Promise<boolean> {
         return writingAgent(this.pool, name, async client => {
             const { rowCount } = await client.query('INSERT INTO factory.agents (name) VALUES ($1) ON CONFLICT DO NOTHING', [name]);
+            if (rowCount !== 1) return false;
             await client.query('DELETE FROM factory.deleted_agents WHERE name = $1', [name]);
-            return rowCount === 1;
+            await client.query('INSERT INTO factory.draft_files (agent, path, content) SELECT $1, * FROM unnest($2::text[], $3::bytea[])', [
+                name,
+                [...files.keys()],
+                [...files.values()].map(content => Buffer.from(content, 'utf8'))
+            ]);
+            return true;
         });
     }
 
@@ -35,6 +42,16 @@ export class PostgresWorkspaces implements WorkspaceStorage {
             [name]
         );
         return rows[0]?.paths;
+    }
+
+    async contents(name: string): Promise<AgentFiles | undefined> {
+        const { rows } = await this.pool.query<{ path: string | null; content: Buffer | null }>(
+            'SELECT path, content FROM factory.agents LEFT JOIN factory.draft_files ON agent = name WHERE name = $1',
+            [name]
+        );
+        if (rows.length === 0) return undefined;
+        // An agent without a file still has its row, whose path is empty.
+        return new Map(rows.flatMap(({ path, content }) => (path === null || content === null ? [] : [[path, content.toString('utf8')]])));
     }
 
     async read(name: string, path: string): Promise<string | undefined> {

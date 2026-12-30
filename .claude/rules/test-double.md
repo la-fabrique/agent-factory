@@ -3,6 +3,7 @@ paths:
   - "packages/dev-llm-proxy/**"
   - "packages/dev-registry-llm-key/**"
   - "packages/dev-agent-deployer/**"
+  - "packages/dev-git-host/**"
 ---
 
 # Archétype test-double : mock piloté par scénarios

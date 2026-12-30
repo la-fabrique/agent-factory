@@ -3,7 +3,7 @@ name: Keep the agent workspace
 status: in progress
 milestone: F4
 priority: 5
-adr: [2, 5, 8]
+adr: [2, 5, 8, 26]
 packages: [factory-api, factory-ui]
 ---
 
@@ -32,6 +32,7 @@ the factory and reads each file, so he can check what the assistant understood b
 - The definition enters the workspace only once it is checked
 - Paul reads the workspace in the factory, without changing it
 - Paul sees the need first, apart from what is published with the agent
+- A file that starts with "#!" is a program for whoever runs the agent
 
 ## Open questions
 

@@ -1,5 +1,4 @@
-# Built by scripts/docker-agent-build.sh at a pinned commit: the AG-UI server is not in a Docker release yet.
-FROM ai-build-docker-agent:dev AS docker-agent
+FROM docker/docker-agent:1.174.0 AS docker-agent
 
 # The assistant, served over AG-UI to the company's chat.
 FROM debian:bookworm-slim

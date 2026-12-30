@@ -12,4 +12,4 @@ trap 'docker rm -f "$container" >/dev/null' EXIT
 timeout 60 sh -c "until docker exec $container pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.5; done"
 
 cd packages/factory-api
-TEST_DATABASE_URL="postgres://postgres@$(docker port "$container" 5432/tcp)/postgres" node --test test/postgres-storage.test.ts
+TEST_DATABASE_URL="postgres://postgres@$(docker port "$container" 5432/tcp)/postgres" node --test test/postgres-*.test.ts

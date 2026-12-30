@@ -2,6 +2,7 @@ import { createHttpServer } from './api/http/index.ts';
 import { createAssistantToolsHandler } from './api/mcp/index.ts';
 import {
     createAgentsHandler,
+    createBackupHandlers,
     createCompanyToolsHandler,
     createEvaluationHandler,
     createSettingsHandler,
@@ -11,11 +12,12 @@ import {
 import { AgentReadiness, DeclareAgentReady, DeleteAgent, ListAgents, ListToDo } from './modules/agents/index.ts';
 import { readAppLinksFile } from './modules/app-links/adapters/app-links-file.ts';
 import { ListAppLinks } from './modules/app-links/index.ts';
+import { connectBackups } from './modules/backups/adapters/connect-backups.ts';
 import { RegistryCompanyTools } from './modules/catalog/adapters/registry-company-tools.ts';
 import { ListCompanyTools } from './modules/catalog/index.ts';
 import { DockerAgentDryRun } from './modules/definitions/adapters/docker-agent-dry-run.ts';
 import { YamlDefinitionParser } from './modules/definitions/adapters/yaml-definition-parser.ts';
-import { ReadAgentTools, SubmitAgentDefinition } from './modules/definitions/index.ts';
+import { CheckAgentDefinition, ReadAgentTools, SubmitAgentDefinition } from './modules/definitions/index.ts';
 import { AgentEvaluations, GiveAgentToEvaluate, TakeEvaluationResult } from './modules/evaluations/index.ts';
 import { DeployerAgents } from './modules/publication/adapters/deployer-agents.ts';
 import { OpenBaoCompanyToolAccess } from './modules/publication/adapters/openbao-company-tool-access.ts';
@@ -67,11 +69,8 @@ const agentRegistryAccess = { url: new URL(required('AGENT_REGISTRY_URL')), toke
 const agentDeployerAccess = { url: new URL(required('AGENT_DEPLOYER_URL')), token: publisherToken(env.AGENT_DEPLOYER_SCOPE || 'agent-deployer') };
 const catalog = new RegistryCompanyTools(agentRegistryAccess);
 // The vault where the IT enters the access of each company tool: the factory only reads which values exist.
-const companyToolAccess = new OpenBaoCompanyToolAccess({
-    url: new URL(required('OPENBAO_URL')),
-    token: required('OPENBAO_TOKEN'),
-    mount: env.OPENBAO_COMPANY_TOOLS_MOUNT || 'company-tools'
-});
+const vault = { url: new URL(required('OPENBAO_URL')), token: required('OPENBAO_TOKEN') };
+const companyToolAccess = new OpenBaoCompanyToolAccess({ ...vault, mount: env.OPENBAO_COMPANY_TOOLS_MOUNT || 'company-tools' });
 
 const listCompanyTools = new ListCompanyTools(catalog);
 // An evaluator is optional: only when one is attached do its results show and block an agent from being ready.
@@ -93,6 +92,18 @@ const forgetDeletedAgent = new ForgetDeletedAgent(toolRegistry);
 const requestedTools = { list: () => followToolRequests.list() };
 const evaluations = new AgentEvaluations(workspaces, evaluatorAttached);
 const parser = new YamlDefinitionParser();
+const checkAgentDefinition = new CheckAgentDefinition({
+    catalog,
+    parser,
+    loader: new DockerAgentDryRun({ binary: dockerAgentBinary, timeoutMs: dryRunTimeoutMs, env })
+});
+const backups = connectBackups({
+    database,
+    vault: { ...vault, mount: env.OPENBAO_BACKUP_REPOSITORIES_MOUNT || 'backup-repositories' },
+    workspaces,
+    check: checkAgentDefinition,
+    gitHostTimeoutMs: Number(env.GIT_HOST_TIMEOUT_MS ?? 30_000)
+});
 const usableCompanyTools = new UsableCompanyTools({ catalog, access: companyToolAccess });
 const readAgentTools = new ReadAgentTools({ catalog, parser, drafts: workspaces });
 // An evaluator runs the agent with the access of its company tools: the factory gives their names only.
@@ -144,9 +155,7 @@ const server = createHttpServer(
             {
                 listCompanyTools,
                 submitAgentDefinition: new SubmitAgentDefinition({
-                    catalog,
-                    parser,
-                    loader: new DockerAgentDryRun({ binary: dockerAgentBinary, timeoutMs: dryRunTimeoutMs, env }),
+                    check: checkAgentDefinition,
                     store: { save: (name, yaml) => workspaces.saveDefinition(name, yaml) }
                 }),
                 declareAgentReady,
@@ -205,6 +214,7 @@ const server = createHttpServer(
             { chatUrl }
         ),
         createWorkspaceHandler(new ReadWorkspace(storage), workspaces),
+        ...createBackupHandlers(backups),
         createEvaluationHandler({
             evaluations,
             evaluator: evaluatorAttached ? { giveAgentToEvaluate, takeEvaluationResult: new TakeEvaluationResult(workspaces) } : undefined
@@ -223,7 +233,9 @@ const server = createHttpServer(
         // give it the links to the company's other apps.
         alsoOpenTo: [
             { role: 'resource-admin', path: '/api/tool-requests' },
-            { role: 'resource-admin', path: '/api/settings' }
+            { role: 'resource-admin', path: '/api/settings' },
+            { role: 'resource-admin', path: '/api/backup-repositories' },
+            { role: 'platform-admin', path: '/api/backup-repositories' }
         ]
     }
 );

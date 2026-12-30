@@ -5,6 +5,7 @@ import { FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Unavailable } from '../../../shared/ui/unavailable.tsx';
 import { AgentTabs } from '../../agents/index.ts';
+import { BackUpAgent } from '../../backups/index.ts';
 import { useWorkspace, type WorkspaceFiles, workspaceAddressOf } from '../model/use-workspace.ts';
 import { groupsOf } from '../model/workspace-files.ts';
 import { AgentTools } from './agent-tools.tsx';
@@ -18,7 +19,9 @@ export function WorkspacePage() {
     const { files, shown, opened } = useWorkspace(agent, file);
     return (
         <PageBody>
-            <PageHeading title={agent} lead={t('workspace.lead')} />
+            <PageHeading title={agent} lead={t('workspace.lead')}>
+                <BackUpAgent agent={agent} />
+            </PageHeading>
             <AgentTabs agent={agent} current="workspace" />
             <div className="grid items-start gap-4 md:grid-cols-[20rem_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-4">

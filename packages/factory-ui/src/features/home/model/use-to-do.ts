@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listToDo, type ToDo } from '../../../shared/api/factory.ts';
+import { messageOf } from '../../../shared/model/message-of.ts';
 
 export type ToDoList = { status: 'loading' } | { status: 'listed'; toDo: ToDo[] } | { status: 'unavailable'; reason: string; retry: () => void };
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** What Paul's agents ask of him, most pressing first, as the factory reads it. */
 export function useToDo(): ToDoList {
