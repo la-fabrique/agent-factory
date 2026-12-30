@@ -19,7 +19,7 @@ export function registerLoadTool(server: McpServer, loadAgent: LoadAgent, creato
                             content: z.string().describe('Contenu complet du fichier, inchangé')
                         })
                     )
-                    .describe("Tous les fichiers de l'agent, dont sa définition <nom>.yaml ; 1 Mo au plus en tout")
+                    .describe("Tous les fichiers de l'agent, dont sa définition <nom>.yaml ; 100 Ko au plus en tout")
             }
         },
         async ({ name, files }): Promise<CallToolResult> => toLoadResult(await loadAgent.execute({ name, files, creatorTeams }), factoryUiUrl)

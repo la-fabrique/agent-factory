@@ -11,7 +11,8 @@ import {
     readBackupRepository,
     silenceBackupRepository
 } from './clients/git-host.ts';
-import { accessTo, configureRepository, withdrawEveryRepository, withdrawRepository } from './clients/platform-admin.ts';
+import { accessTo, configureRepository, moveRepository, withdrawEveryRepository, withdrawRepository } from './clients/platform-admin.ts';
+import { IMAGE } from './load-from-a-repository.steps.ts';
 import { SUPPORT_RH_YAML } from './publish.steps.ts';
 import type { ScenarioWorld } from './world.ts';
 
@@ -69,6 +70,8 @@ When('a platform administrator configures the repository {quoted} for the backup
 When('a platform administrator withdraws the repository {quoted} of the backups', withdrawRepository);
 
 Given('a platform administrator has configured no repository for the backups', withdrawEveryRepository);
+
+Given('a platform administrator has given the repository {quoted} the address of {quoted}, without entering its access again', moveRepository);
 
 When(/^(Paul|Jean) configures the repository "([^"]+)" for the backups$/, async function (this: ScenarioWorld, person: string, repository: string) {
     this.configurationRefusal = await configureBackupRepository(person.toLowerCase(), repository, backupRepositoryAddress(repository));
@@ -157,6 +160,14 @@ Given('the repository {quoted} holds the agent {quoted} in the folder {quoted}',
     });
 });
 
+Given('the repository {quoted} holds the image {quoted}', async (repository: string, path: string) => {
+    await addToBackupRepository(repository, { [path]: IMAGE });
+});
+
+Given('the repository {quoted} holds the catalog {quoted}, which defines no agent', async (repository: string, path: string) => {
+    await addToBackupRepository(repository, { [path]: 'apiVersion: backstage.io/v1alpha1\nkind: Component\n' });
+});
+
 Then('the repository {quoted} holds the backup of the agent {quoted}', async (repository: string, agent: string) => {
     const { branches } = await readBackupRepository(repository);
     assert.ok(holdsAgent(branches[branchOf(agent)] ?? {}, agent), Object.keys(branches).join(', '));
@@ -222,6 +233,10 @@ Then('the repository {quoted} has no pull request for the agent {quoted}', async
 
 Given('the pull request of the backup of the agent {quoted} has been merged', async function (this: ScenarioWorld, agent: string) {
     await mergePullRequest(this.backupRepository, branchOf(agent));
+});
+
+Given('the pull request of the backup of the agent {quoted} has been merged and its branch deleted', async function (this: ScenarioWorld, agent: string) {
+    await mergePullRequest(this.backupRepository, branchOf(agent), true);
 });
 
 Given('the repository {quoted} does not respond', silenceBackupRepository);

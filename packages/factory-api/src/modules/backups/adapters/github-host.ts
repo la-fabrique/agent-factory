@@ -1,12 +1,14 @@
+import { isUtf8 } from 'node:buffer';
 import type { GitHost, OpenedRepository } from '../application/ports.ts';
 import { BackupFailure } from '../domain/backup-failure.ts';
-import type { BackupCommit, Branch, RepositoryState } from '../domain/backup-plan.ts';
+import type { BackupCommit, Branch, PullRequest, RepositoryState } from '../domain/backup-plan.ts';
 import { GitHubApi } from './github-api.ts';
 
 type Reference = { object: { sha: string } };
 type Commit = { message: string; tree: { sha: string } };
-type Tree = { sha: string; truncated: boolean; tree: { path: string; type: string; sha: string }[] };
-type PullRequest = { html_url: string };
+type Tree = { sha: string; truncated: boolean; tree: { path: string; mode: string; type: string; sha: string }[] };
+type Pull = { html_url: string; state: 'open' | 'closed'; merged_at: string | null; body: string | null };
+type Blob = { content: string; encoding: string };
 
 const FILE = { mode: '100644', type: 'blob' };
 
@@ -21,15 +23,19 @@ export class GitHubHost implements GitHost {
     async read(repository: OpenedRepository, branch: string): Promise<RepositoryState> {
         const api = this.apiOf(repository);
         const { default_branch: name } = await api.get<{ default_branch: string }>('');
-        const open = new URLSearchParams({ state: 'open', head: `${api.owner}:${branch}`, base: name });
-        const [defaultBranch, backupBranch, pullRequests] = await Promise.all([
-            branchOf(api, name),
-            branchOf(api, branch),
-            api.get<PullRequest[]>(`/pulls?${open}`)
-        ]);
+        // The latest one, whatever its state: merged, it still tells where the agent went once its branch is deleted.
+        const latest = new URLSearchParams({ state: 'all', head: `${api.owner}:${branch}`, base: name, sort: 'created', direction: 'desc', per_page: '1' });
+        const [defaultBranch, backupBranch, pulls] = await Promise.all([branchOf(api, name), branchOf(api, branch), api.get<Pull[]>(`/pulls?${latest}`)]);
         if (defaultBranch === undefined) throw new BackupFailure("le dépôt n'a pas de branche par défaut : il faut y créer un premier fichier");
-        const { commit, tree, files } = defaultBranch;
-        return { defaultBranch: { name, commit, tree, files }, backupBranch, pullRequest: pullRequests[0]?.html_url };
+        const { message: _, ...files } = defaultBranch;
+        return { defaultBranch: { name, ...files }, backupBranch, pullRequest: pulls[0] === undefined ? undefined : pullRequestOf(pulls[0]) };
+    }
+
+    async textOf(repository: OpenedRepository, id: string): Promise<string | undefined> {
+        const { content, encoding } = await this.apiOf(repository).get<Blob>(`/git/blobs/${id}`);
+        const bytes = Buffer.from(content, encoding === 'base64' ? 'base64' : 'utf8');
+        // What a workspace keeps: valid UTF-8, without the zero byte PostgreSQL refuses in a text.
+        return bytes.includes(0) || !isUtf8(bytes) ? undefined : bytes.toString('utf8');
     }
 
     async write(repository: OpenedRepository, backup: { branch: string; isNew: boolean; commit: BackupCommit; message: string }): Promise<void> {
@@ -49,13 +55,19 @@ export class GitHubHost implements GitHost {
 
     async openPullRequest(repository: OpenedRepository, request: { branch: string; into: string; title: string; body: string }): Promise<string> {
         const { branch: head, into: base, title, body } = request;
-        return (await this.apiOf(repository).send<PullRequest>('POST', '/pulls', { head, base, title, body })).html_url;
+        return (await this.apiOf(repository).send<Pull>('POST', '/pulls', { head, base, title, body })).html_url;
     }
 
     private apiOf(repository: OpenedRepository): GitHubApi {
         return new GitHubApi(repository, this.timeoutMs);
     }
 }
+
+const pullRequestOf = ({ html_url: url, state, merged_at: mergedAt, body }: Pull): PullRequest => ({
+    url,
+    state: mergedAt === null ? state : 'merged',
+    body: body ?? ''
+});
 
 async function branchOf(api: GitHubApi, name: string): Promise<(Branch & { message: string }) | undefined> {
     const path = name.split('/').map(encodeURIComponent).join('/');
@@ -66,5 +78,12 @@ async function branchOf(api: GitHubApi, name: string): Promise<(Branch & { messa
     const listed = await api.get<Tree>(`/git/trees/${tree.sha}?recursive=1`);
     // Part of the files unseen, the backup could take the folder of another agent.
     if (listed.truncated) throw new BackupFailure('le dépôt contient trop de fichiers pour y chercher les agents');
-    return { commit, tree: tree.sha, message, files: new Map(listed.tree.filter(entry => entry.type !== 'tree').map(entry => [entry.path, entry.sha])) };
+    const entries = listed.tree.filter(entry => entry.type !== 'tree');
+    return {
+        commit,
+        tree: tree.sha,
+        message,
+        files: new Map(entries.map(entry => [entry.path, entry.sha])),
+        links: new Set(entries.filter(entry => !entry.mode.startsWith('100')).map(entry => entry.path))
+    };
 }

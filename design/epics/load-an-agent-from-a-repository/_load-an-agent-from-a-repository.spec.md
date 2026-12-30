@@ -32,7 +32,7 @@ it again.
 - A loaded agent is checked like any other, then kept as a draft
 - A refused agent leaves nothing in the factory
 - Loading never replaces an agent of the factory
-- A loaded agent holds 1 MB at most
+- A loaded agent holds 100 KB at most
 
 ## Decisions
 
@@ -54,7 +54,8 @@ it again.
 - A script is a file like any other, in a skill or elsewhere: the factory has no check for scripts today, and one to
   come would apply to all of them alike.
 - The size of a loaded agent is that of all its files together, the definition included: they arrive in one call, and
-  all go through the model.
+  all go through the model. The limit is what the assistant's model writes out in one answer, with a margin: a larger
+  agent would arrive cut short, and nothing would be loaded.
 
 ## Open questions
 

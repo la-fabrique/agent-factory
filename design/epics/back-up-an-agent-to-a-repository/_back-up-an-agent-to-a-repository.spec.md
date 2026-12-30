@@ -49,20 +49,27 @@ does not offer it.
 - A person who maintains the platform configures the repositories, several if needed, each with a name Paul reads and
   the kind of git host, with the existing role `platform-admin`: no new role, and the IT (`resource-admin`) does not
   configure them. The factory keeps the list; the access to write is entered in the vault, as for a company tool.
+- The access is entered with the address it is for. The factory sends it nowhere else: a repository given another
+  address is not written to until its access is entered again.
 - The first kind of git host is GitHub.
 - Before copying, the factory shows Paul the repository, the folder and the branch, and waits for his agreement.
   With one repository configured, it is the one shown; with several, Paul chooses.
 - The factory looks in the repository for the agent, and keeps nothing itself: an agent is there when a folder holds
   its definition, the file named after it (`support-rh.yaml`), on the default branch or on its backup branch. It may
   have come from elsewhere than a backup of this factory.
+- An agent without a definition yet is found by the folder its backup recorded, in the commit and in the pull request:
+  the pull request, once merged, still gives the folder when its branch is deleted.
+- Another agent is one whose definition the factory reads in the repository: a YAML file named like an agent that
+  declares agents. A catalog or a test case, YAML files too, are not agents.
 - An agent the repository holds is backed up to its folder, which Paul cannot change. For any other, the factory
   proposes a folder named after the agent, at the root; Paul may give another, inside the repository and not one that
   holds another agent.
 - The content of the folder is what "Load an agent from a repository" takes, the need included.
 - The branch is named after the agent, `backup/support-rh`, and starts from the default branch. The backup of one
   agent never touches the folder of another.
-- A new backup adds a commit to the branch, never rewrites it: the folder then holds exactly the workspace, so a file
-  that left the workspace leaves the folder. The open pull request is kept; once it is merged or closed, a new backup
+- A new backup adds a commit to the branch, never rewrites it: the folder then holds the workspace, so a file that
+  left the workspace leaves the folder. What a workspace never holds, a file that is not text or a link, stays in the
+  folder: loading the agent left it out. The open pull request is kept; once it is merged or closed, a new backup
   opens a new one.
 - A backup that would change nothing in the repository copies nothing and opens nothing: Paul is told the backup is
   up to date.

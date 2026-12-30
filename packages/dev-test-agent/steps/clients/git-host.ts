@@ -51,7 +51,7 @@ export async function readBackupRepository(name: string): Promise<BackupReposito
 }
 
 /** Adds files to the default branch, as a person of the company would. */
-export async function addToBackupRepository(name: string, files: Record<string, string>): Promise<void> {
+export async function addToBackupRepository(name: string, files: Record<string, string | Buffer>): Promise<void> {
     const inBase64 = Object.fromEntries(Object.entries(files).map(([path, content]) => [path, Buffer.from(content).toString('base64')]));
     await call('PATCH', `/backup-repositories/${name}`, { files: inBase64 });
 }
@@ -65,8 +65,9 @@ export async function changeBackupRepositoryToken(name: string): Promise<void> {
     await call('PATCH', `/backup-repositories/${name}`, { token: 'another-token' });
 }
 
-export async function mergePullRequest(name: string, branch: string): Promise<void> {
-    await call('POST', `/backup-repositories/${name}/merge`, { head: branch });
+/** deletesBranch: the repository deletes the branch of a merged pull request, as GitHub does when asked to. */
+export async function mergePullRequest(name: string, branch: string, deletesBranch = false): Promise<void> {
+    await call('POST', `/backup-repositories/${name}/merge`, { head: branch, deletesBranch });
 }
 
 async function call(method: string, path: string, body?: unknown): Promise<unknown> {

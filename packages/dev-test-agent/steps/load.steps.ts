@@ -48,8 +48,8 @@ When('the assistant loads the agent {quoted} with the file {quoted}', async func
 });
 
 // No single file is too large: their sum is.
-When('the assistant loads the agent {quoted} with files of more than 1 MB in all', async function (this: ScenarioWorld, agent: string) {
-    const half = 'x'.repeat(512 * 1024);
+When('the assistant loads the agent {quoted} with files of more than 100 KB in all', async function (this: ScenarioWorld, agent: string) {
+    const half = 'x'.repeat(51 * 1024);
     this.toolReply = await loadAgent(agent, { ...definitionFileOf(agent), 'leave.md': half, 'sick-leave.md': half });
 });
 
@@ -65,6 +65,6 @@ Then('the assistant is told that the agent {quoted} has no definition', function
     assertRefusedWith(this, `l'agent « ${agent} » n'a pas de définition`);
 });
 
-Then('the assistant is told that a loaded agent holds 1 MB at most', function (this: ScenarioWorld) {
-    assertRefusedWith(this, '1 Mo au plus');
+Then('the assistant is told that a loaded agent holds 100 KB at most', function (this: ScenarioWorld) {
+    assertRefusedWith(this, '100 Ko au plus');
 });

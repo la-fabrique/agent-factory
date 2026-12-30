@@ -1,20 +1,39 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { ExaminedFiles } from '../src/modules/backups/domain/backup-folder.ts';
 import { folderOf } from '../src/modules/backups/domain/backup-folder.ts';
-import { blobIdOf, commitMessageOf, heldFolderOf, planBackup, type RepositoryState } from '../src/modules/backups/domain/backup-plan.ts';
+import {
+    blobIdOf,
+    filesToExamine,
+    heldFolderOf,
+    type PullRequest,
+    planBackup,
+    type RepositoryState,
+    recordingFolder
+} from '../src/modules/backups/domain/backup-plan.ts';
 import { repositoryOf } from '../src/modules/backups/domain/backup-repository.ts';
 
 const DEFINITION = 'support-rh.yaml';
 const agent = { definition: DEFINITION, files: new Map([[DEFINITION, 'v1']]) };
 
 const filesOf = (files: Record<string, string>) => new Map(Object.entries(files).map(([path, content]) => [path, blobIdOf(content)]));
-const stateOf = (onDefault: Record<string, string>, onBackup?: Record<string, string>, pullRequest?: string, message = ''): RepositoryState => ({
-    defaultBranch: { name: 'main', commit: 'main-1', tree: 'main-tree', files: filesOf(onDefault) },
-    ...(onBackup === undefined ? {} : { backupBranch: { commit: 'backup-1', tree: 'backup-tree', message, files: filesOf(onBackup) } }),
-    pullRequest
+const NO_LINK: ReadonlySet<string> = new Set();
+const pullRequestOf = (state: PullRequest['state'], body = ''): PullRequest => ({ url: 'pr', state, body });
+const stateOf = (onDefault: Record<string, string>, onBackup?: Record<string, string>, pullRequest?: 'pr', message = ''): RepositoryState => ({
+    defaultBranch: { name: 'main', commit: 'main-1', tree: 'main-tree', files: filesOf(onDefault), links: NO_LINK },
+    ...(onBackup === undefined ? {} : { backupBranch: { commit: 'backup-1', tree: 'backup-tree', message, files: filesOf(onBackup), links: NO_LINK } }),
+    ...(pullRequest === undefined ? {} : { pullRequest: pullRequestOf('open') })
 });
+type Agent = Parameters<typeof planBackup>[2];
+/** Plans with every file to examine read: a definition when it is named like one, unless told otherwise. */
+function planOf(state: RepositoryState, folder: string, toBackUp: Agent, read: Record<string, 'agent' | 'text' | 'other'> = {}) {
+    const examined: ExaminedFiles = new Map(
+        filesToExamine(state, folder, toBackUp).map(({ path }) => [path, read[path] ?? (/\/[a-z0-9-]+\.yaml$/.test(`/${path}`) ? 'agent' : 'text')])
+    );
+    return planBackup(state, folder, toBackUp, examined);
+}
 const refusalOf = (state: RepositoryState, folder: string): string => {
-    const plan = planBackup(state, folder, agent);
+    const plan = planOf(state, folder, agent);
     return plan.status === 'refused' ? plan.reason : assert.fail(`not refused: ${plan.status}`);
 };
 
@@ -43,7 +62,7 @@ describe('the folder of a backup', () => {
     it('is refused when it is the folder of another agent, inside it or around it', () => {
         const state = stateOf({ 'agents/notes/notes.yaml': 'n', 'README.md': 'r' });
         for (const folder of ['agents/notes', 'agents/notes/support-rh', 'agents']) assert.match(refusalOf(state, folder), /l'agent « notes »/);
-        assert.equal(planBackup(state, 'agents/support-rh', agent).status, 'planned');
+        assert.equal(planOf(state, 'agents/support-rh', agent).status, 'planned');
     });
 
     it('is refused when it holds anything, or when a file is in the way', () => {
@@ -52,8 +71,29 @@ describe('the folder of a backup', () => {
         for (const folder of ['LICENSE', 'LICENSE/support-rh']) assert.match(refusalOf(state, folder), /« LICENSE » est un fichier/);
     });
 
+    it('is not the one of another agent for a YAML file that defines none', () => {
+        const state = stateOf({ 'agents/catalog-info.yaml': 'c', 'agents/support-rh/evals/cases.yaml': 'e', 'agents/support-rh/support-rh.yaml': 'v0' });
+        const read = { 'agents/catalog-info.yaml': 'text', 'agents/support-rh/evals/cases.yaml': 'text' } as const;
+        assert.equal(planOf(stateOf({ 'agents/catalog-info.yaml': 'c' }), 'agents/support-rh', agent, read).status, 'planned');
+        const again = planOf(state, 'agents/support-rh', agent, read);
+        assert.ok(again.status === 'planned');
+        assert.deepEqual(again.commit.changes.removed, ['agents/support-rh/evals/cases.yaml']);
+    });
+
+    it('reads only the files that may keep it from being taken, or that a backup would remove', () => {
+        const state = stateOf({ 'README.md': 'r', 'agents/team.yaml': 't', 'agents/hr/old.md': 'o', 'other/x.yaml': 'x', 'agents/hr/sub/a.yaml': 'a' });
+        assert.deepEqual(
+            filesToExamine(state, 'agents/hr', agent)
+                .map(({ path }) => path)
+                .sort(),
+            ['agents/hr/sub/a.yaml', 'agents/team.yaml']
+        );
+        const own = stateOf({ 'agents/team.yaml': 't', 'agents/hr/support-rh.yaml': 'v1', 'agents/hr/old.md': 'o' });
+        assert.deepEqual(filesToExamine(own, 'agents/hr', agent), [{ path: 'agents/hr/old.md', id: blobIdOf('o') }]);
+    });
+
     it('may be beside a file of the root that only looks like a definition', () => {
-        assert.equal(planBackup(stateOf({ 'mkdocs.yaml': 'm' }), 'support-rh', agent).status, 'planned');
+        assert.equal(planOf(stateOf({ 'mkdocs.yaml': 'm' }), 'support-rh', agent).status, 'planned');
     });
 });
 
@@ -86,34 +126,63 @@ describe('the folder where a repository holds the agent', () => {
 });
 
 describe('an agent still being described, without a definition', () => {
-    const message = commitMessageOf('Back up', 'hr/x');
+    const message = recordingFolder('Back up', 'hr/x');
     const described = { definition: 'x.yaml', files: new Map([['need.md', 'v2']]) };
     const own = { 'hr/x/need.md': 'v1' };
 
     it('is backed up again to the folder its branch records, merged or not', () => {
         for (const state of [stateOf({}, own, 'pr', message), stateOf(own, own, undefined, message)]) {
             assert.deepEqual(heldFolderOf(state, 'x.yaml'), { ok: true, folder: 'hr/x' });
-            assert.equal(planBackup(state, 'hr/x', described).status, 'planned');
+            assert.equal(planOf(state, 'hr/x', described).status, 'planned');
         }
     });
 
     it('does not take the files others added to that folder', () => {
-        const plan = planBackup(stateOf({ ...own, 'hr/x/guide.md': 'g' }, own, undefined, message), 'hr/x', described);
+        const plan = planOf(stateOf({ ...own, 'hr/x/guide.md': 'g' }, own, undefined, message), 'hr/x', described);
         assert.equal(plan.status, 'refused');
     });
 
+    it('is backed up again to the folder its merged pull request records, its branch deleted', () => {
+        const merged = { ...stateOf(own), pullRequest: pullRequestOf('merged', recordingFolder('Backed up', 'hr/x')) };
+        assert.deepEqual(heldFolderOf(merged, 'x.yaml'), { ok: true, folder: 'hr/x' });
+        assert.equal(planOf(merged, 'hr/x', described).status, 'planned');
+    });
+
+    it('keeps the folder of its pull request when the last commit of its branch is not the one of a backup', () => {
+        const updated = { ...stateOf({}, own, 'pr', 'Merge branch main'), pullRequest: pullRequestOf('open', recordingFolder('Backed up', 'hr/x')) };
+        assert.deepEqual(heldFolderOf(updated, 'x.yaml'), { ok: true, folder: 'hr/x' });
+        assert.equal(planOf(updated, 'hr/x', described).status, 'planned');
+    });
+
+    it('has no folder left by a pull request closed without being merged', () => {
+        const closed = { ...stateOf({ 'hr/x/guide.md': 'g' }), pullRequest: pullRequestOf('closed', recordingFolder('Backed up', 'hr/x')) };
+        assert.deepEqual(heldFolderOf(closed, 'x.yaml'), { ok: true, folder: undefined });
+        assert.equal(planOf(closed, 'hr/x', described).status, 'refused');
+    });
+
     it('ignores a recorded folder that leaves the repository', () => {
-        assert.deepEqual(heldFolderOf(stateOf({}, own, 'pr', commitMessageOf('Back up', '../x')), 'x.yaml'), { ok: true, folder: undefined });
+        assert.deepEqual(heldFolderOf(stateOf({}, own, 'pr', recordingFolder('Back up', '../x')), 'x.yaml'), { ok: true, folder: undefined });
     });
 });
 
 describe('the commit of a backup', () => {
     it('makes the folder equal to the workspace and leaves the rest', () => {
         const state = stateOf({ 'README.md': 'r', 'hr/support-rh.yaml': 'v0', 'hr/old.md': 'o' });
-        assert.deepEqual(planBackup(state, 'hr', agent), {
+        assert.deepEqual(planOf(state, 'hr', agent), {
             status: 'planned',
             commit: { baseTree: 'main-tree', parents: ['main-1'], changes: { written: new Map([['hr/support-rh.yaml', 'v1']]), removed: ['hr/old.md'] } }
         });
+    });
+
+    it('leaves in the folder what a workspace never holds: a file that is not text, a link', () => {
+        const state = stateOf({ 'hr/support-rh.yaml': 'v0', 'hr/logo.png': 'png', 'hr/latest': 'link', 'hr/old.md': 'o' });
+        const linked = { ...state, defaultBranch: { ...state.defaultBranch, links: new Set(['hr/latest']) } };
+        const planned = planOf(linked, 'hr', agent, { 'hr/logo.png': 'other' });
+        assert.ok(planned.status === 'planned');
+        assert.deepEqual(planned.commit.changes.removed, ['hr/old.md']);
+        assert.ok(!filesToExamine(linked, 'hr', agent).some(({ path }) => path === 'hr/latest'));
+        const same = stateOf({ 'hr/support-rh.yaml': 'v1', 'hr/logo.png': 'png' });
+        assert.equal(planOf(same, 'hr', agent, { 'hr/logo.png': 'other' }).status, 'up-to-date');
     });
 
     it('never removes the definition of another agent kept in the same folder', () => {
@@ -121,20 +190,20 @@ describe('the commit of a backup', () => {
     });
 
     it('follows the backup branch while its pull request is open', () => {
-        const plan = planBackup(stateOf({}, { 'hr/support-rh.yaml': 'v0' }, 'pr'), 'hr', agent);
+        const plan = planOf(stateOf({}, { 'hr/support-rh.yaml': 'v0' }, 'pr'), 'hr', agent);
         assert.ok(plan.status === 'planned');
         assert.deepEqual([plan.commit.baseTree, plan.commit.parents], ['backup-tree', ['backup-1']]);
     });
 
     it('takes in the default branch once the pull request is merged or closed', () => {
-        const plan = planBackup(stateOf({ 'hr/support-rh.yaml': 'v0' }, { 'hr/support-rh.yaml': 'v0' }), 'hr', agent);
+        const plan = planOf(stateOf({ 'hr/support-rh.yaml': 'v0' }, { 'hr/support-rh.yaml': 'v0' }), 'hr', agent);
         assert.ok(plan.status === 'planned');
         assert.deepEqual([plan.commit.baseTree, plan.commit.parents], ['main-tree', ['backup-1', 'main-1']]);
     });
 
     it('is not made when nothing changes', () => {
         const same = { 'hr/support-rh.yaml': 'v1' };
-        for (const state of [stateOf(same), stateOf({}, same, 'pr'), stateOf(same, same)]) assert.equal(planBackup(state, 'hr', agent).status, 'up-to-date');
+        for (const state of [stateOf(same), stateOf({}, same, 'pr'), stateOf(same, same)]) assert.equal(planOf(state, 'hr', agent).status, 'up-to-date');
     });
 
     it('compares the files by the id git gives them', () => {

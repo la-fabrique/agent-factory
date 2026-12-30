@@ -19,7 +19,7 @@ export class PlatformAdministrator {
     async configuresRepository(name: string): Promise<void> {
         const token = `access-token-of-${name}`;
         await createRepository(name, token);
-        await enterAccess(name, token);
+        await enterAccess(name, { token, address: repositoryAddress(name) });
         await this.opensTheRepositories();
         await this.page.getByLabel('Name', { exact: true }).fill(name);
         await this.page.getByLabel('Address', { exact: true }).fill(repositoryAddress(name));
@@ -48,11 +48,11 @@ export class PlatformAdministrator {
     }
 }
 
-async function enterAccess(repository: string, token: string): Promise<void> {
+async function enterAccess(repository: string, access: { token: string; address: string }): Promise<void> {
     const response = await fetch(`${vaultUrl}/v1/backup-repositories/data/${repository}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-vault-token': await vaultToken() },
-        body: JSON.stringify({ data: { token } })
+        body: JSON.stringify({ data: access })
     });
     if (!response.ok) throw new Error(`vault: access of ${repository} not entered: HTTP ${response.status} ${await response.text()}`);
 }

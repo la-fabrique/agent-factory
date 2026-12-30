@@ -101,6 +101,12 @@ Feature: Back up an agent
       When Paul backs up the agent "support-rh" to the folder "../support-rh" in the factory
       Then Paul sees why the agent is not backed up
 
+    Scenario: A folder beside a YAML file that defines no agent is accepted
+      Given the HR support agent is ready
+      And the repository "agents-backup" holds the catalog "agents/catalog-info.yaml", which defines no agent
+      When Paul backs up the agent "support-rh" to the folder "agents/support-rh" in the factory
+      Then the backup of the agent "support-rh" holds the file "agents/support-rh/support-rh.yaml"
+
     Scenario: The folder of another agent is refused
       Given the HR support agent is ready
       And the repository "agents-backup" holds the agent "notes-de-frais" in the folder "notes-de-frais"
@@ -131,6 +137,15 @@ Feature: Back up an agent
       And Paul has backed up the agent "support-rh" to the folder "agents/hr/support-rh" in the factory
       When Paul asks to back up the agent "support-rh" in the factory
       Then the factory asks Paul to confirm the repository "agents-backup", the folder "agents/hr/support-rh" and the branch "backup/support-rh"
+
+    Scenario: An agent Paul is still describing goes to the same folder, its pull request merged and its branch deleted
+      Given the assistant has started the agent "conges-paie"
+      And the assistant has written the file "need.md" of the agent "conges-paie"
+      And Paul has backed up the agent "conges-paie" to the folder "agents/hr/conges-paie" in the factory
+      And the pull request of the backup of the agent "conges-paie" has been merged and its branch deleted
+      And the assistant has written the file "notes.md" of the agent "conges-paie"
+      When Paul backs up the agent "conges-paie" in the factory
+      Then the backup of the agent "conges-paie" holds the file "agents/hr/conges-paie/notes.md"
 
     Scenario: Another folder is refused for an agent the repository holds
       Given the repository "agents-backup" holds the agent "support-rh" in the folder "agents/hr/support-rh"
@@ -172,6 +187,14 @@ Feature: Back up an agent
       And the backup of the agent "support-rh" holds the file "support-rh/support-rh.yaml"
       And the backup of the agent "support-rh" holds the file "support-rh/.agents/skills/maternity-leave/SKILL.md"
       And every file of the backup of the agent "support-rh" is the one of the factory
+
+    Scenario: A file of the repository that is not text stays in the folder of the agent
+      Given the repository "agents-backup" holds the agent "support-rh" in the folder "agents/hr/support-rh"
+      And the repository "agents-backup" holds the image "agents/hr/support-rh/logo.png"
+      And the HR support agent is ready
+      When Paul backs up the agent "support-rh" in the factory
+      Then the backup of the agent "support-rh" holds the file "agents/hr/support-rh/logo.png"
+      And the backup of the agent "support-rh" does not hold the file "agents/hr/support-rh/former-notes.md"
 
     Scenario: The other agents are not in the backup
       Given the HR support agent is ready
@@ -237,6 +260,13 @@ Feature: Back up an agent
       When Paul backs up the agent "support-rh" in the factory
       Then Paul sees why the agent is not backed up
       And the repository "agents-backup" has no pull request for the agent "support-rh"
+
+    Scenario: The repository was given another address since its access was entered
+      Given the HR support agent is ready
+      And a platform administrator has given the repository "agents-backup" the address of "other-agents", without entering its access again
+      When Paul backs up the agent "support-rh" in the factory
+      Then Paul sees why the agent is not backed up
+      And the repository "other-agents" holds no backup of the agent "support-rh"
 
     Scenario: The agent has no file yet
       Given the assistant has started the agent "conges-paie"

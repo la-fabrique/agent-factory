@@ -1,15 +1,19 @@
 import { definitionPath } from '../../workspaces/index.ts';
-import { folderOf } from '../domain/backup-folder.ts';
-import { backupBranchOf, commitMessageOf, heldFolderOf, planBackup, type RepositoryState } from '../domain/backup-plan.ts';
+import { type ExaminedFiles, type FileNature, folderOf } from '../domain/backup-folder.ts';
+import { backupBranchOf, filesToExamine, heldFolderOf, openPullRequestOf, planBackup, type RepositoryState, recordingFolder } from '../domain/backup-plan.ts';
 import type { BackupRepository, GitHostKind } from '../domain/backup-repository.ts';
-import type { BackupRepositoryStorage, GitHost, OpenedRepository, RepositoryAccess, WorkspaceFiles } from './ports.ts';
+import type { AgentDefinitions, BackupRepositoryStorage, GitHost, OpenedRepository, RepositoryAccess, WorkspaceFiles } from './ports.ts';
 
 type BackupDependencies = {
     repositories: BackupRepositoryStorage;
     access: RepositoryAccess;
     hosts: Record<GitHostKind, GitHost>;
     workspaces: WorkspaceFiles;
+    definitions: AgentDefinitions;
 };
+
+// The git host limits how many calls it takes at once.
+const FILES_READ_AT_ONCE = 8;
 
 type NotDone = { status: 'unknown-agent' } | { status: 'refused'; reason: string };
 
@@ -58,17 +62,30 @@ export class BackUpAgent {
                 reason: `le dépôt « ${repository} » contient déjà l'agent dans le dossier « ${held} » : sa sauvegarde va dans ce dossier`
             };
         }
-        const plan = planBackup(state, chosen.folder, { definition: definitionPath(agent), files });
+        const toBackUp = { definition: definitionPath(agent), files };
+        const examined = await this.examine(host, opened, filesToExamine(state, chosen.folder, toBackUp));
+        const plan = planBackup(state, chosen.folder, toBackUp, examined);
         if (plan.status === 'refused') return plan;
-        if (plan.status === 'up-to-date') return { status: 'up-to-date', pullRequest: state.pullRequest };
+        if (plan.status === 'up-to-date') return { status: 'up-to-date', pullRequest: openPullRequestOf(state) };
 
         const branch = backupBranchOf(agent);
         const title = `Back up the agent ${agent}`;
-        const body = `Backed up from the factory by ${person}`;
-        const message = commitMessageOf(`${title}\n\n${body}`, chosen.folder);
-        await host.write(opened, { branch, isNew: state.backupBranch === undefined, commit: plan.commit, message });
-        const pullRequest = state.pullRequest ?? (await host.openPullRequest(opened, { branch, into: state.defaultBranch.name, title, body }));
+        const body = recordingFolder(`Backed up from the factory by ${person}`, chosen.folder);
+        await host.write(opened, { branch, isNew: state.backupBranch === undefined, commit: plan.commit, message: `${title}\n\n${body}` });
+        const pullRequest = openPullRequestOf(state) ?? (await host.openPullRequest(opened, { branch, into: state.defaultBranch.name, title, body }));
         return { status: 'backed-up', pullRequest };
+    }
+
+    private async examine(host: GitHost, opened: OpenedRepository, files: { path: string; id: string }[]): Promise<ExaminedFiles> {
+        const examined = new Map<string, FileNature>();
+        for (let start = 0; start < files.length; start += FILES_READ_AT_ONCE) {
+            const read = files.slice(start, start + FILES_READ_AT_ONCE).map(async ({ path, id }) => {
+                const text = await host.textOf(opened, id);
+                examined.set(path, text === undefined ? 'other' : this.on.definitions.declaresAgents(text) ? 'agent' : 'text');
+            });
+            await Promise.all(read);
+        }
+        return examined;
     }
 
     private async find(agent: string, name: string): Promise<Found | NotDone> {
@@ -84,8 +101,8 @@ export class BackUpAgent {
         return held.ok ? { status: 'found', host, opened, state, held: held.folder, files } : { status: 'refused', reason: held.reason };
     }
 
-    private async open({ name, address }: BackupRepository): Promise<OpenedRepository> {
-        return { address, access: await this.on.access.of(name) };
+    private async open(repository: BackupRepository): Promise<OpenedRepository> {
+        return { address: repository.address, access: await this.on.access.of(repository) };
     }
 
     private async unconfiguredReason(name: string): Promise<string> {

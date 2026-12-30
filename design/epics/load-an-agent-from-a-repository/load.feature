@@ -59,9 +59,9 @@ Feature: Load an agent
       Then the assistant is told that the name "support-rh" is taken
       And the agent "support-rh" has no skill
 
-  Rule: A loaded agent holds 1 MB at most
+  Rule: A loaded agent holds 100 KB at most
 
-    Scenario: An HR support agent of more than 1 MB is refused
-      When the assistant loads the agent "support-rh" with files of more than 1 MB in all
-      Then the assistant is told that a loaded agent holds 1 MB at most
+    Scenario: An HR support agent of more than 100 KB is refused
+      When the assistant loads the agent "support-rh" with files of more than 100 KB in all
+      Then the assistant is told that a loaded agent holds 100 KB at most
       And the factory does not show the agent "support-rh"

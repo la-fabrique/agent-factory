@@ -144,7 +144,7 @@ initialize "company-tools" {
   }
 }
 
-# One entry per repository agents are backed up to: its "token" writes there.
+# One entry per repository agents are backed up to: its "token" writes there, at its "address".
 initialize "backup-repositories" {
   request "mount-backup-repositories" {
     operation = "update"

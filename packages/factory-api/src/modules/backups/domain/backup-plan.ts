@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
-import { agentAmong, type BranchFiles, folderOf, foldersHolding, occupiedReason } from './backup-folder.ts';
+import { agentAmong, type BranchFiles, type ExaminedFiles, folderOf, foldersHolding, occupiedReason, possibleAgentsAt } from './backup-folder.ts';
 
-/** tree: the id of the tree of its commit. */
-export type Branch = { commit: string; tree: string; files: BranchFiles };
+/** tree: the id of the tree of its commit. links: the paths that are not plain files (a link, another repository). */
+export type Branch = { commit: string; tree: string; files: BranchFiles; links: ReadonlySet<string> };
 
-/** The repository as a backup of the agent finds it. pullRequest: the address of the open one, undefined without one. */
-export type RepositoryState = { defaultBranch: Branch & { name: string }; backupBranch?: Branch & { message: string }; pullRequest?: string };
+/** The latest pull request of a backup branch. body: its description, which records the folder of the backup. */
+export type PullRequest = { url: string; state: 'open' | 'merged' | 'closed'; body: string };
+
+/** The repository as a backup of the agent finds it. */
+export type RepositoryState = { defaultBranch: Branch & { name: string }; backupBranch?: Branch & { message: string }; pullRequest?: PullRequest };
 
 /** The agent to back up: its files by path in the workspace, definition being the path of its definition there. */
 type AgentToBackUp = { definition: string; files: ReadonlyMap<string, string> };
@@ -19,14 +22,23 @@ type BackupPlan = { status: 'planned'; commit: BackupCommit } | { status: 'up-to
 
 export const backupBranchOf = (agent: string): string => `backup/${agent}`;
 
+/** The address of the pull request a new backup joins, undefined when a new one must be opened. */
+export const openPullRequestOf = ({ pullRequest }: RepositoryState): string | undefined => (pullRequest?.state === 'open' ? pullRequest.url : undefined);
+
 const RECORDED_FOLDER = /^Backup-Folder: (.+)$/m;
 
-/** Records the folder on the branch: an agent still being described has no definition to be found by. */
-export const commitMessageOf = (text: string, folder: string): string => `${text}\n\nBackup-Folder: ${folder}`;
+/** Records the folder in the commit and in the pull request: an agent still being described has no definition to be
+ * found by, and the pull request outlives its branch. */
+export const recordingFolder = (text: string, folder: string): string => `${text}\n\nBackup-Folder: ${folder}`;
 
-function recordedFolderOf({ backupBranch }: RepositoryState): string | undefined {
-    const recorded = folderOf(RECORDED_FOLDER.exec(backupBranch?.message ?? '')?.[1] ?? '');
-    return recorded.ok ? recorded.folder : undefined;
+function recordedFolderOf({ backupBranch, pullRequest }: RepositoryState): string | undefined {
+    // A pull request closed without being merged left nothing on the default branch.
+    const texts = [pullRequest?.state === 'closed' ? undefined : pullRequest?.body, backupBranch?.message];
+    for (const text of texts) {
+        const recorded = folderOf(RECORDED_FOLDER.exec(text ?? '')?.[1] ?? '');
+        if (recorded.ok) return recorded.folder;
+    }
+    return undefined;
 }
 
 /** Where the repository holds the agent: undefined when it does not; refused when a backup cannot tell or go there. */
@@ -34,7 +46,7 @@ export function heldFolderOf(state: RepositoryState, definition: string): { ok: 
     const onDefault = foldersHolding(state.defaultBranch.files, definition);
     const onBackup = state.backupBranch === undefined ? [] : foldersHolding(state.backupBranch.files, definition);
     // Once its pull request is merged or closed, the backup branch tells where the agent was, not where it is.
-    const merged = state.pullRequest === undefined && onDefault.length > 0;
+    const merged = openPullRequestOf(state) === undefined && onDefault.length > 0;
     const folders = [...new Set(merged ? onDefault : [...onDefault, ...onBackup])];
     if (folders.length > 1) {
         return { ok: false, reason: `le dépôt contient l'agent dans plusieurs dossiers (${folders.map(shown).join(', ')}) : n'en gardez qu'un dans le dépôt` };
@@ -43,32 +55,50 @@ export function heldFolderOf(state: RepositoryState, definition: string): { ok: 
     return { ok: true, folder: folders[0] ?? recordedFolderOf(state) };
 }
 
-/** What makes the folder equal to the workspace. */
-export function planBackup(state: RepositoryState, folder: string, agent: AgentToBackUp): BackupPlan {
+/** The files of the repository to read before planning: what each one is decides whether the folder may be taken, and
+ * what a backup removes from it. */
+export function filesToExamine(state: RepositoryState, folder: string, agent: AgentToBackUp): { path: string; id: string }[] {
+    const { base } = startOf(state);
+    // A folder that is not the agent's is taken empty or not at all: nothing is removed from it.
+    const paths = isOwnFolder(state, folder, agent) ? changesOf(base.files, folder, agent.files).removed : possibleAgentsAt(base.files, folder);
+    return paths.filter(path => !base.links.has(path)).map(path => ({ path, id: base.files.get(path) ?? '' }));
+}
+
+/** What makes the folder hold the workspace. examined: what each of filesToExamine is. */
+export function planBackup(state: RepositoryState, folder: string, agent: AgentToBackUp, examined: ExaminedFiles): BackupPlan {
     const { base, parents } = startOf(state);
-    const isOwn = base.files.has(`${folder}/${agent.definition}`) || holdsOnlyTheBackup(state, base, folder);
-    const occupied = isOwn ? undefined : occupiedReason(base.files, folder);
+    const occupied = isOwnFolder(state, folder, agent) ? undefined : occupiedReason(base.files, folder, examined);
     if (occupied !== undefined) return { status: 'refused', reason: occupied };
-    const changes = changesOf(base.files, folder, agent.files);
-    const other = agentAmong(changes.removed);
+    const { written, removed: absent } = changesOf(base.files, folder, agent.files);
+    // A workspace keeps text only: what it could never hold did not leave it, and stays in the repository.
+    const removed = absent.filter(path => !base.links.has(path) && examined.get(path) !== 'other');
+    const other = agentAmong(removed, examined);
     if (other !== undefined) {
         return { status: 'refused', reason: `le dossier « ${folder} » du dépôt contient aussi l'agent « ${other} » : séparez-les dans le dépôt` };
     }
-    if (changes.written.size === 0 && changes.removed.length === 0) return { status: 'up-to-date' };
-    return { status: 'planned', commit: { baseTree: base.tree, parents, changes } };
+    if (written.size === 0 && removed.length === 0) return { status: 'up-to-date' };
+    return { status: 'planned', commit: { baseTree: base.tree, parents, changes: { written, removed } } };
 }
 
-// Files that others added to the default branch since are not the agent's to replace.
+function isOwnFolder(state: RepositoryState, folder: string, agent: AgentToBackUp): boolean {
+    const { base } = startOf(state);
+    return base.files.has(`${folder}/${agent.definition}`) || holdsOnlyTheBackup(state, base, folder);
+}
+
 function holdsOnlyTheBackup(state: RepositoryState, base: Branch, folder: string): boolean {
     if (recordedFolderOf(state) !== folder) return false;
+    // Its branch deleted, only the merged pull request tells that the folder is the one of the agent.
+    if (state.backupBranch === undefined) return state.pullRequest?.state === 'merged';
+    // Files that others added to the default branch since are not the agent's to replace.
     return [...base.files.keys()].filter(path => path.startsWith(`${folder}/`)).every(path => state.backupBranch?.files.has(path));
 }
 
 // Without an open pull request, the next one must show only what the default branch lacks: the branch, never rewritten,
 // first takes in the default branch.
-function startOf({ defaultBranch, backupBranch, pullRequest }: RepositoryState): { base: Branch; parents: string[] } {
+function startOf(state: RepositoryState): { base: Branch; parents: string[] } {
+    const { defaultBranch, backupBranch } = state;
     if (backupBranch === undefined) return { base: defaultBranch, parents: [defaultBranch.commit] };
-    if (pullRequest !== undefined) return { base: backupBranch, parents: [backupBranch.commit] };
+    if (openPullRequestOf(state) !== undefined) return { base: backupBranch, parents: [backupBranch.commit] };
     return { base: defaultBranch, parents: [...new Set([backupBranch.commit, defaultBranch.commit])] };
 }
 

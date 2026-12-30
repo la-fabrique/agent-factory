@@ -30,7 +30,10 @@ type Setup = { configured?: BackupRepository[]; state?: Partial<RepositoryState>
 function factory({ configured = [HR_AGENTS], state = {}, read }: Setup = {}) {
     const calls: unknown[] = [];
     const host: GitHost = {
-        read: read ?? (async () => ({ defaultBranch: { name: 'main', commit: 'main-1', tree: 'main-tree', files: new Map() }, ...state })),
+        read:
+            read ??
+            (async () => ({ defaultBranch: { name: 'main', commit: 'main-1', tree: 'main-tree', files: new Map(), links: new Set<string>() }, ...state })),
+        textOf: async (_, id) => (id === 'image' ? undefined : id),
         write: async (repository, backup) => void calls.push(['write', repository.access, backup]),
         openPullRequest: async (_, request) => {
             calls.push(['pull-request', request]);
@@ -43,7 +46,8 @@ function factory({ configured = [HR_AGENTS], state = {}, read }: Setup = {}) {
         repositories,
         access: { of: async () => 's3cret' },
         hosts: { github: host },
-        workspaces: { filesOf: async agent => files[agent] }
+        workspaces: { filesOf: async agent => files[agent] },
+        definitions: { declaresAgents: text => text.startsWith('agents:') }
     });
     const handlers = createBackupHandlers({ backUpAgent, configureBackupRepositories: new ConfigureBackupRepositories(repositories) });
     const backUp = (agent: string, body: object) =>
@@ -63,7 +67,7 @@ describe('backing up an agent', () => {
         const { calls, backUp } = factory();
         const { status, body } = await backUp('support-rh', { repository: 'hr-agents', folder: 'hr/support-rh' });
         assert.deepEqual([status, body], [200, { status: 'backed-up', pullRequest: 'https://github.com/acme/hr-agents/pull/1' }]);
-        const text = 'Backed up from the factory by paul';
+        const text = 'Backed up from the factory by paul\n\nBackup-Folder: hr/support-rh';
         assert.deepEqual(calls, [
             [
                 'write',
@@ -76,7 +80,7 @@ describe('backing up an agent', () => {
                         parents: ['main-1'],
                         changes: { written: new Map([['hr/support-rh/support-rh.yaml', 'v1']]), removed: [] }
                     },
-                    message: `Back up the agent support-rh\n\n${text}\n\nBackup-Folder: hr/support-rh`
+                    message: `Back up the agent support-rh\n\n${text}`
                 }
             ],
             ['pull-request', { branch: 'backup/support-rh', into: 'main', title: 'Back up the agent support-rh', body: text }]
@@ -84,15 +88,34 @@ describe('backing up an agent', () => {
     });
 
     it('keeps the open pull request', async () => {
-        const backupBranch = { commit: 'backup-1', tree: 'backup-tree', message: '', files: new Map([['support-rh/support-rh.yaml', 'other']]) };
-        const { calls, backUp } = factory({ state: { backupBranch, pullRequest: 'https://github.com/acme/hr-agents/pull/7' } });
+        const backupBranch = {
+            commit: 'backup-1',
+            tree: 'backup-tree',
+            links: new Set<string>(),
+            message: '',
+            files: new Map([['support-rh/support-rh.yaml', 'other']])
+        };
+        const pullRequest = { url: 'https://github.com/acme/hr-agents/pull/7', state: 'open' as const, body: '' };
+        const { calls, backUp } = factory({ state: { backupBranch, pullRequest } });
         const { body } = await backUp('support-rh', { repository: 'hr-agents' });
         assert.deepEqual(body, { status: 'backed-up', pullRequest: 'https://github.com/acme/hr-agents/pull/7' });
         assert.equal(calls.length, 1);
     });
 
+    it('reads the files it would remove, and leaves those a workspace never holds', async () => {
+        const files = new Map([
+            ['hr/support-rh.yaml', 'agents: old'],
+            ['hr/logo.png', 'image'],
+            ['hr/cases.yaml', 'cases: []']
+        ]);
+        const { calls, backUp } = factory({ state: { defaultBranch: { name: 'main', commit: 'c', tree: 't', links: new Set<string>(), files } } });
+        await backUp('support-rh', { repository: 'hr-agents' });
+        const [, , written] = calls[0] as [string, string, { commit: { changes: { removed: string[] } } }];
+        assert.deepEqual(written.commit.changes.removed, ['hr/cases.yaml']);
+    });
+
     it('is refused, and writes nothing, without a repository, a file, or the folder the repository holds the agent in', async () => {
-        const held = { defaultBranch: { name: 'main', commit: 'c', tree: 't', files: new Map([['hr/support-rh.yaml', 'x']]) } };
+        const held = { defaultBranch: { name: 'main', commit: 'c', tree: 't', links: new Set<string>(), files: new Map([['hr/support-rh.yaml', 'x']]) } };
         for (const [setup, agent, body, reason] of [
             [{ configured: [] }, 'support-rh', { repository: 'hr-agents' }, /aucun dépôt de sauvegarde/],
             [{}, 'support-rh', { repository: 'paul-agents' }, /« paul-agents » n'est pas configuré/],

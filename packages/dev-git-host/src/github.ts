@@ -35,15 +35,19 @@ async function answerOf(request: IncomingMessage, url: URL, repository: BackupRe
 async function read(repository: BackupRepository, path: string, query: URLSearchParams): Promise<Answer> {
     if (path === '') return ok({ name: repository.name, default_branch: DEFAULT_BRANCH });
     if (path === '/pulls') {
-        const wanted = (pull: Pull) => pull.state === query.get('state') && `${OWNER}:${pull.head}` === query.get('head') && pull.base === query.get('base');
-        return ok(repository.pulls.filter(wanted).map(pull => shown(repository, pull)));
+        const isAsked = ({ state }: Pull) => query.get('state') === 'all' || state === (query.get('state') ?? 'open');
+        const wanted = (pull: Pull) => isAsked(pull) && `${OWNER}:${pull.head}` === query.get('head') && pull.base === query.get('base');
+        // The latest first, as GitHub lists them unless asked otherwise.
+        const listed = repository.pulls.filter(wanted).reverse();
+        return ok(listed.slice(0, Number(query.get('per_page') ?? 30)).map(pull => shown(repository, pull)));
     }
     const branch = /^\/git\/ref\/heads\/(.+)$/.exec(path)?.[1];
     if (branch !== undefined) {
         const sha = await repository.headOf(decodeURIComponent(branch));
         return sha === undefined ? NOT_FOUND : ok({ ref: `refs/heads/${branch}`, object: { type: 'commit', sha } });
     }
-    const [, kind, sha = ''] = /^\/git\/(commits|trees)\/([0-9a-f]{40})$/.exec(path) ?? [];
+    const [, kind, sha = ''] = /^\/git\/(commits|trees|blobs)\/([0-9a-f]{40})$/.exec(path) ?? [];
+    if (kind === 'blobs') return ok({ sha, encoding: 'base64', content: await repository.blob(sha) });
     if (kind === 'commits') return ok(await repository.commit(sha));
     if (kind === 'trees') return ok({ sha, tree: await repository.tree(sha), truncated: false });
     return NOT_FOUND;
@@ -79,7 +83,7 @@ async function openPull(repository: BackupRepository, asked: Pick<Pull, 'head' |
     if (from === undefined || into === undefined) return refused('Validation Failed');
     if (await repository.isAncestor(from, into)) return refused(`No commits between ${base} and ${head}`);
     if (repository.pulls.some(pull => pull.state === 'open' && pull.head === head)) return refused(`A pull request already exists for ${OWNER}:${head}.`);
-    const pull: Pull = { number: repository.pulls.length + 1, state: 'open', head, base, title, body };
+    const pull: Pull = { number: repository.pulls.length + 1, state: 'open', merged_at: null, head, base, title, body };
     repository.pulls.push(pull);
     return created(shown(repository, pull));
 }
@@ -115,10 +119,10 @@ export async function controlBackupRepositories(request: IncomingMessage, respon
         await change(repository, (await readJson(request)) as Change);
         send(response, 200, {});
     } else if (route === 'POST/merge') {
-        const { head } = (await readJson(request)) as { head: string };
+        const { head, deletesBranch = false } = (await readJson(request)) as { head: string; deletesBranch?: boolean };
         const pull = repository.pulls.find(({ state, head: branch }) => state === 'open' && branch === head);
         if (pull === undefined) throw new Error(`no open pull request from ${head}`);
-        await repository.merge(pull);
+        await repository.merge(pull, deletesBranch);
         send(response, 200, {});
     } else return false;
     return true;

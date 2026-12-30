@@ -257,12 +257,13 @@ An agent creator backs an agent up from its page: the factory copies the files o
 Enterprise Server). To add one, a platform administrator (realm role `platform-admin`, `alice` in development):
 
 1. enters an access token of the git host in OpenBao, in the kv v2 mount `backup-repositories`, at
-   `backup-repositories/<name>`, under the key `token`; it must be able to write the contents and the pull requests of
-   the repository;
+   `backup-repositories/<name>`, under the key `token`, and the `https` address of the repository under the key
+   `address`; the token must be able to write the contents and the pull requests of the repository;
 2. configures the repository, with the same name and its `https` address, on the "Backup repositories" page of the
    factory.
 
-factory-api reads the token at each backup and never gives it to anyone. Every agent creator sees every configured
+factory-api reads the token at each backup and never gives it to anyone. It sends it only to the address entered with
+it: after changing the address of a repository, enter its access again, with the new address. Every agent creator sees every configured
 repository; without one, the factory does not offer the backup. Withdrawing a repository deletes nothing on the git
 host nor in OpenBao.
 
@@ -333,7 +334,7 @@ Each agent has one workspace in the factory's database (see [Factory database](#
   checks it.
 - `load_agent {name, files}`: takes a whole new agent in one call, each file as `{path, content}`, `<name>.yaml` among
   them, and keeps all of it as a draft or nothing. The checks are those of `write_workspace_file` on each path and of
-  `submit_agent_definition` on the definition; the files hold 1 MB at most in all. A name that is not an agent name is
+  `submit_agent_definition` on the definition; the files hold 100 KB at most in all, what the assistant's model (`max_tokens` in `factory-builder-agent.yaml`) can write in one call. A name that is not an agent name is
   refused, not made readable, and so is a taken one; a deleted agent's name is free again, as with `start_agent`.
   Returns the agent's address in the factory.
 
@@ -342,7 +343,7 @@ own ([Script Tool](https://docs.docker.com/ai/docker-agent/tools/script/)): the 
 `packages/factory-builder-agent/bin/read-agent-folder` of its image, the only one it can run. It clones the last commit
 of the branch, over https and without an access, and gives the text files of the folder, which the assistant hands to
 `load_agent`, and the paths it leaves out: what is not UTF-8 text, links and submodules. It refuses a repository over
-100 MB and an agent over 1 MB, and gives up after `READ_AGENT_FOLDER_TIMEOUT_SECONDS` (60 by default). A git host whose
+100 MB and an agent over 100 KB, and gives up after `READ_AGENT_FOLDER_TIMEOUT_SECONDS` (60 by default). A git host whose
 certificate comes from the company's own authority needs `GIT_SSL_CAINFO` on `factory-builder-agent`, the path of a
 mounted file with the authorities to trust.
 

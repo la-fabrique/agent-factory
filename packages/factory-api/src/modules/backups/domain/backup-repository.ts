@@ -18,13 +18,14 @@ export function repositoryOf(name: string, declared: Json | undefined): { ok: tr
     if (!isJsonObject(declared)) return { ok: false, reason: 'dépôt attendu : { "host": "github", "address": "https://…" }' };
     const host = HOST_KINDS.find(kind => kind === declared.host);
     if (host === undefined) return { ok: false, reason: `hébergeur git inconnu : ${HOST_KINDS.join(', ')} attendu` };
-    const address = typeof declared.address === 'string' ? addressOf(declared.address) : undefined;
+    const address = typeof declared.address === 'string' ? repositoryAddressOf(declared.address) : undefined;
     if (address === undefined)
         return { ok: false, reason: 'adresse de dépôt invalide : https://<hébergeur>/<propriétaire>/<dépôt> attendu, sans identifiant ni mot de passe' };
     return { ok: true, repository: { name, host, address } };
 }
 
-function addressOf(declared: string): string | undefined {
+/** The address as the factory keeps it, whatever the way it was typed; undefined when it is not the one of a repository. */
+export function repositoryAddressOf(declared: string): string | undefined {
     const url = URL.canParse(declared.trim()) ? new URL(declared.trim()) : undefined;
     if (url?.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') return undefined;
     const path = url.pathname.replace(/\/$/, '').replace(/\.git$/, '');

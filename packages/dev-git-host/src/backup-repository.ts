@@ -3,7 +3,7 @@ import { rm } from 'node:fs/promises';
 import { git } from './git.ts';
 
 export type TreeEntry = { path: string; mode: string; sha?: string | null; content?: string };
-export type Pull = { number: number; state: 'open' | 'closed'; head: string; base: string; title: string; body: string };
+export type Pull = { number: number; state: 'open' | 'closed'; merged_at: string | null; head: string; base: string; title: string; body: string };
 
 const ROOT = '/tmp/backup-repositories';
 const NO_OBJECT = '0'.repeat(40);
@@ -69,12 +69,15 @@ export class BackupRepository {
         });
     }
 
+    /** A file in base64, by the id git gives it. */
+    async blob(sha: string): Promise<string> {
+        return (await this.run(['cat-file', 'blob', sha])).toString('base64');
+    }
+
     /** The files of a branch in base64, by path. */
     async files(branch: string): Promise<Record<string, string>> {
         const blobs = (await this.tree(branch)).filter(({ type }) => type === 'blob');
-        return Object.fromEntries(
-            await Promise.all(blobs.map(async ({ path, sha }) => [path, (await this.run(['cat-file', 'blob', sha])).toString('base64')] as const))
-        );
+        return Object.fromEntries(await Promise.all(blobs.map(async ({ path, sha }) => [path, await this.blob(sha)] as const)));
     }
 
     /** Undefined when an entry removes a file the base does not hold, which GitHub refuses. */
@@ -118,13 +121,16 @@ export class BackupRepository {
         await this.setHead(DEFAULT_BRANCH, await this.createCommit('Add files', tree, head === undefined ? [] : [head]));
     }
 
-    /** Merges as GitHub's button does; rejects on a conflict. */
-    async merge(pull: Pull): Promise<void> {
+    /** Merges as GitHub's button does; rejects on a conflict. deletesBranch: as a repository set to delete the merged
+     * branches does. */
+    async merge(pull: Pull, deletesBranch: boolean): Promise<void> {
         const [base, head] = [await this.headOf(pull.base), await this.headOf(pull.head)];
         if (base === undefined || head === undefined) throw new Error('branch missing');
         const tree = await this.text(['merge-tree', '--write-tree', base, head]);
         await this.setHead(pull.base, await this.createCommit(`Merge ${pull.title}`, tree, [base, head]));
         pull.state = 'closed';
+        pull.merged_at = new Date().toISOString();
+        if (deletesBranch) await this.run(['update-ref', '-d', `refs/heads/${pull.head}`]);
     }
 
     private run(args: string[], input?: Buffer, env?: Record<string, string>): Promise<Buffer> {

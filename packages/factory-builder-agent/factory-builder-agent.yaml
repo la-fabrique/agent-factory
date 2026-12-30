@@ -249,6 +249,9 @@ models:
   haiku:
     provider: anthropic
     model: claude-haiku-5-5
+    # Loading an agent writes all its files in one tool call: Docker Agent cuts an answer at 8192 tokens unless told
+    # otherwise, long before the 100 KB an agent may hold (Docker Agent docs, "Model configuration" page, max_tokens).
+    max_tokens: 64000
 
 # Native tools need no confirmation: isolation comes from the hardened container (Docker Agent docs, "Permissions"
 # page, safety modes).

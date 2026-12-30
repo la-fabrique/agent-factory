@@ -5,7 +5,8 @@
 set -euo pipefail
 
 readonly MAX_REPOSITORY_KB=102400
-readonly MAX_AGENT_BYTES=1048576
+# What the assistant's model can write out again in one call, to load the agent.
+readonly MAX_AGENT_BYTES=102400
 
 fail() {
   echo "Nothing is read: $1"
@@ -64,7 +65,7 @@ while IFS= read -r -d '' entry; do
   read -r mode _ object <<<"${entry%%$'\t'*}"
   if [[ $mode == 100* ]] && git cat-file blob "$object" >"$work/content" && is_text "$work/content"; then
     total=$((total + $(wc -c <"$work/content")))
-    [ "$total" -le "$MAX_AGENT_BYTES" ] || fail "the agent is too large, 1 MB at most for all its files."
+    [ "$total" -le "$MAX_AGENT_BYTES" ] || fail "the agent is too large, $((MAX_AGENT_BYTES / 1024)) KB at most for all its files."
     jq -n --arg path "$path" --rawfile content "$work/content" '{path: $path, content: $content}' >>"$work/files"
   else
     jq -n --arg path "$path" '$path' >>"$work/left-out"

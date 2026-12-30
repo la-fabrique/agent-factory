@@ -6,8 +6,9 @@ import type { WorkspaceFiles } from '../application/ports.ts';
 import { GitHubHost } from './github-host.ts';
 import { OpenBaoRepositoryAccess } from './openbao-repository-access.ts';
 import { PostgresBackupRepositories } from './postgres-backup-repositories.ts';
+import { YamlAgentDefinitions } from './yaml-agent-definitions.ts';
 
-export type BackupsConfig = { database: Pool; vault: VaultAccess; workspaces: WorkspaceFiles; gitHostTimeoutMs: number };
+type BackupsConfig = { database: Pool; vault: VaultAccess; workspaces: WorkspaceFiles; gitHostTimeoutMs: number };
 
 /** The use cases of the backups, on the real database, vault and git hosts. */
 export function connectBackups({ database, vault, workspaces, gitHostTimeoutMs }: BackupsConfig): {
@@ -21,7 +22,8 @@ export function connectBackups({ database, vault, workspaces, gitHostTimeoutMs }
             repositories,
             access: new OpenBaoRepositoryAccess(vault),
             hosts: { github: new GitHubHost(gitHostTimeoutMs) },
-            workspaces
+            workspaces,
+            definitions: new YamlAgentDefinitions()
         })
     };
 }

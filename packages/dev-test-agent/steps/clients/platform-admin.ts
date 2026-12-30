@@ -11,9 +11,17 @@ export const accessTo = (repository: string): string => `access-token-of-${repos
 
 export async function configureRepository(name: string): Promise<void> {
     await createBackupRepository(name, accessTo(name));
-    await repositoryAccess.enter(name, { token: accessTo(name) });
+    await repositoryAccess.enter(name, { token: accessTo(name), address: backupRepositoryAddress(name) });
     const refusal = await configureBackupRepository(ALICE, name, backupRepositoryAddress(name));
     if (refusal !== undefined) throw new Error(`repository ${name} not configured: ${refusal}`);
+}
+
+/** The repository now leads to the address of another one, which the same access opens: the access entered in the
+ * vault stays the one of the first address. */
+export async function moveRepository(name: string, other: string): Promise<void> {
+    await createBackupRepository(other, accessTo(name));
+    const refusal = await configureBackupRepository(ALICE, name, backupRepositoryAddress(other));
+    if (refusal !== undefined) throw new Error(`repository ${name} not moved: ${refusal}`);
 }
 
 export async function withdrawRepository(name: string): Promise<void> {

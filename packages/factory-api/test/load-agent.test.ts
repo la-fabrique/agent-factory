@@ -16,7 +16,7 @@ const PAYROLL_TOOL: CompanyTool = {
 };
 const DEFINITION = 'agents:\n  root:\n    model: haiku\n';
 const PAYROLL_DEFINITION = `${DEFINITION}    toolsets:\n      - type: mcp\n        remote: { url: ${PAYROLL} }\n`;
-const MAX_BYTES = 1024 * 1024;
+const MAX_BYTES = 100 * 1024;
 
 const definition = { path: 'support-rh.yaml', content: DEFINITION };
 const need = { path: 'need.md', content: 'Congés' };
@@ -97,11 +97,11 @@ describe('loading a whole agent', () => {
             assert.match(await setUp().reasonOf([definition, ...files]), /à la fois un fichier et un dossier/);
     });
 
-    it('counts the bytes of all the files: 1 MB is loaded, one byte more is refused', async () => {
+    it('counts the bytes of all the files: 100 KB is loaded, one byte more is refused', async () => {
         const left = MAX_BYTES - Buffer.byteLength(DEFINITION);
         const filled = (bytes: number) => [definition, { path: 'accent.md', content: 'é' }, { path: 'rest.md', content: 'x'.repeat(bytes - 2) }];
         assert.equal((await setUp().execute(filled(left))).status, 'loaded');
-        assert.match(await setUp().reasonOf(filled(left + 1)), /1 Mo au plus/);
+        assert.match(await setUp().reasonOf(filled(left + 1)), /100 Ko au plus/);
     });
 
     it('never replaces an agent of the factory', async () => {
