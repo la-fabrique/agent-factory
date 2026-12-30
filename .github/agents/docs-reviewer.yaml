@@ -43,7 +43,6 @@ agents:
         files.
       - `design/epics/`: its scenarios are run as tests. Read them as the
         reference of what the platform does, not as documentation to review.
-      - `docs/issues/`: reports written for other projects, dated on purpose.
       - A decision in `design/architecture/decisions/` whose front matter
         says `status: superseded`, or whose `superseded-by` is not `null`: a
         replaced decision is kept as it was written.
