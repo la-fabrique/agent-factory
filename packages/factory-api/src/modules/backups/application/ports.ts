@@ -31,14 +31,15 @@ export interface AgentDefinitions {
 export type OpenedRepository = { address: string; access: string };
 
 /** What a folder of a repository holds on a branch: its text files by path from the folder, and the paths of those left
- * out because no workspace keeps them (an image, a link). */
+ * out because no workspace keeps them (an image, a link) or because one alone is beyond the limit. */
 export type FolderContent =
     | { status: 'read'; files: ReadonlyMap<string, string>; leftOut: string[] }
     | { status: 'no-branch'; branch: string }
     | { status: 'no-folder'; branch: string }
     | { status: 'too-large' };
 
-/** branch: the default one when Paul chose none. maxBytes: beyond it for the text files, the reading stops. */
+/** branch: the default one when Paul chose none. maxBytes: beyond it for the text files, the reading stops; a file
+ * beyond it alone is not read. */
 export type FolderToRead = { folder: string; branch?: string; maxBytes: number };
 
 /** Each operation rejects with a RepositoryFailure when the host does not do it. */

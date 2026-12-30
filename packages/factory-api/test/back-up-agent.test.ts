@@ -102,7 +102,7 @@ describe('backing up an agent', () => {
             tree: 'backup-tree',
             links: new Set<string>(),
             message: '',
-            files: new Map([['support-rh/support-rh.yaml', 'other']])
+            files: new Map([['support-rh/support-rh.yaml', 'agents: other']])
         };
         const pullRequest = { url: 'https://github.com/acme/hr-agents/pull/7', state: 'open' as const, body: '' };
         const { calls, backUp } = factory({ state: { backupBranch, pullRequest } });
@@ -123,8 +123,27 @@ describe('backing up an agent', () => {
         assert.deepEqual(written.commit.changes.removed, ['hr/cases.yaml']);
     });
 
+    it('does not take for its folder the one of a file named like its definition that holds something else', async () => {
+        const files = new Map([
+            ['evals/support-rh.yaml', 'cases: []'],
+            ['evals/other.yaml', 'cases: []']
+        ]);
+        const state = { defaultBranch: { name: 'main', commit: 'c', tree: 't', links: new Set<string>(), files } };
+        const { calls, handlers, backUp } = factory({ state });
+        const { body } = await callRoute(handlers, '/api/agents/support-rh/backup?repository=hr-agents', { headers: paul });
+        assert.deepEqual([body.folder, body.isFolderFixed], ['support-rh', false]);
+        const refused = await backUp('support-rh', { repository: 'hr-agents', folder: 'evals' });
+        assert.match(String(refused.body.error), /« evals » du dépôt contient déjà d'autres fichiers/);
+        assert.deepEqual(calls, []);
+        await backUp('support-rh', { repository: 'hr-agents' });
+        const [, , written] = calls[0] as [string, string, { commit: { changes: { removed: string[] } } }];
+        assert.deepEqual(written.commit.changes.removed, []);
+    });
+
     it('is refused, and writes nothing, without a repository, a file, or the folder the repository holds the agent in', async () => {
-        const held = { defaultBranch: { name: 'main', commit: 'c', tree: 't', links: new Set<string>(), files: new Map([['hr/support-rh.yaml', 'x']]) } };
+        const held = {
+            defaultBranch: { name: 'main', commit: 'c', tree: 't', links: new Set<string>(), files: new Map([['hr/support-rh.yaml', 'agents: x']]) }
+        };
         for (const [setup, agent, body, reason] of [
             [{ configured: [] }, 'support-rh', { repository: 'hr-agents' }, /aucun dépôt de sauvegarde/],
             [{}, 'support-rh', { repository: 'paul-agents' }, /« paul-agents » n'est pas configuré/],

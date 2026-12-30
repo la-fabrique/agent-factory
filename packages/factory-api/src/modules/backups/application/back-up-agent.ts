@@ -1,6 +1,15 @@
 import { definitionPath } from '../../workspaces/index.ts';
 import { type ExaminedFiles, type FileNature, folderOf } from '../domain/backup-folder.ts';
-import { backupBranchOf, filesToExamine, heldFolderOf, openPullRequestOf, planBackup, type RepositoryState, recordingFolder } from '../domain/backup-plan.ts';
+import {
+    backupBranchOf,
+    definitionsToExamine,
+    type ExaminedRepository,
+    filesToExamine,
+    heldFolderOf,
+    openPullRequestOf,
+    planBackup,
+    recordingFolder
+} from '../domain/backup-plan.ts';
 import type { BackupRepository, GitHostKind } from '../domain/backup-repository.ts';
 import type { AgentDefinitions, BackupRepositoryStorage, GitHost, OpenedRepository, RepositoryAccess, WorkspaceFiles } from './ports.ts';
 import { unconfiguredReason } from './unconfigured-repository.ts';
@@ -30,7 +39,7 @@ type Found = {
     status: 'found';
     host: GitHost;
     opened: OpenedRepository;
-    state: RepositoryState;
+    state: ExaminedRepository;
     held?: string;
     files: ReadonlyMap<string, string>;
 };
@@ -78,15 +87,25 @@ export class BackUpAgent {
     }
 
     private async examine(host: GitHost, opened: OpenedRepository, files: { path: string; id: string }[]): Promise<ExaminedFiles> {
-        const examined = new Map<string, FileNature>();
-        for (let start = 0; start < files.length; start += FILES_READ_AT_ONCE) {
-            const read = files.slice(start, start + FILES_READ_AT_ONCE).map(async ({ path, id }) => {
+        const natures = await this.naturesOf(
+            host,
+            opened,
+            files.map(({ id }) => id)
+        );
+        return new Map(files.map(({ path, id }) => [path, natures.get(id) ?? 'other']));
+    }
+
+    /** What each file is, by the id git gives it. */
+    private async naturesOf(host: GitHost, opened: OpenedRepository, ids: string[]): Promise<Map<string, FileNature>> {
+        const natures = new Map<string, FileNature>();
+        for (let start = 0; start < ids.length; start += FILES_READ_AT_ONCE) {
+            const read = ids.slice(start, start + FILES_READ_AT_ONCE).map(async id => {
                 const text = await host.textOf(opened, id);
-                examined.set(path, text === undefined ? 'other' : this.on.definitions.declaresAgents(text) ? 'agent' : 'text');
+                natures.set(id, text === undefined ? 'other' : this.on.definitions.declaresAgents(text) ? 'agent' : 'text');
             });
             await Promise.all(read);
         }
-        return examined;
+        return natures;
     }
 
     private async find(agent: string, name: string): Promise<Found | NotDone> {
@@ -97,7 +116,9 @@ export class BackUpAgent {
         if (files.size === 0) return { status: 'refused', reason: `l'agent « ${agent} » n'a encore aucun fichier à sauvegarder` };
         const host = this.on.hosts[repository.host];
         const opened = await this.open(repository);
-        const state = await host.read(opened, backupBranchOf(agent));
+        const read = await host.read(opened, backupBranchOf(agent));
+        const natures = await this.naturesOf(host, opened, definitionsToExamine(read, definitionPath(agent)));
+        const state = { ...read, definitions: new Set([...natures].filter(([, nature]) => nature === 'agent').map(([id]) => id)) };
         const held = heldFolderOf(state, definitionPath(agent));
         return held.ok ? { status: 'found', host, opened, state, held: held.folder, files } : { status: 'refused', reason: held.reason };
     }

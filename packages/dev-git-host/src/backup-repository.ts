@@ -61,11 +61,13 @@ export class BackupRepository {
         };
     }
 
-    async tree(sha: string): Promise<{ path: string; mode: string; type: string; sha: string }[]> {
-        const lines = (await this.run(['ls-tree', '-r', '-t', '-z', sha])).toString('utf8').split('\0');
+    /** size: the bytes of a file, as GitHub gives them; absent for a folder or another repository. */
+    async tree(sha: string): Promise<{ path: string; mode: string; type: string; sha: string; size?: number }[]> {
+        const lines = (await this.run(['ls-tree', '-r', '-t', '-l', '-z', sha])).toString('utf8').split('\0');
         return lines.filter(Boolean).map(line => {
-            const [mode = '', type = '', id = ''] = line.slice(0, line.indexOf('\t')).split(' ');
-            return { path: line.slice(line.indexOf('\t') + 1), mode, type, sha: id };
+            const [mode = '', type = '', id = '', bytes = ''] = line.slice(0, line.indexOf('\t')).split(/ +/);
+            const size = type === 'blob' ? { size: Number(bytes) } : {};
+            return { path: line.slice(line.indexOf('\t') + 1), mode, type, sha: id, ...size };
         });
     }
 

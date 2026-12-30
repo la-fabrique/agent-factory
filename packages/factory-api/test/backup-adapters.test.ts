@@ -152,9 +152,9 @@ describe('what the backups ask other systems', () => {
             truncated: false,
             tree: [
                 { path: 'agents/hr', mode: '040000', type: 'tree', sha: 't2' },
-                { path: 'agents/hr/hr.yaml', mode: '100644', type: 'blob', sha: 'b1' },
-                { path: 'agents/hr/.agents/skills/leave/run.sh', mode: '100755', type: 'blob', sha: 'b2' },
-                { path: 'agents/hr/logo.png', mode: '100644', type: 'blob', sha: 'b3' },
+                { path: 'agents/hr/hr.yaml', mode: '100644', type: 'blob', sha: 'b1', size: 9 },
+                { path: 'agents/hr/.agents/skills/leave/run.sh', mode: '100755', type: 'blob', sha: 'b2', size: 8 },
+                { path: 'agents/hr/logo.png', mode: '100644', type: 'blob', sha: 'b3', size: 3 },
                 { path: 'agents/hr/latest', mode: '120000', type: 'blob', sha: 'b4' },
                 { path: 'agents/hr/vendor', mode: '160000', type: 'commit', sha: 'c7' },
                 { path: 'agents/hr-other/hr-other.yaml', mode: '100644', type: 'blob', sha: 'b5' }
@@ -191,6 +191,24 @@ describe('what the backups ask other systems', () => {
         for (const folder of ['agents/h', 'agents/hr/hr.yaml', 'hr'])
             assert.deepEqual(await host.readFolder(repository(), { folder, maxBytes: 1000 }), { status: 'no-folder', branch: 'main' });
         assert.deepEqual(await host.readFolder(repository(), { folder: 'agents/hr', maxBytes: 16 }), { status: 'too-large' });
+    });
+
+    it('leaves out a file beyond the limit alone, without downloading it', async () => {
+        answers = withAgentFolder();
+        const content = await new GitHubHost(1000).readFolder(repository(), { folder: 'agents/hr', maxBytes: 8 });
+        assert.deepEqual(content, {
+            status: 'read',
+            files: new Map([['.agents/skills/leave/run.sh', 'echo é\n']]),
+            leftOut: ['hr.yaml', 'latest', 'logo.png', 'vendor']
+        });
+        assert.ok(!received.some(({ route }) => route.endsWith('/git/blobs/b1')));
+    });
+
+    it('reads no file of a folder that holds more of them than any agent', async () => {
+        const many = Array.from({ length: 501 }, (_, index) => ({ path: `all/${index}.md`, mode: '100644', type: 'blob', sha: `m${index}`, size: 1 }));
+        answers = { ...withAgentFolder(), [`GET ${REPO}/git/trees/t1?recursive=1`]: ok({ truncated: false, tree: many }) };
+        assert.deepEqual(await new GitHubHost(1000).readFolder(repository(), { folder: 'all', maxBytes: 1000 }), { status: 'too-large' });
+        assert.ok(!received.some(({ route }) => route.includes('/git/blobs/')));
     });
 
     it('tells Paul why the host did not do it, never with the access or what the host answered', async () => {

@@ -1,6 +1,7 @@
 import { invalidNameReason, isValidAgentName, loadedAgentFilesOf, MAX_LOADED_AGENT_BYTES, oversizedAgentReason } from '../../workspaces/index.ts';
 import { folderOf } from '../domain/backup-folder.ts';
 import type { GitHostKind } from '../domain/backup-repository.ts';
+import { isBranchName } from '../domain/branch-name.ts';
 import type { BackupRepositoryStorage, DefinitionCheck, GitHost, NewAgents, RepositoryAccess } from './ports.ts';
 import { unconfiguredReason } from './unconfigured-repository.ts';
 
@@ -34,6 +35,7 @@ export class LoadAgent {
         // The name is not made readable, as when an agent is started: the definition's file carries it.
         const name = folder.slice(folder.lastIndexOf('/') + 1);
         if (!isValidAgentName(name)) return refused(invalidNameReason(name));
+        if (branch !== undefined && !isBranchName(branch)) return refused(`« ${branch} » n'est pas un nom de branche`);
         const repository = await this.on.repositories.find(asked);
         if (repository === undefined) return refused(await unconfiguredReason(this.on.repositories, asked));
 

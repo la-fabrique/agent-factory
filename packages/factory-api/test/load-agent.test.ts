@@ -113,6 +113,36 @@ describe('loading an agent from a repository', () => {
         assert.deepEqual(asked, []);
     });
 
+    it('refuses what is not the name of a branch, such as a path out of the repository, before reading anything', async () => {
+        const { asked, load } = setUp();
+        for (const branch of [
+            '../../../other/repo/git/ref/heads/main',
+            'a/../b',
+            '.',
+            'a//b',
+            '/main',
+            'main/',
+            '.hidden',
+            'a/.b',
+            'a b',
+            'a..b',
+            'x.lock',
+            'a\\b',
+            'a\nb',
+            'a?b'
+        ]) {
+            const answer = await load({ repository: 'hr-agents', folder: 'support-rh', branch });
+            assert.deepEqual([answer.status, answer.body.error], [409, `« ${branch} » n'est pas un nom de branche`]);
+        }
+        assert.equal(asked.length, 0);
+        const named = ['main', 'feature/rtt-2026', 'release-1.2', 'élan'];
+        for (const branch of named) await load({ repository: 'hr-agents', folder: 'support-rh', branch });
+        assert.deepEqual(
+            asked.map(({ folder }) => folder.branch),
+            named
+        );
+    });
+
     it('refuses a repository nobody configured', async () => {
         const answer = await setUp().load({ repository: 'paul-agents', folder: 'support-rh' });
         assert.deepEqual([answer.status, answer.body.error], [409, "le dépôt « paul-agents » n'est pas configuré pour les sauvegardes"]);
