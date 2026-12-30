@@ -26,11 +26,11 @@ A Docker Agent definition has no field that says which programs an agent calls.
 
 ## Decision
 
-The factory names the same set for every agent it publishes: `bash`, `curl`, `gh`, `git`, `jq` and `python3`, the set
-the agent deployer gives.
+The factory names the same set for every agent it publishes: `bash`, `curl`, `gh`, `git`, `jq`, `node`, `npm` and
+`python3`, the set the agent deployer gives.
 
 ```
-factory ──PUT support-rh, needs.programs: [bash, curl, gh, git, jq, python3]──▶ deployer
+factory ──PUT support-rh, needs.programs: [bash, curl, gh, git, jq, node, npm, python3]──▶ deployer
                                                     gives them all ──▶ the agent starts
                                                     lacks gh       ──▶ refused, the publication fails with the reason
 ```

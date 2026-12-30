@@ -95,7 +95,7 @@ describe('faire tourner un agent par le deployer d’agents', () => {
         const request = deployer.requests.get('support-rh');
         assert.deepEqual(request?.package, { reference: 'support-rh', digest: 'sha256:d1' });
         assert.deepEqual(Object.keys(request ?? {}).sort(), ['auth', 'groups', 'llm', 'needs', 'package', 'revision', 'tools']);
-        assert.deepEqual(request?.needs, { programs: ['bash', 'curl', 'gh', 'git', 'jq', 'python3'] });
+        assert.deepEqual(request?.needs, { programs: ['bash', 'curl', 'gh', 'git', 'jq', 'node', 'npm', 'python3'] });
         assert.deepEqual(request?.tools, ['rh-documents']);
         assert.deepEqual(request?.auth, { mode: 'static' });
         assert.deepEqual(deployer.contentTypes, ['application/json']);

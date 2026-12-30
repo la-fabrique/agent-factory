@@ -61,7 +61,7 @@ Feature: Publish the agent
     Scenario: The deployer is told the programs of the HR support agent
       Given the HR support agent is ready
       When Paul asks the assistant to publish the agent
-      Then the factory names the programs "bash", "curl", "gh", "git", "jq" and "python3" to the deployer for the agent "support-rh"
+      Then the factory names the programs "bash", "curl", "gh", "git", "jq", "node", "npm" and "python3" to the deployer for the agent "support-rh"
 
     @todo
     Scenario: A deployer that lacks a program refuses the agent

@@ -13,7 +13,7 @@ const POLL_MS = 1000;
 
 // The factory does not know which programs the scripts and skills of an agent call. It names the set every agent may
 // count on: a deployer that lacks one refuses the agent when it is published, before it fails in front of a person.
-const PROGRAMS = ['bash', 'curl', 'gh', 'git', 'jq', 'python3'];
+const PROGRAMS = ['bash', 'curl', 'gh', 'git', 'jq', 'node', 'npm', 'python3'];
 const UNREACHABLE = "deployer d'agents injoignable";
 
 type AgentStatus = { state?: string; reason?: string; servedRevision?: string };
